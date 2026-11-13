@@ -26,7 +26,7 @@ window.Auth = {
 
   /**
    * Retrieve the active user object.
-   * @returns {{name: string, avatar: string, passwordHash: string, isGod?: boolean, createdAt: string}|null}
+   * @returns {{name: string, avatar: string, passwordHash: string, isGod?: boolean, createdAt: string, storyPending?: boolean}|null}
    */
   getUser() {
     try {
@@ -76,6 +76,33 @@ window.Auth = {
       localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(db));
     } catch (e) {
       console.warn('Nelze uložit postup uživatele do DB:', e);
+    }
+  },
+
+  /**
+   * Mark the one-time story intro as seen for the active account.
+   * Keeps the session and the persistent account record in sync, so the
+   * prologue is offered automatically only on the very first login.
+   */
+  markStorySeen() {
+    const user = this.getUser();
+    if (!user || !user.storyPending) return;
+
+    user.storyPending = false;
+
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+
+      if (!user.isGod) {
+        const db = this.getUsersDB();
+        const key = user.name.trim().toLowerCase();
+        if (db[key] && db[key].user) {
+          db[key].user.storyPending = false;
+          localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(db));
+        }
+      }
+    } catch (e) {
+      console.warn('Nelze označit úvodní příběh jako zhlédnutý:', e);
     }
   },
 
@@ -221,7 +248,8 @@ window.Auth = {
       name: trimmedName,
       avatar: chosenAvatar,
       passwordHash: passwordHash,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      storyPending: true
     };
 
     try {

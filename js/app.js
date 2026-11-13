@@ -4087,18 +4087,29 @@ window.App = {
       console.error('Chyba v navigaci:', e);
     }
 
-    // Auto-play the ten-slide story prologue after login / app start.
-    // It runs once per page load; the dashboard "Příběh" button can replay it anytime.
-    if (window.Story && typeof window.Story.playOnce === 'function') {
+    // The ten-slide prologue opens automatically only on the account's first
+    // login. Every later visit stays quiet; the dashboard "Příběh" button
+    // (App.replayStory) is the only other way to open it. The God/admin
+    // account never auto-opens the story.
+    const user = window.Auth && typeof window.Auth.getUser === 'function'
+      ? window.Auth.getUser()
+      : null;
+    const isGod = Boolean(window.Auth && typeof window.Auth.isGod === 'function' && window.Auth.isGod());
+    const isFirstLogin = Boolean(user && user.storyPending && !isGod);
+
+    if (isFirstLogin && window.Story && typeof window.Story.play === 'function') {
+      if (typeof window.Auth.markStorySeen === 'function') {
+        window.Auth.markStorySeen();
+      }
       clearTimeout(this._storyTimer);
       this._storyTimer = setTimeout(() => {
-        window.Story.playOnce();
+        window.Story.play();
       }, 600);
     }
   },
 
   /**
-   * Replay the story prologue from the beginning.
+   * Open the story prologue manually from the dashboard button.
    */
   replayStory() {
     if (window.Story && typeof window.Story.play === 'function') {

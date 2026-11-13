@@ -70,7 +70,6 @@ window.Story = {
   current: 0,
   isOpen: false,
   _initialized: false,
-  _autoPlayed: false,
   _previouslyFocused: null,
   _closeTimer: null,
   _onKeydown: null,
@@ -151,7 +150,6 @@ window.Story = {
       return;
     }
 
-    this._autoPlayed = true;
     this._previouslyFocused = document.activeElement;
     this.isOpen = true;
 
@@ -178,14 +176,6 @@ window.Story = {
         this.nextBtn.focus({ preventScroll: true });
       }
     }, 100);
-  },
-
-  /**
-   * Auto-play exactly once per page load. Manual replay is always available.
-   */
-  playOnce() {
-    if (this._autoPlayed) return;
-    this.play();
   },
 
   /**
