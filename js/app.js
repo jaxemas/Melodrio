@@ -4005,6 +4005,7 @@ window.App = {
       }
     }
 
+    resultsOverlay.scrollTop = 0;
     resultsOverlay.style.display = 'flex';
   },
 
