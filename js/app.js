@@ -3454,10 +3454,10 @@ window.App = {
                   </div>
                   <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.6rem;">
                     <span style="font-size: 0.78rem; color: ${isUnlocked ? '#64748b' : '#fbbf24'};">
-                      ${isUnlocked ? 'Klikni pro akordy a text' : `Vyžaduje Lekci ${s.unlockLesson}`}
+                      ${isUnlocked ? 'Klikni pro akordy, text a hraní' : `Vyžaduje Lekci ${s.unlockLesson}`}
                     </span>
                     <span style="font-size: 0.78rem; color: ${isUnlocked ? '#a78bfa' : '#f59e0b'}; font-weight: 700;">
-                      ${isUnlocked ? 'Hrát →' : 'Podmínky 🔒'}
+                      ${isUnlocked ? 'Otevřít →' : 'Podmínky 🔒'}
                     </span>
                   </div>
                 </div>
@@ -3661,14 +3661,32 @@ window.App = {
         <pre style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 1.25rem; color: #e2e8f0; font-family: monospace; font-size: 0.95rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
       </div>
 
-      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-        <button class="btn btn-primary" onclick="App.closeSongModal()" style="border-radius: 10px;">
-          Zavřít náhled
-        </button>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1.25rem;">
+        <span style="font-size: 0.82rem; color: #94a3b8;">
+          Akordy a text si můžeš nechat otevřené, nebo si skladbu zahrát v interaktivní dálnici.
+        </span>
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+          <button class="btn btn-ghost" onclick="App.closeSongModal()" style="border-radius: 10px;">
+            Zavřít náhled
+          </button>
+          <button class="btn btn-primary" onclick="App.playSongFromModal(${song.id})" style="border-radius: 10px; display: inline-flex; align-items: center; gap: 0.45rem;">
+            <span>▶</span>
+            <span>Hrát skladbu</span>
+          </button>
+        </div>
       </div>
     `;
 
     overlay.style.display = 'flex';
+  },
+
+  /**
+   * Close the chord/lyrics preview and start the interactive note-highway player.
+   * @param {number} songId
+   */
+  playSongFromModal(songId) {
+    this.closeSongModal();
+    this.launchSongPlayerById(songId);
   },
 
   closeSongModal() {
