@@ -393,3 +393,653 @@
   border-radius: 50%;
   height: var(--size, 10px);
 }
+
+/* --------------------------------------------------------------------------
+   6. God Mode Login — Golden Ascension (~6.2 s)
+   Full-black cinematic overlay: the chosen avatar charges up, a golden flash
+   transforms it into the pixel-art guitar god, then notes, rays and sparks
+   fill the screen before the dashboard is revealed underneath.
+   -------------------------------------------------------------------------- */
+
+@keyframes godOverlayFade {
+  0%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes godRaysSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes godRaysAlpha {
+  0% { opacity: 0; }
+  10% { opacity: 0.2; }
+  22% { opacity: 0.55; }
+  30% { opacity: 0.85; }
+  52% { opacity: 0.55; }
+  72% { opacity: 0.7; }
+  90% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+@keyframes godAmbientPulse {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  24% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.9); }
+  32% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  55% { opacity: 0.72; transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+}
+
+@keyframes godAvatarCharge {
+  0% { opacity: 0; transform: scale(0.25) rotate(-12deg); filter: brightness(0.8) blur(7px); }
+  14% { opacity: 1; transform: scale(1.05) rotate(4deg); filter: brightness(1.1) blur(0); }
+  28% { opacity: 1; transform: scale(0.94) rotate(-4deg); }
+  42% { opacity: 1; transform: scale(1.07) rotate(4deg); }
+  56% { opacity: 1; transform: scale(0.96) rotate(-3deg); }
+  70% { opacity: 1; transform: scale(1.1) rotate(3deg); filter: brightness(1.35); }
+  84% { opacity: 1; transform: scale(1.02) rotate(-2deg); filter: brightness(1.6); }
+  94% { opacity: 1; transform: scale(1.3) rotate(1deg); filter: brightness(2.2); }
+  100% { opacity: 0; transform: scale(2.1) rotate(0deg); filter: brightness(3) blur(4px); }
+}
+
+@keyframes godFlash {
+  0% { opacity: 0; transform: scale(0.35); }
+  35% { opacity: 1; }
+  65% { opacity: 0.9; }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+@keyframes godHeroReveal {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.52); filter: brightness(2.4) blur(12px); }
+  32% { opacity: 1; transform: translate(-50%, -50%) scale(1.07); filter: brightness(1.35) blur(0); }
+  50% { transform: translate(-50%, -50%) scale(0.98); }
+  68% { transform: translate(-50%, -50%) scale(1.015); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: brightness(1) blur(0); }
+}
+
+@keyframes godHeroFloat {
+  0%, 100% { transform: translateY(0) scale(1); filter: brightness(1); }
+  50% { transform: translateY(-10px) scale(1.012); filter: brightness(1.08); }
+}
+
+@keyframes godBeam {
+  0% { opacity: 0; transform: translate(-50%, -50%) scaleX(0); }
+  12% { opacity: 0.9; transform: translate(-50%, -50%) scaleX(1); }
+  45% { opacity: 0.45; transform: translate(-50%, -50%) scaleX(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scaleX(1.1); }
+}
+
+@keyframes godRingBurst {
+  0% { opacity: 0; transform: scale(0.15); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: scale(4.6); }
+}
+
+@keyframes godSparkConverge {
+  0% { opacity: 0; transform: translate(-50%, -50%) translate(var(--dx, 0), var(--dy, 0)) scale(1); }
+  20% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) translate(0, 0) scale(0.15); }
+}
+
+@keyframes godNoteRise {
+  0% { opacity: 0; transform: translate3d(0, 12vh, 0) rotate(0deg) scale(0.5); }
+  12% { opacity: 1; }
+  72% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 0), -88vh, 0) rotate(var(--rot, 0deg)) scale(1.3); }
+}
+
+@keyframes godNoteBurst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.25) rotate(0deg); }
+  15% { opacity: 1; }
+  40% { opacity: 1; transform: translate(calc(-50% + var(--bx, 0px)), calc(-50% + var(--by, 0px))) scale(1.15) rotate(var(--br, 0deg)); }
+  75% { opacity: 0.65; transform: translate(calc(-50% + var(--bx, 0px)), calc(-50% + var(--by, 0px) - 18px)) scale(1) rotate(var(--br, 0deg)); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--bx, 0px)), calc(-50% + var(--by, 0px) - 40px)) scale(0.85) rotate(var(--br, 0deg)); }
+}
+
+@keyframes godTwinkle {
+  0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  50% { opacity: 0.95; transform: scale(1.15) rotate(45deg); }
+}
+
+/* Extra layers for the extended ascension: orbiting notes/sparks/stars,
+   hero-centred light rays, aura arcs, rising dust and secondary pulses. */
+@keyframes godOrbitLayer {
+  0%, 12% { opacity: 0; }
+  20%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes godOrbit {
+  from { transform: translate(-50%, -50%) rotate(var(--a, 0deg)) translateX(var(--r, 30vmin)); }
+  to { transform: translate(-50%, -50%) rotate(calc(var(--a, 0deg) + 360deg)) translateX(var(--r, 30vmin)); }
+}
+
+@keyframes godMoteRise {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.55); }
+  14% { opacity: 0.8; }
+  76% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 0), -92vh, 0) scale(1.15); }
+}
+
+@keyframes godRayStreak {
+  0%, 100% { opacity: 0; transform: translateX(-50%) rotate(var(--a, 0deg)) scaleY(0.55); }
+  28% { opacity: 1; }
+  50% { opacity: 0.5; transform: translateX(-50%) rotate(var(--a, 0deg)) scaleY(1); }
+  72% { opacity: 0.95; }
+}
+
+@keyframes godHeroRaysAlpha {
+  0% { opacity: 0; }
+  18% { opacity: 0.35; }
+  34% { opacity: 0.68; }
+  56% { opacity: 0.4; }
+  78% { opacity: 0.62; }
+  100% { opacity: 0; }
+}
+
+@keyframes godAuraFade {
+  0%, 14% { opacity: 0; }
+  24%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes godAuraSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes godPulseRing {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  16% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.75); }
+}
+
+@keyframes godReflare {
+  0% { opacity: 0; transform: scale(0.5); }
+  30% { opacity: 0.5; }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+.god-ascension {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: auto;
+  isolation: isolate;
+  overscroll-behavior: contain;
+  background: #000;
+  opacity: 1;
+  animation: godOverlayFade 6.6s ease-in-out forwards;
+}
+
+/* Recorded variant: one hardware-decoded <video> instead of ~180 animated
+   DOM elements, so the intro stays smooth even on weaker machines. */
+.god-ascension--video {
+  animation: none;
+  background: #000;
+}
+
+.god-ascension__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  background: #000;
+}
+
+.god-ascension--video.is-fading-out {
+  animation: godVideoFadeOut 0.45s ease forwards;
+}
+
+@keyframes godVideoFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.god-ascension__ambient {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  width: min(150vmin, 1400px);
+  height: min(150vmin, 1400px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.34) 0%, rgba(245, 158, 11, 0.16) 32%, rgba(120, 53, 15, 0.05) 55%, transparent 72%);
+  filter: blur(8px);
+  opacity: 0;
+  animation: godAmbientPulse 6.2s ease-in-out forwards;
+}
+
+.god-ascension__rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: min(190vmax, 2000px);
+  height: min(190vmax, 2000px);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(253, 224, 71, 0.26) 0deg 2.2deg, transparent 2.2deg 13deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.9) 30%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.9) 30%, transparent 70%);
+  opacity: 0;
+  animation: godRaysSpin 10s linear infinite, godRaysAlpha 6.2s ease-out forwards;
+}
+
+.god-ascension__halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: min(86vmin, 900px);
+  height: min(86vmin, 900px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 248, 214, 0.55) 0%, rgba(251, 191, 36, 0.32) 24%, rgba(245, 158, 11, 0.12) 45%, transparent 68%);
+  filter: blur(18px);
+  opacity: 0;
+  animation: godAmbientPulse 6.2s ease-in-out forwards;
+}
+
+.god-ascension__beam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 160vmax;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(253, 224, 71, 0.9) 48%, #fffbe6 50%, rgba(253, 224, 71, 0.9) 52%, transparent 100%);
+  box-shadow: 0 0 34px 8px rgba(251, 191, 36, 0.5);
+  opacity: 0;
+  animation: godBeam 1.3s ease-out 0.56s forwards;
+}
+
+.god-ascension__stage {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 260px;
+  height: 260px;
+  pointer-events: none;
+}
+
+.god-ascension__ring {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  border: 2px solid rgba(253, 224, 71, 0.85);
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.65), inset 0 0 28px rgba(251, 191, 36, 0.3);
+  opacity: 0;
+  animation: godRingBurst 1.25s cubic-bezier(0.16, 0.84, 0.44, 1) 0.58s forwards;
+}
+
+.god-ascension__ring:nth-child(2) {
+  animation-delay: 0.68s;
+  border-color: rgba(255, 248, 214, 0.75);
+}
+
+.god-ascension__ring:nth-child(3) {
+  animation-delay: 0.78s;
+  border-color: rgba(245, 158, 11, 0.7);
+}
+
+.god-ascension__avatar-base {
+  position: absolute;
+  font-size: clamp(5.5rem, 13vmin, 9rem);
+  line-height: 1;
+  opacity: 0;
+  filter: drop-shadow(0 0 30px rgba(251, 191, 36, 0.75));
+  will-change: transform, opacity, filter;
+  animation: godAvatarCharge 0.72s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.god-ascension__spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--s, 4px);
+  height: var(--s, 4px);
+  border-radius: 50%;
+  background: var(--c, #fde047);
+  box-shadow: 0 0 10px 2px var(--c, #fde047);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: godSparkConverge var(--dur, 0.6s) cubic-bezier(0.3, 0.7, 0.4, 1) var(--delay, 0s) forwards;
+}
+
+.god-ascension__hero {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  width: min(1400px, 92vw, 140vh);
+  transform: translate(-50%, -50%) scale(0.52);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+  animation: godHeroReveal 0.95s cubic-bezier(0.16, 0.84, 0.44, 1) 0.6s both;
+}
+
+.god-ascension__hero-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: godHeroFloat 2.1s ease-in-out 1.3s infinite;
+}
+
+.god-ascension__notes {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.god-ascension__note {
+  position: absolute;
+  left: var(--x, 50%);
+  bottom: -10vh;
+  font-size: var(--size, 1.6rem);
+  font-weight: 700;
+  color: var(--c, #fde047);
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.85), 0 0 26px rgba(245, 158, 11, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: godNoteRise var(--dur, 1.8s) ease-out var(--delay, 0s) forwards;
+}
+
+.god-ascension__burst-note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: var(--size, 1.6rem);
+  font-weight: 700;
+  color: var(--c, #fde68a);
+  text-shadow: 0 0 12px rgba(253, 224, 71, 0.9), 0 0 28px rgba(245, 158, 11, 0.55);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: godNoteBurst 1.9s cubic-bezier(0.16, 0.84, 0.44, 1) var(--delay, 0.8s) forwards;
+}
+
+.god-ascension__stars {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.god-ascension__star {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  width: var(--s, 4px);
+  height: var(--s, 4px);
+  background: var(--c, #fde047);
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  filter: drop-shadow(0 0 5px var(--c, #fde047));
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: godTwinkle var(--dur, 1.1s) ease-in-out var(--delay, 0.8s) infinite;
+}
+
+.god-ascension__flash {
+  position: absolute;
+  inset: -60vmax;
+  z-index: 7;
+  pointer-events: none;
+  background: radial-gradient(circle, #fffbe6 0%, #fde68a 12%, rgba(251, 191, 36, 0.8) 28%, transparent 58%);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: godFlash 0.55s ease-out 0.58s forwards;
+}
+
+/* HERO-CENTRED RAYS — a second, brighter ray layer that rotates around the
+   guitar god himself instead of only across the whole backdrop. */
+.god-ascension__hero-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: min(165vmax, 1900px);
+  height: min(165vmax, 1900px);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 12deg, rgba(255, 248, 214, 0.42) 0deg 2.4deg, transparent 2.4deg 12deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 6%, #000 28%, #000 62%, transparent 82%);
+  mask-image: radial-gradient(circle, transparent 6%, #000 28%, #000 62%, transparent 82%);
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: godRaysSpin 7s linear infinite, godHeroRaysAlpha 6.2s ease-in-out forwards;
+}
+
+/* Aura around the hero: rotating arcs plus pulsing light streaks. */
+.god-ascension__hero-aura {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: min(150vmin, 1500px);
+  height: min(150vmin, 1500px);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  animation: godAuraFade 6.2s ease-in-out forwards;
+}
+
+.god-ascension__aura-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(118vmin, 1280px);
+  height: min(118vmin, 1280px);
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: rgba(253, 224, 71, 0.85);
+  border-right-color: rgba(255, 248, 214, 0.45);
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.5));
+  transform: translate(-50%, -50%);
+  animation: godAuraSpin var(--spin, 9s) linear infinite;
+}
+
+.god-ascension__aura-ring--inner {
+  width: min(92vmin, 1000px);
+  height: min(92vmin, 1000px);
+  border-top-color: rgba(255, 248, 214, 0.6);
+  border-left-color: rgba(245, 158, 11, 0.4);
+  --spin: 13s;
+  animation-direction: reverse;
+}
+
+.god-ascension__ray-streak {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w, 3px);
+  height: var(--len, 55vmin);
+  transform-origin: 50% 0;
+  border-radius: 9999px;
+  background: linear-gradient(to bottom, rgba(255, 255, 240, 1) 0%, rgba(253, 224, 71, 0.7) 35%, rgba(245, 158, 11, 0.26) 70%, transparent 100%);
+  filter: blur(1px) drop-shadow(0 0 10px rgba(251, 191, 36, 0.9));
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+  animation: godRayStreak var(--dur, 2.6s) ease-in-out var(--delay, 0s) infinite;
+}
+
+/* Orbiting notes, sparks and stars at different depths around the hero. */
+.god-ascension__orbit {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  animation: godOrbitLayer 6.2s ease-in-out forwards;
+}
+
+.god-ascension__orbit--back {
+  z-index: 3;
+}
+
+.god-ascension__orbiter {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  pointer-events: none;
+  will-change: transform;
+  animation: godOrbit var(--dur, 8s) linear var(--delay, 0s) infinite;
+}
+
+.god-ascension__orbiter--note {
+  font-size: var(--fs, 1.5rem);
+  font-weight: 700;
+  color: var(--c, #fde047);
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.85), 0 0 24px rgba(245, 158, 11, 0.5);
+}
+
+.god-ascension__orbiter--dot {
+  width: var(--s, 6px);
+  height: var(--s, 6px);
+  border-radius: 50%;
+  background: var(--c, #fde047);
+  box-shadow: 0 0 10px 2px var(--c, #fde047);
+}
+
+.god-ascension__orbiter--star {
+  width: var(--s, 8px);
+  height: var(--s, 8px);
+  background: var(--c, #fde047);
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  filter: drop-shadow(0 0 5px var(--c, #fde047));
+}
+
+.god-ascension__orbiter--ccw {
+  animation-direction: reverse;
+}
+
+/* Fine golden dust drifting upward across the entire scene. */
+.god-ascension__motes {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.god-ascension__mote {
+  position: absolute;
+  left: var(--x, 50%);
+  bottom: -6vh;
+  width: var(--s, 4px);
+  height: var(--s, 4px);
+  border-radius: 50%;
+  background: var(--c, #fde047);
+  box-shadow: 0 0 8px 2px var(--c, #fde047);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: godMoteRise var(--dur, 2.8s) linear var(--delay, 0s) forwards;
+}
+
+/* Two extra shockwaves that keep the middle of the animation alive. */
+.god-ascension__pulse {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.god-ascension__pulse-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(78vmin, 860px);
+  height: min(78vmin, 860px);
+  border-radius: 50%;
+  border: 2px solid rgba(253, 224, 71, 0.8);
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.45), inset 0 0 18px rgba(251, 191, 36, 0.25);
+  opacity: 0;
+  animation: godPulseRing 1.4s cubic-bezier(0.16, 0.84, 0.44, 1) var(--delay, 2s) forwards;
+}
+
+.god-ascension__pulse-ring:nth-child(2) {
+  width: min(64vmin, 720px);
+  height: min(64vmin, 720px);
+  border-color: rgba(255, 248, 214, 0.65);
+}
+
+/* Soft second flare when the second note wave bursts out. */
+.god-ascension__reflare {
+  position: absolute;
+  inset: -50vmax;
+  z-index: 7;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 248, 214, 0.45) 0%, rgba(253, 224, 71, 0.22) 22%, transparent 56%);
+  opacity: 0;
+  animation: godReflare 1.5s ease-out 2.15s forwards;
+}
+
+.god-ascension__reflare--late {
+  animation-delay: 4.35s;
+}
+
+.god-ascension__burst-note--late {
+  animation-duration: 1.3s;
+}
+
+/* Reduced-motion variant (e.g. Windows "Animation effects" turned off):
+   the full golden show still runs — notes, sparks, rays, aura and orbiting
+   particles stay visible — but the two full-screen flash bursts are skipped
+   so there is no harsh strobing. The overlay keeps the same 3.8 s length. */
+.god-ascension.is-reduced .god-ascension__flash,
+.god-ascension.is-reduced .god-ascension__reflare {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .god-ascension__hero {
+    width: min(170vw, 120vh);
+  }
+}
+
+@media (max-width: 640px) {
+  .god-ascension__hero {
+    width: min(165vw, 108vh);
+  }
+
+  .god-ascension__ambient {
+    width: min(220vmin, 900px);
+    height: min(220vmin, 900px);
+  }
+
+  .god-ascension__rays {
+    width: min(260vmax, 1500px);
+    height: min(260vmax, 1500px);
+  }
+
+  .god-ascension__stage {
+    width: 200px;
+    height: 200px;
+  }
+
+  .god-ascension__ring {
+    width: 150px;
+    height: 150px;
+  }
+
+  .god-ascension__avatar-base {
+    font-size: clamp(4.6rem, 24vmin, 6.8rem);
+  }
+}

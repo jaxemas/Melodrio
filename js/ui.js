@@ -338,5 +338,328 @@ window.UI = {
         loader.style.display = 'none';
       }, 250);
     }
+  },
+
+  /**
+   * Remove any running God-ascension overlay and finish its pending promise.
+   * @private
+   */
+  _cleanupGodAscension() {
+    if (this._godAscensionTimer) {
+      clearTimeout(this._godAscensionTimer);
+      this._godAscensionTimer = null;
+    }
+    if (this._godAscensionVideoWatchdog) {
+      clearTimeout(this._godAscensionVideoWatchdog);
+      this._godAscensionVideoWatchdog = null;
+    }
+    if (this._godAscensionSafetyTimer) {
+      clearTimeout(this._godAscensionSafetyTimer);
+      this._godAscensionSafetyTimer = null;
+    }
+    const staleOverlay = document.getElementById('god-ascension');
+    if (staleOverlay) staleOverlay.remove();
+    if (this._godAscensionPrevOverflow) {
+      document.body.style.overflow = this._godAscensionPrevOverflow.body;
+      document.documentElement.style.overflow = this._godAscensionPrevOverflow.html;
+      this._godAscensionPrevOverflow = null;
+    }
+    if (this._godAscensionResolve) {
+      const staleResolve = this._godAscensionResolve;
+      this._godAscensionResolve = null;
+      staleResolve();
+    }
+  },
+
+  /**
+   * Cinematic golden "God Mode" login transformation.
+   * Plays the pre-rendered ascension video (a single video decode instead of
+   * ~180 live CSS animations) so the intro is easy on the CPU. If the video
+   * cannot start, it falls back to the CSS version below.
+   * @param {{avatar?: string}} [options]
+   * @returns {Promise<void>} Resolves when the overlay is removed.
+   */
+  playGodAscension(options = {}) {
+    return new Promise((resolve) => {
+      const reduceMotion = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+
+      this._cleanupGodAscension();
+      this._godAscensionResolve = resolve;
+
+      // Hide the page scrollbar so the full-black animation truly owns the
+      // screen, then restore the original overflow when the overlay is gone.
+      this._godAscensionPrevOverflow = {
+        body: document.body.style.overflow,
+        html: document.documentElement.style.overflow
+      };
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+
+      const overlay = document.createElement('div');
+      overlay.id = 'god-ascension';
+      overlay.className = 'god-ascension god-ascension--video' + (reduceMotion ? ' is-reduced' : '');
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.innerHTML = `
+        <video class="god-ascension__video"
+          src="assets/god_ascension.mp4"
+          poster="assets/god_ascension_poster.jpg"
+          muted playsinline autoplay preload="auto" disablepictureinpicture></video>
+      `;
+      document.body.appendChild(overlay);
+
+      const video = overlay.querySelector('.god-ascension__video');
+      let settled = false;
+
+      const cleanup = () => {
+        if (this._godAscensionTimer) {
+          clearTimeout(this._godAscensionTimer);
+          this._godAscensionTimer = null;
+        }
+        if (this._godAscensionVideoWatchdog) {
+          clearTimeout(this._godAscensionVideoWatchdog);
+          this._godAscensionVideoWatchdog = null;
+        }
+        if (this._godAscensionSafetyTimer) {
+          clearTimeout(this._godAscensionSafetyTimer);
+          this._godAscensionSafetyTimer = null;
+        }
+        overlay.remove();
+        if (this._godAscensionPrevOverflow) {
+          document.body.style.overflow = this._godAscensionPrevOverflow.body;
+          document.documentElement.style.overflow = this._godAscensionPrevOverflow.html;
+          this._godAscensionPrevOverflow = null;
+        }
+        this._godAscensionResolve = null;
+        resolve();
+      };
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (this._godAscensionVideoWatchdog) {
+          clearTimeout(this._godAscensionVideoWatchdog);
+          this._godAscensionVideoWatchdog = null;
+        }
+        if (this._godAscensionSafetyTimer) {
+          clearTimeout(this._godAscensionSafetyTimer);
+          this._godAscensionSafetyTimer = null;
+        }
+        overlay.classList.add('is-fading-out');
+        this._godAscensionTimer = window.setTimeout(cleanup, 460);
+      };
+
+      const fallback = () => {
+        if (settled) return;
+        settled = true;
+        if (this._godAscensionVideoWatchdog) {
+          clearTimeout(this._godAscensionVideoWatchdog);
+          this._godAscensionVideoWatchdog = null;
+        }
+        if (this._godAscensionSafetyTimer) {
+          clearTimeout(this._godAscensionSafetyTimer);
+          this._godAscensionSafetyTimer = null;
+        }
+        overlay.remove();
+        this._godAscensionResolve = null;
+        if (this._godAscensionPrevOverflow) {
+          document.body.style.overflow = this._godAscensionPrevOverflow.body;
+          document.documentElement.style.overflow = this._godAscensionPrevOverflow.html;
+          this._godAscensionPrevOverflow = null;
+        }
+        this.playGodAscensionCss(options).then(resolve);
+      };
+
+      video.addEventListener('ended', finish, { once: true });
+      video.addEventListener('error', fallback, { once: true });
+      const playAttempt = video.play();
+      if (playAttempt && typeof playAttempt.catch === 'function') {
+        playAttempt.catch(fallback);
+      }
+
+      // A blocked or stalled video must never leave the user on a black screen.
+      this._godAscensionVideoWatchdog = window.setTimeout(() => {
+        if (!settled && video.readyState < 3) fallback();
+      }, 2500);
+      this._godAscensionSafetyTimer = window.setTimeout(() => {
+        if (!settled) finish();
+      }, 10000);
+    });
+  },
+
+  /**
+   * CSS fallback for the God ascension, used only when the video cannot play.
+   * A full-black overlay charges the chosen avatar, flashes, and reveals the
+   * guitar-god artwork while golden notes, rays, sparks and stars fill the
+   * screen. The dashboard stays hidden underneath until the reveal finishes.
+   * Duration ~6.6 s; reduced motion keeps the full cast of notes, sparks, rays
+   * and particles but skips the full-screen flash bursts.
+   * @param {{avatar?: string}} [options]
+   * @returns {Promise<void>} Resolves when the overlay is removed.
+   */
+  playGodAscensionCss(options = {}) {
+    return new Promise((resolve) => {
+      const reduceMotion = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+      const totalDuration = 6600;
+
+      this._cleanupGodAscension();
+      this._godAscensionResolve = resolve;
+
+      // Hide the page scrollbar so the full-black animation truly owns the
+      // screen, then restore the original overflow when the overlay is gone.
+      this._godAscensionPrevOverflow = {
+        body: document.body.style.overflow,
+        html: document.documentElement.style.overflow
+      };
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+
+      let baseAvatar = options && options.avatar ? String(options.avatar) : '🎸';
+      if (baseAvatar.length > 8 || /[<>]/.test(baseAvatar)) {
+        baseAvatar = '🎸';
+      }
+
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const noteGlyphs = ['♩', '♪', '♫', '♬', '𝄞', '𝄢', '♭', '♯'];
+      const noteColors = ['#FDE047', '#FBBF24', '#F59E0B', '#FFF3B0', '#FCD34D'];
+
+      // Notes, sparks and stars orbiting the god at multiple depths.
+      const makeOrbiters = (count, minRadius, maxRadius) => {
+        let markup = '';
+        for (let i = 0; i < count; i++) {
+          const kindRoll = Math.random();
+          const kind = kindRoll < 0.5 ? 'note' : (kindRoll < 0.78 ? 'star' : 'dot');
+          const angle = rand(0, 360).toFixed(1);
+          const radius = rand(minRadius, maxRadius).toFixed(1);
+          const duration = rand(6, 13).toFixed(2);
+          const offset = rand(0, Number(duration)).toFixed(2);
+          const reverse = Math.random() < 0.35 ? ' god-ascension__orbiter--ccw' : '';
+          const common = `--a:${angle}deg;--r:${radius}vmin;--dur:${duration}s;--delay:-${offset}s;--c:${pick(noteColors)}`;
+          if (kind === 'note') {
+            markup += `<span class="god-ascension__orbiter god-ascension__orbiter--note${reverse}" style="${common};--fs:${rand(1.1, 2.4).toFixed(2)}rem">${pick(noteGlyphs)}</span>`;
+          } else if (kind === 'star') {
+            markup += `<span class="god-ascension__orbiter god-ascension__orbiter--star${reverse}" style="${common};--s:${rand(6, 12).toFixed(0)}px"></span>`;
+          } else {
+            markup += `<span class="god-ascension__orbiter god-ascension__orbiter--dot${reverse}" style="${common};--s:${rand(4, 9).toFixed(0)}px"></span>`;
+          }
+        }
+        return markup;
+      };
+      const orbitBackMarkup = makeOrbiters(12, 20, 42);
+      const orbitFrontMarkup = makeOrbiters(16, 26, 58);
+
+      // Radiating light beams around the hero himself.
+      let rayStreakMarkup = '';
+      for (let i = 0; i < 18; i++) {
+        const angle = (i / 18) * 360 + rand(-6, 6);
+        rayStreakMarkup += `<span class="god-ascension__ray-streak" style="--a:${angle.toFixed(1)}deg;--len:${rand(70, 110).toFixed(0)}vmin;--w:${rand(4, 8).toFixed(0)}px;--dur:${rand(2.2, 3.4).toFixed(2)}s;--delay:-${rand(0, 2.5).toFixed(2)}s"></span>`;
+      }
+
+      // Fine golden dust drifting upward through the whole scene.
+      let motesMarkup = '';
+      for (let i = 0; i < 28; i++) {
+        motesMarkup += `<span class="god-ascension__mote" style="--x:${rand(2, 98).toFixed(1)}%;--s:${rand(2, 6).toFixed(0)}px;--drift:${rand(-70, 70).toFixed(0)}px;--delay:${rand(0.35, 4.2).toFixed(2)}s;--dur:${rand(2.2, 3.2).toFixed(2)}s;--c:${pick(noteColors)}"></span>`;
+      }
+
+      // Ambient notes drifting upward over the whole scene.
+      let notesMarkup = '';
+      for (let i = 0; i < 24; i++) {
+        notesMarkup += `<span class="god-ascension__note" style="--x:${rand(3, 97).toFixed(1)}%;--delay:${rand(0.1, 3.6).toFixed(2)}s;--dur:${rand(2.4, 3.2).toFixed(2)}s;--size:${rand(1.05, 2.7).toFixed(2)}rem;--drift:${rand(-80, 80).toFixed(0)}px;--rot:${rand(-55, 55).toFixed(0)}deg;--c:${pick(noteColors)}">${pick(noteGlyphs)}</span>`;
+      }
+
+      // Notes bursting outward from the transformation flash.
+      for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * Math.PI * 2 + rand(-0.22, 0.22);
+        const distance = rand(150, 320);
+        notesMarkup += `<span class="god-ascension__burst-note" style="--bx:${(Math.cos(angle) * distance).toFixed(0)}px;--by:${(Math.sin(angle) * distance - rand(30, 90)).toFixed(0)}px;--br:${rand(-140, 140).toFixed(0)}deg;--size:${rand(1.25, 2.5).toFixed(2)}rem;--delay:${rand(0.75, 1).toFixed(2)}s;--c:${pick(noteColors)}">${pick(noteGlyphs)}</span>`;
+      }
+
+      // Second note wave once the god has fully materialised.
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2 + rand(-0.25, 0.25);
+        const distance = rand(200, 380);
+        notesMarkup += `<span class="god-ascension__burst-note god-ascension__burst-note--late" style="--bx:${(Math.cos(angle) * distance).toFixed(0)}px;--by:${(Math.sin(angle) * distance - rand(40, 110)).toFixed(0)}px;--br:${rand(-160, 160).toFixed(0)}deg;--size:${rand(1.3, 2.6).toFixed(2)}rem;--delay:${rand(1.95, 2.25).toFixed(2)}s;--c:${pick(noteColors)}">${pick(noteGlyphs)}</span>`;
+      }
+
+      // Third wave keeps the scene alive during the extended hold.
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2 + rand(-0.25, 0.25);
+        const distance = rand(210, 400);
+        notesMarkup += `<span class="god-ascension__burst-note god-ascension__burst-note--late" style="--bx:${(Math.cos(angle) * distance).toFixed(0)}px;--by:${(Math.sin(angle) * distance - rand(40, 120)).toFixed(0)}px;--br:${rand(-170, 170).toFixed(0)}deg;--size:${rand(1.2, 2.5).toFixed(2)}rem;--delay:${rand(4, 4.35).toFixed(2)}s;--c:${pick(noteColors)}">${pick(noteGlyphs)}</span>`;
+      }
+
+      // Golden sparks converging into the avatar while it charges.
+      let sparksMarkup = '';
+      for (let i = 0; i < 24; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const distance = rand(100, 300);
+        sparksMarkup += `<span class="god-ascension__spark" style="--dx:${(Math.cos(angle) * distance).toFixed(0)}px;--dy:${(Math.sin(angle) * distance).toFixed(0)}px;--delay:${rand(0, 0.12).toFixed(2)}s;--dur:${rand(0.5, 0.68).toFixed(2)}s;--s:${rand(3, 7).toFixed(0)}px;--c:${pick(noteColors)}"></span>`;
+      }
+
+      // Ambient four-point stars twinkling around the god.
+      let starsMarkup = '';
+      for (let i = 0; i < 30; i++) {
+        starsMarkup += `<span class="god-ascension__star" style="--x:${rand(4, 96).toFixed(1)}%;--y:${rand(6, 94).toFixed(1)}%;--s:${rand(3, 7).toFixed(0)}px;--delay:${rand(0.7, 4.9).toFixed(2)}s;--dur:${rand(0.8, 1.5).toFixed(2)}s;--c:${pick(noteColors)}"></span>`;
+      }
+
+      const overlay = document.createElement('div');
+      overlay.id = 'god-ascension';
+      overlay.className = 'god-ascension' + (reduceMotion ? ' is-reduced' : '');
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.innerHTML = `
+        <div class="god-ascension__ambient"></div>
+        <div class="god-ascension__rays"></div>
+        <div class="god-ascension__hero-rays"></div>
+        <div class="god-ascension__halo"></div>
+        <div class="god-ascension__beam"></div>
+        <div class="god-ascension__hero-aura">
+          <span class="god-ascension__aura-ring god-ascension__aura-ring--outer"></span>
+          <span class="god-ascension__aura-ring god-ascension__aura-ring--inner"></span>
+          ${rayStreakMarkup}
+        </div>
+        <div class="god-ascension__pulse">
+          <span class="god-ascension__pulse-ring" style="--delay:1.8s"></span>
+          <span class="god-ascension__pulse-ring" style="--delay:2.6s"></span>
+          <span class="god-ascension__pulse-ring" style="--delay:3.8s"></span>
+          <span class="god-ascension__pulse-ring" style="--delay:5s"></span>
+        </div>
+        <div class="god-ascension__orbit god-ascension__orbit--back">${orbitBackMarkup}</div>
+        <div class="god-ascension__stage">
+          <span class="god-ascension__ring"></span>
+          <span class="god-ascension__ring"></span>
+          <span class="god-ascension__ring"></span>
+          <span class="god-ascension__avatar-base"></span>
+          ${sparksMarkup}
+        </div>
+        <div class="god-ascension__hero">
+          <img class="god-ascension__hero-img" src="assets/god_ascension.webp" alt="" draggable="false" decoding="sync" fetchpriority="high">
+        </div>
+        <div class="god-ascension__orbit god-ascension__orbit--front">${orbitFrontMarkup}</div>
+        <div class="god-ascension__notes">${notesMarkup}</div>
+        <div class="god-ascension__stars">${starsMarkup}</div>
+        <div class="god-ascension__motes">${motesMarkup}</div>
+        <div class="god-ascension__reflare"></div>
+        <div class="god-ascension__reflare god-ascension__reflare--late"></div>
+        <div class="god-ascension__flash"></div>
+      `;
+      overlay.querySelector('.god-ascension__avatar-base').textContent = baseAvatar;
+      document.body.appendChild(overlay);
+
+      this._godAscensionTimer = window.setTimeout(() => {
+        this._godAscensionTimer = null;
+        this._godAscensionResolve = null;
+        overlay.remove();
+        if (this._godAscensionPrevOverflow) {
+          document.body.style.overflow = this._godAscensionPrevOverflow.body;
+          document.documentElement.style.overflow = this._godAscensionPrevOverflow.html;
+          this._godAscensionPrevOverflow = null;
+        }
+        resolve();
+      }, totalDuration);
+    });
   }
 };

@@ -238,6 +238,48 @@ window.Sounds = {
   },
 
   /**
+   * Epic golden fanfare for the God-mode login ascension.
+   * Low cinematic swell -> rising arpeggio -> impact -> sustained high chord
+   * -> airy shimmer while the god form floats before the reveal.
+   * Total duration ~3.7s (visual transformation lasts ~3.8s).
+   */
+  playGodAscension() {
+    if (!this.enabled) return;
+
+    // Deep cinematic swell
+    this._playTone(65.41, 1.0, 'triangle', 0.35, 0.00);  // C2
+    this._playTone(98.00, 1.0, 'sine', 0.30, 0.00);      // G2
+    this._playTone(130.81, 1.0, 'sine', 0.25, 0.00);     // C3
+
+    // Rising golden arpeggio leading into the flash
+    const rise = [
+      { freq: 261.63, delay: 0.12, dur: 0.16 }, // C4
+      { freq: 329.63, delay: 0.24, dur: 0.16 }, // E4
+      { freq: 392.00, delay: 0.36, dur: 0.16 }, // G4
+      { freq: 523.25, delay: 0.48, dur: 0.18 }, // C5
+      { freq: 659.25, delay: 0.60, dur: 0.18 }, // E5
+      { freq: 783.99, delay: 0.72, dur: 0.20 }, // G5
+      { freq: 1046.50, delay: 0.84, dur: 0.24 } // C6
+    ];
+    rise.forEach(n => {
+      this._playTone(n.freq, n.dur, 'sine', 0.50, n.delay);
+      this._playTone(n.freq * 2, n.dur * 0.7, 'triangle', 0.16, n.delay);
+    });
+
+    // Transformation impact and sustained divine chord
+    this._playTone(1046.50, 1.35, 'triangle', 0.28, 1.00); // C6
+    this._playTone(1318.51, 1.35, 'sine', 0.22, 1.00);     // E6
+    this._playTone(1567.98, 1.35, 'sine', 0.18, 1.00);     // G6
+    this._playTone(2093.00, 0.50, 'sine', 0.12, 1.15);     // C7
+    this._playTone(2637.02, 0.60, 'sine', 0.09, 1.35);     // E7
+
+    // Airy shimmer while the divine form keeps floating
+    this._playTone(1046.50, 1.45, 'sine', 0.10, 2.15);     // C6
+    this._playTone(1567.98, 1.30, 'triangle', 0.07, 2.35); // G6
+    this._playTone(2093.00, 1.10, 'sine', 0.05, 2.60);     // C7
+  },
+
+  /**
    * Set sound volume (0.0 to 1.0).
    * @param {number} v
    */

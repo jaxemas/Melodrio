@@ -318,9 +318,6 @@ window.Auth = {
       } catch (e) {
         console.error('Chyba při ukládání God profilu:', e);
       }
-      if (window.UI) {
-        window.UI.showToast('⚡ Vítej v režimu Bůh (God Mode)! Máš plnou administrátorskou kontrolu.', 'success');
-      }
       return true;
     }
 
@@ -545,6 +542,44 @@ window.Auth = {
       };
     }
 
+    // God-mode ascension: mount the full-black transformation overlay before
+    // rendering the dashboard, so the app can never flash through while the
+    // golden animation is running. The dashboard is ready underneath by the
+    // time the overlay fades out.
+    const celebrateGodLogin = () => {
+      const finish = () => {
+        if (window.UI) {
+          window.UI.showToast(
+            '⚡ Vítej v režimu Bůh (God Mode)! Máš plnou administrátorskou kontrolu.',
+            'success',
+            true
+          );
+        }
+      };
+
+      const ascension = window.UI && typeof window.UI.playGodAscension === 'function'
+        ? window.UI.playGodAscension({ avatar: this.selectedAvatar || '🎸' })
+        : null;
+
+      if (window.Sounds) {
+        if (typeof window.Sounds.playGodAscension === 'function') {
+          window.Sounds.playGodAscension();
+        } else if (typeof window.Sounds.playLevelUp === 'function') {
+          window.Sounds.playLevelUp();
+        }
+      }
+
+      if (window.App && typeof window.App.showMainApp === 'function') {
+        window.App.showMainApp();
+      }
+
+      if (ascension) {
+        ascension.then(finish);
+      } else {
+        finish();
+      }
+    };
+
     // Submit handlers
     const handleRegisterSubmit = async () => {
       const name = nameInput ? nameInput.value : '';
@@ -553,6 +588,10 @@ window.Auth = {
 
       const success = await this.register(name, avatar, password);
       if (success) {
+        if (this.isGod()) {
+          celebrateGodLogin();
+          return;
+        }
         if (window.UI) {
           window.UI.showConfetti();
           window.UI.showToast(`Vítej v Melodrio, ${name}! Tvá cesta začíná. 🎸`, 'success');
@@ -572,6 +611,10 @@ window.Auth = {
 
       const success = await this.login(name, password);
       if (success) {
+        if (this.isGod()) {
+          celebrateGodLogin();
+          return;
+        }
         if (window.UI) {
           window.UI.showConfetti();
           window.UI.showToast(`Vítej zpět, ${name}! Pokračujeme v kytarové cestě. 🔥`, 'success');

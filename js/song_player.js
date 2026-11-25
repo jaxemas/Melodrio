@@ -140,6 +140,15 @@ const SongPlayer = (() => {
   let _animId = null;
   let _playing = false;
   let _paused = false;
+  let _resizeObserver = null;
+  let _viewW = 0;
+  let _viewH = 0;
+  let _dpr = 1;
+
+  // Cached HUD nodes/values: writing to the DOM every frame causes layout
+  // work and makes the scrolling highway look janky / smeared.
+  let _hudEls = null;
+  let _hudCache = { score: null, combo: null, comboVisible: null, progress: null, time: null };
 
   let _song = null;
   let _currentPatternId = 'camp';
@@ -229,41 +238,67 @@ const SongPlayer = (() => {
     _canvas.style.height = '100%';
     _canvas.style.display = 'block';
     container.appendChild(_canvas);
+    _ctxDraw = _canvas.getContext('2d', { alpha: false, desynchronized: true });
 
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', resizeCanvas);
     document.addEventListener('fullscreenchange', resizeCanvas);
+
+    // Header wrapping / fullscreen / sidebar changes can resize the stage
+    // without a window resize event.
+    if (typeof ResizeObserver !== 'undefined') {
+      if (_resizeObserver) _resizeObserver.disconnect();
+      _resizeObserver = new ResizeObserver(() => resizeCanvas());
+      _resizeObserver.observe(container);
+    }
   }
 
   function resizeCanvas() {
     if (!_canvas || !_container) return;
     const rect = _container.getBoundingClientRect();
-    const w = Math.round(rect.width) || _container.clientWidth || window.innerWidth || 1280;
-    const h = Math.round(rect.height) || _container.clientHeight || window.innerHeight || 720;
+    const w = rect.width || _container.clientWidth || window.innerWidth || 1280;
+    const h = rect.height || _container.clientHeight || window.innerHeight || 720;
 
     if (w <= 0 || h <= 0) return;
 
     const dpr = window.devicePixelRatio || 1;
-    const targetW = Math.round(w * dpr);
-    const targetH = Math.round(h * dpr);
+    const targetW = Math.max(1, Math.round(w * dpr));
+    const targetH = Math.max(1, Math.round(h * dpr));
 
     if (_canvas.width !== targetW || _canvas.height !== targetH) {
       _canvas.width = targetW;
       _canvas.height = targetH;
     }
 
-    _ctxDraw = _canvas.getContext('2d');
-    _ctxDraw.setTransform(1, 0, 0, 1, 0, 0);
-    _ctxDraw.scale(dpr, dpr);
+    _ctxDraw = _canvas.getContext('2d', { alpha: false, desynchronized: true });
+    // Map the CSS-pixel coordinate system exactly onto the backing buffer.
+    // Using Math.round(w * dpr) + scale(dpr) leaves a fractional mismatch on
+    // scaled Windows displays, which is what made moving note labels fuzzy.
+    _ctxDraw.setTransform(targetW / w, 0, 0, targetH / h, 0, 0);
+    _ctxDraw.imageSmoothingEnabled = true;
+
+    _viewW = w;
+    _viewH = h;
+    _dpr = dpr;
   }
 
   function getCanvasSize() {
+    if (_viewW > 0 && _viewH > 0) return { w: _viewW, h: _viewH };
     if (!_container) return { w: window.innerWidth || 1280, h: window.innerHeight || 720 };
     const rect = _container.getBoundingClientRect();
-    const w = Math.round(rect.width) || _container.clientWidth || window.innerWidth || 1280;
-    const h = Math.round(rect.height) || _container.clientHeight || window.innerHeight || 720;
+    const w = rect.width || _container.clientWidth || window.innerWidth || 1280;
+    const h = rect.height || _container.clientHeight || window.innerHeight || 720;
     return { w, h };
   }
+
+  // Snap a coordinate to a physical device pixel. Moving canvas text is
+  // anti-aliased twice at fractional positions; snapping keeps the glyphs
+  // crisp frame-to-frame while motion stays perfectly smooth.
+  function snapX(x) {
+    return Math.round(x * _dpr) / _dpr;
+  }
+  const snap = snapX;
 
   // ── Strumming Pattern Synchronization (Integrated directly onto each chord) ──
   function updateRibbonDOM() {
@@ -327,8 +362,8 @@ const SongPlayer = (() => {
 
     for (let b = startBeat; b <= endBeat; b++) {
       const beatTime = b * beatDuration;
-      const bx = hitLineX + (beatTime - _songTime) * pixelsPerSecond;
-      if (bx < hitLineX || bx > w + 20) continue;
+      const bx = snap(hitLineX + (beatTime - _songTime) * pixelsPerSecond);
+      if (bx < hitLineX - 1 || bx > w + 20) continue;
 
       const isDownbeat = (b % _beatsPerMeasure === 0);
 
@@ -360,7 +395,7 @@ const SongPlayer = (() => {
     // 4. Horizontal Guitar Strings (Clean Metallic Fretboard)
     for (let i = 0; i < 6; i++) {
       const s = STRINGS[i];
-      const y = Math.round(stringAreaTop + i * stringSpacing);
+      const y = snap(stringAreaTop + i * stringSpacing);
 
       // Subtle string guide line
       g.strokeStyle = 'rgba(255, 255, 255, 0.04)';
@@ -425,7 +460,7 @@ const SongPlayer = (() => {
 
     // Target Receptors on each string
     for (let i = 0; i < 6; i++) {
-      const y = Math.round(stringAreaTop + i * stringSpacing);
+      const y = snap(stringAreaTop + i * stringSpacing);
 
       g.fillStyle = '#0B1120';
       g.beginPath();
@@ -527,11 +562,11 @@ const SongPlayer = (() => {
     // 7. Render Chord Cards with Strumming Direction Arrows
     for (const note of _noteTrack) {
       const dt = note.time - _songTime;
-      const noteX = hitLineX + dt * pixelsPerSecond;
+      const rawX = hitLineX + dt * pixelsPerSecond;
 
-      if (noteX < -120 || noteX > w + 140) continue;
+      if (rawX < -120 || rawX > w + 140) continue;
 
-      drawChordCard(g, noteX, stringAreaTop, stringSpacing, note);
+      drawChordCard(g, snap(rawX), stringAreaTop, stringSpacing, note);
     }
 
     // 8. Visual Animated Countdown (Before song start: _songTime < 0)
@@ -588,10 +623,10 @@ const SongPlayer = (() => {
     }
     if (minIdx === -1) { minIdx = 0; maxIdx = 5; }
 
-    const topY = stringAreaTop + minIdx * stringSpacing - 18;
-    const botY = stringAreaTop + maxIdx * stringSpacing + 18;
+    const topY = snap(stringAreaTop + minIdx * stringSpacing - 18);
+    const botY = snap(stringAreaTop + maxIdx * stringSpacing + 18);
     const cardW = 42;
-    const cardX = Math.round(x - cardW / 2);
+    const cardX = snap(x - cardW / 2);
 
     // Color theme based on stroke direction & timing judgement
     let themeColor = isDown ? '#10B981' : '#38BDF8'; // Emerald for Down, Cyan for Up
@@ -603,8 +638,8 @@ const SongPlayer = (() => {
     // Clean, minimalist: Chord name + Large Arrow (no text labels!)
     const pillW = 46;
     const pillH = 48;
-    const pillY = topY - pillH - 8;
-    const pillX = Math.round(x - pillW / 2);
+    const pillY = snap(topY - pillH - 8);
+    const pillX = snap(x - pillW / 2);
 
     // Main dark pill
     g.fillStyle = '#0F172A';
@@ -645,7 +680,7 @@ const SongPlayer = (() => {
     // 3. String Fret Pucks (Circles on each active string - large & clear!)
     for (let i = 0; i < 6; i++) {
       const fret = frets[i];
-      const y = Math.round(stringAreaTop + i * stringSpacing);
+      const y = snap(stringAreaTop + i * stringSpacing);
 
       if (fret >= 0) {
         const puckRadius = 17; // Larger diameter (34px) for high visibility
@@ -746,20 +781,39 @@ const SongPlayer = (() => {
   }
 
   // ── Heads-Up Display (Clean HTML Top Bar HUD Synchronization) ───────
+  function cacheHudEls() {
+    _hudEls = {
+      score: document.getElementById('player-hud-score'),
+      comboWrap: document.getElementById('player-combo-wrap'),
+      combo: document.getElementById('player-hud-combo'),
+      progressFill: document.getElementById('player-progress-fill'),
+      time: document.getElementById('player-time-display'),
+    };
+    _hudCache = { score: null, combo: null, comboVisible: null, progress: null, time: null };
+  }
+
   function updateHTMLHUD() {
+    if (!_hudEls) cacheHudEls();
+    const els = _hudEls;
+
     // 1. Live Score
-    const scoreEl = document.getElementById('player-hud-score');
-    if (scoreEl) scoreEl.textContent = _score.toLocaleString();
+    const scoreText = _score.toLocaleString();
+    if (els.score && scoreText !== _hudCache.score) {
+      _hudCache.score = scoreText;
+      els.score.textContent = scoreText;
+    }
 
     // 2. Active Combo Pill (visible only when combo > 1)
-    const comboWrap = document.getElementById('player-combo-wrap');
-    const comboEl = document.getElementById('player-hud-combo');
-    if (comboWrap && comboEl) {
-      if (_combo > 1) {
-        comboWrap.style.display = 'inline-flex';
-        comboEl.textContent = `${_combo}×`;
-      } else {
-        comboWrap.style.display = 'none';
+    if (els.comboWrap) {
+      const showCombo = _combo > 1;
+      if (showCombo !== _hudCache.comboVisible) {
+        _hudCache.comboVisible = showCombo;
+        els.comboWrap.style.display = showCombo ? 'inline-flex' : 'none';
+      }
+      const comboText = `${_combo}×`;
+      if (showCombo && els.combo && comboText !== _hudCache.combo) {
+        _hudCache.combo = comboText;
+        els.combo.textContent = comboText;
       }
     }
 
@@ -767,16 +821,18 @@ const SongPlayer = (() => {
     const totalTime = _noteTrack.length > 0 ? _noteTrack[_noteTrack.length - 1].time + 2.5 : 60;
     const currentProgress = Math.max(0, Math.min(1, Math.max(0, _songTime) / totalTime));
 
-    const progressFill = document.getElementById('player-progress-fill');
-    if (progressFill) {
-      progressFill.style.width = (currentProgress * 100).toFixed(1) + '%';
+    const progressText = (currentProgress * 100).toFixed(1) + '%';
+    if (els.progressFill && progressText !== _hudCache.progress) {
+      _hudCache.progress = progressText;
+      els.progressFill.style.width = progressText;
     }
 
-    const timeDisplay = document.getElementById('player-time-display');
-    if (timeDisplay) {
-      const curSec = Math.max(0, Math.floor(_songTime));
-      const totSec = Math.floor(totalTime);
-      timeDisplay.textContent = `${formatTime(curSec)} / ${formatTime(totSec)}`;
+    const curSec = Math.max(0, Math.floor(_songTime));
+    const totSec = Math.floor(totalTime);
+    const timeText = `${formatTime(curSec)} / ${formatTime(totSec)}`;
+    if (els.time && timeText !== _hudCache.time) {
+      _hudCache.time = timeText;
+      els.time.textContent = timeText;
     }
   }
 
@@ -1004,6 +1060,7 @@ const SongPlayer = (() => {
     _paused = false;
     _onFinish = onFinishCb || null;
 
+    cacheHudEls();
     updateHTMLHUD();
     updateRibbonDOM();
 
@@ -1177,15 +1234,23 @@ const SongPlayer = (() => {
   // ── Cleanup ──────────────────────────────────────────────────────────
   function destroy() {
     stopSong();
+    if (_resizeObserver) {
+      _resizeObserver.disconnect();
+      _resizeObserver = null;
+    }
     if (_canvas && _canvas.parentNode) {
       _canvas.parentNode.removeChild(_canvas);
     }
     window.removeEventListener('resize', resizeCanvas);
+    window.removeEventListener('orientationchange', resizeCanvas);
     document.removeEventListener('fullscreenchange', resizeCanvas);
     window.removeEventListener('keydown', _keyHandler);
     _canvas = null;
     _ctxDraw = null;
     _container = null;
+    _viewW = 0;
+    _viewH = 0;
+    _hudEls = null;
   }
 
   // ── Public API ───────────────────────────────────────────────────────

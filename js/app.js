@@ -198,6 +198,11 @@ window.App = {
     const viewName = parts[0] || 'dashboard';
     const param = parts[1] || null;
 
+    // Release the microphone as soon as the tuner is left.
+    if (viewName !== 'tuner' && typeof Tuner !== 'undefined' && typeof Tuner.destroy === 'function') {
+      Tuner.destroy();
+    }
+
     if (window.Sounds) {
       window.Sounds.playClick();
     }
@@ -733,6 +738,9 @@ window.App = {
               </button>
               <button class="btn btn-secondary btn-sm" onclick="App.godResetProgress()" style="border-color: rgba(148, 163, 184, 0.4); color: #cbd5e1;">
                 &#x1F504; Resetovat postup (pro testy)
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="App.testGodAscension()" style="border-color: rgba(253, 224, 71, 0.7); color: #fef08a; background: rgba(245, 158, 11, 0.18);">
+                &#x2728; Otestovat God animaci
               </button>
             </div>
 
@@ -2596,6 +2604,25 @@ window.App = {
     }
   },
   /**
+   * God Mode / Admin Action: replay the golden God ascension animation.
+   */
+  testGodAscension() {
+    if (!this.isGod()) return;
+    if (!window.UI || typeof window.UI.playGodAscension !== 'function') return;
+
+    let avatar = '👑';
+    if (window.Auth && typeof window.Auth.getUser === 'function') {
+      const user = window.Auth.getUser();
+      if (user && user.avatar) avatar = user.avatar;
+    }
+
+    if (window.Sounds && typeof window.Sounds.playGodAscension === 'function') {
+      window.Sounds.playGodAscension();
+    }
+    window.UI.playGodAscension({ avatar });
+  },
+
+  /**
    * God Mode / Admin Action: Unlock all 15 lessons
    */
   godUnlockAllLessons() {
@@ -3117,119 +3144,24 @@ window.App = {
    * Render Interactive Tuner (plně odemčeno pro všechny uživatele)
    */
   renderGodTuner(container) {
-    const isGod = this.isGod();
-    const strings = [
-      { num: 6, note: 'E', name: '6. E (Tlusté E)', freq: 82.41 },
-      { num: 5, note: 'A', name: '5. A', freq: 110.00 },
-      { num: 4, note: 'D', name: '4. D', freq: 146.83 },
-      { num: 3, note: 'G', name: '3. G', freq: 196.00 },
-      { num: 2, note: 'H', name: '2. H (B)', freq: 246.94 },
-      { num: 1, note: 'E', name: '1. E (Tenké E)', freq: 329.63 }
-    ];
+    if (!container) return;
+    if (typeof Tuner !== 'undefined' && typeof Tuner.render === 'function') {
+      Tuner.render(container);
+      return;
+    }
 
+    // Fallback if the tuner module failed to load
     container.innerHTML = `
-      <div style="max-width: 720px; margin: 1rem auto; display: flex; flex-direction: column; gap: 1.5rem;">
-        <!-- Banner -->
-        <div style="background: ${isGod ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(30, 41, 59, 0.8))' : 'linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(30, 41, 59, 0.8))'}; border: 1px solid ${isGod ? 'rgba(245, 158, 11, 0.4)' : 'rgba(139, 92, 246, 0.35)'}; border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-          <div style="display: flex; align-items: center; gap: 0.6rem; color: ${isGod ? '#fde68a' : '#c4b5fd'}; font-weight: 700; font-size: 0.9rem;">
-            <span>${isGod ? '👑 Administrátorský přístup:' : '🎛️ Chromatická ladička:'}</span>
-            <span style="color: #cbd5e1; font-weight: normal;">${isGod ? 'Interaktivní kytarová ladička' : 'Referenční tóny pro standardní kytarové ladění E-A-D-G-H-E'}</span>
-          </div>
-          <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
-        </div>
-
-        <!-- Tuner Dial & Needle Card -->
-        <div class="card" style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 20px; padding: 2.25rem; text-align: center; backdrop-filter: blur(14px);">
-          <div style="font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em; color: #a78bfa; font-weight: 700; margin-bottom: 0.25rem;">
-            Referenční tóny pro ladění
-          </div>
-          <div id="tuner-note-display" style="font-size: 4rem; font-weight: 900; color: #f8fafc; font-family: monospace; line-height: 1.1;">
-            E<span style="font-size: 1.5rem; color: #94a3b8;">2</span>
-          </div>
-          <div id="tuner-freq-display" style="color: #cbd5e1; font-size: 1rem; font-weight: 600; margin-bottom: 1.5rem;">
-            Referenční tón: 82.41 Hz
-          </div>
-
-          <!-- Needle Meter -->
-          <div style="position: relative; width: 280px; height: 140px; margin: 0 auto 2rem auto; overflow: hidden;">
-            <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 140px; border-radius: 140px 140px 0 0; background: rgba(15, 23, 42, 0.7); border: 2px solid rgba(255, 255, 255, 0.1); border-bottom: none;"></div>
-            <div style="position: absolute; bottom: 0; left: 50%; width: 4px; height: 120px; background: #10B981; transform-origin: bottom center; transform: translateX(-50%) rotate(0deg); border-radius: 2px; box-shadow: 0 0 12px #10B981; transition: transform 0.25s ease;" id="tuner-needle"></div>
-            <div style="position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); width: 24px; height: 24px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 10px rgba(0,0,0,0.5);"></div>
-          </div>
-
-          <div id="tuner-status-badge" style="display: inline-block; background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; font-weight: 800; padding: 0.4rem 1.25rem; border-radius: 9999px; font-size: 0.95rem; margin-bottom: 2rem;">
-            🎯 Přesně naladěno (In Tune)
-          </div>
-
-          <!-- 6 Guitar String Selector Buttons -->
-          <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; max-width: 550px; margin: 0 auto 1.5rem auto;">
-            ${strings.map(st => `
-              <button
-                class="btn btn-secondary tuner-string-btn"
-                id="tuner-btn-${st.num}"
-                onclick="App.playTunerString(${st.num}, ${st.freq}, '${st.note}')"
-                style="padding: 0.85rem 0.25rem; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; font-weight: 800;"
-              >
-                <span style="font-size: 1.35rem; color: #f8fafc;">${st.note}</span>
-                <span style="font-size: 0.7rem; color: #94a3b8;">${st.num}. struna</span>
-              </button>
-            `).join('')}
-          </div>
-
-          <div style="color: #94a3b8; font-size: 0.85rem;">
-            Klikni na libovolnou strunu a poslouchej referenční tón pro naladění své kytary.
-          </div>
-        </div>
+      <div class="card" style="max-width: 640px; margin: 2rem auto; padding: 2rem; text-align: center;">
+        <h2 style="color: #f8fafc;">Ladička se nepodařila načíst</h2>
+        <p style="color: #94a3b8;">Obnov prosím stránku (F5) a zkus to znovu.</p>
       </div>
     `;
   },
 
   playTunerString(num, freq, note) {
-    const s = this._tunerState;
-    if (s.currentOsc) {
-      try { s.currentOsc.stop(); } catch (e) {}
-      s.currentOsc = null;
-    }
-
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      if (!s.audioCtx) s.audioCtx = new AudioCtx();
-      const ctx = s.audioCtx;
-      if (ctx.state === 'suspended') ctx.resume();
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-
-      gain.gain.setValueAtTime(0.4, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.0);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 3.0);
-      s.currentOsc = osc;
-
-      // Update UI
-      const noteEl = document.getElementById('tuner-note-display');
-      const freqEl = document.getElementById('tuner-freq-display');
-      if (noteEl) noteEl.innerHTML = `${note}<span style="font-size: 1.5rem; color: #94a3b8;">(${num}. struna)</span>`;
-      if (freqEl) freqEl.textContent = `Frekvence: ${freq} Hz`;
-
-      // Highlight active button
-      document.querySelectorAll('.tuner-string-btn').forEach(b => {
-        b.style.borderColor = 'rgba(255,255,255,0.1)';
-        b.style.background = 'rgba(255,255,255,0.05)';
-      });
-      const activeBtn = document.getElementById(`tuner-btn-${num}`);
-      if (activeBtn) {
-        activeBtn.style.borderColor = '#10B981';
-        activeBtn.style.background = 'rgba(16, 185, 129, 0.2)';
-      }
-    } catch (e) {
-      console.warn('Tuner audio error:', e);
+    if (typeof Tuner !== 'undefined' && typeof Tuner.playReference === 'function') {
+      Tuner.playReference(freq, note);
     }
   },
 
