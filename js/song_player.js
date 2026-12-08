@@ -1,0 +1,1278 @@
+/**
+ * Melodrio Phase 2 — Fullscreen Song Player & Advanced Strumming Highway
+ * Renders an expansive horizontal 6-string highway (Simply Guitar / Rocksmith style)
+ * with authentic guitar strumming patterns (Down/Up strokes, Island strum, Folk, Rock, Ballad),
+ * visual strumming conductor ribbon, fret numbers, and Web Audio guitar synthesis.
+ */
+
+const SongPlayer = (() => {
+  'use strict';
+
+  // ── Guitar Strings Configuration (Top to Bottom: high e to low E) ─────
+  const STRINGS = [
+    { stringNum: 1, name: 'e', note: 'E4', color: '#E2E8F0', thickness: 1.8, shapeIdx: 5 }, // String 1 (high e) - Steel
+    { stringNum: 2, name: 'B', note: 'B3', color: '#CBD5E1', thickness: 2.2, shapeIdx: 4 }, // String 2 (B) - Steel
+    { stringNum: 3, name: 'G', note: 'G3', color: '#CBD5E1', thickness: 2.8, shapeIdx: 3 }, // String 3 (G) - Steel
+    { stringNum: 4, name: 'D', note: 'D3', color: '#94A3B8', thickness: 3.4, shapeIdx: 2 }, // String 4 (D) - Nickel
+    { stringNum: 5, name: 'A', note: 'A2', color: '#94A3B8', thickness: 4.2, shapeIdx: 1 }, // String 5 (A) - Nickel
+    { stringNum: 6, name: 'E', note: 'E2', color: '#64748B', thickness: 5.2, shapeIdx: 0 }, // String 6 (low E) - Bronze
+  ];
+
+  // ── Strumming Patterns Catalog (Rytmické vzory úderů) ─────────────────
+  const STRUMMING_PATTERNS = {
+    'camp': {
+      id: 'camp',
+      name: 'Táborákový / Island Strum (↓ · ↓ ↑ · ↑ ↓ ↑)',
+      shortName: 'Táborákový (Island Strum)',
+      subdivisions: 8,
+      beatsPerMeasure: 4,
+      slots: [
+        { beat: 0.0, dir: 'down', label: '1', arrow: '↓', accent: true },
+        { beat: 0.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 1.0, dir: 'down', label: '2', arrow: '↓' },
+        { beat: 1.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 2.0, dir: null,   label: '3', arrow: '·', rest: true },
+        { beat: 2.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 3.0, dir: 'down', label: '4', arrow: '↓' },
+        { beat: 3.5, dir: 'up',   label: '&', arrow: '↑' },
+      ],
+      description: 'Nejznámější kytarový vzor na světě: Dolů, Dolů-Nahoru, vynechat, Nahoru-Dolů-Nahoru.'
+    },
+    'basic4': {
+      id: 'basic4',
+      name: 'Základní 4/4 (↓ · ↓ · ↓ · ↓ ·)',
+      shortName: 'Základní 4/4',
+      subdivisions: 8,
+      beatsPerMeasure: 4,
+      slots: [
+        { beat: 0.0, dir: 'down', label: '1', arrow: '↓', accent: true },
+        { beat: 0.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 1.0, dir: 'down', label: '2', arrow: '↓' },
+        { beat: 1.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 2.0, dir: 'down', label: '3', arrow: '↓', accent: true },
+        { beat: 2.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 3.0, dir: 'down', label: '4', arrow: '↓' },
+        { beat: 3.5, dir: null,   label: '&', arrow: '·', rest: true },
+      ],
+      description: 'Klidné údery dolů na každou celou dobu. Ideální pro začátečníky a nácvik akordů.'
+    },
+    'folk': {
+      id: 'folk',
+      name: 'Country & Folk (↓ · ↓ · ↓ ↑ ↓ ↑)',
+      shortName: 'Country & Folk',
+      subdivisions: 8,
+      beatsPerMeasure: 4,
+      slots: [
+        { beat: 0.0, dir: 'down', label: '1', arrow: '↓', accent: true },
+        { beat: 0.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 1.0, dir: 'down', label: '2', arrow: '↓' },
+        { beat: 1.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 2.0, dir: 'down', label: '3', arrow: '↓', accent: true },
+        { beat: 2.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 3.0, dir: 'down', label: '4', arrow: '↓' },
+        { beat: 3.5, dir: 'up',   label: '&', arrow: '↑' },
+      ],
+      description: 'Tradiční trampský a country doprovod se zrychleným osminovým závěrem.'
+    },
+    'rock': {
+      id: 'rock',
+      name: 'Rockový tah (↓ ↑ ↓ ↑ ↓ ↑ ↓ ↑)',
+      shortName: 'Rockový tah (Straight 8th)',
+      subdivisions: 8,
+      beatsPerMeasure: 4,
+      slots: [
+        { beat: 0.0, dir: 'down', label: '1', arrow: '↓', accent: true },
+        { beat: 0.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 1.0, dir: 'down', label: '2', arrow: '↓' },
+        { beat: 1.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 2.0, dir: 'down', label: '3', arrow: '↓', accent: true },
+        { beat: 2.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 3.0, dir: 'down', label: '4', arrow: '↓' },
+        { beat: 3.5, dir: 'up',   label: '&', arrow: '↑' },
+      ],
+      description: 'Nepřetržitý proud osminových úderů dolů a nahoru pro energické rockové písničky.'
+    },
+    'ballad': {
+      id: 'ballad',
+      name: 'Akustická balada (↓ · · · ↓ ↑ · ↑)',
+      shortName: 'Akustická balada',
+      subdivisions: 8,
+      beatsPerMeasure: 4,
+      slots: [
+        { beat: 0.0, dir: 'down', label: '1', arrow: '↓', accent: true },
+        { beat: 0.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 1.0, dir: null,   label: '2', arrow: '·', rest: true },
+        { beat: 1.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 2.0, dir: 'down', label: '3', arrow: '↓', accent: true },
+        { beat: 2.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 3.0, dir: null,   label: '4', arrow: '·', rest: true },
+        { beat: 3.5, dir: 'up',   label: '&', arrow: '↑' },
+      ],
+      description: 'Vzdušný, jemný doprovod s dlouhým dozvukem pro pomalé a dojemné písně.'
+    },
+    'waltz': {
+      id: 'waltz',
+      name: 'Valčíkový 3/4 (↓ · ↓ ↑ ↓ ↑)',
+      shortName: 'Valčík 3/4',
+      subdivisions: 6,
+      beatsPerMeasure: 3,
+      slots: [
+        { beat: 0.0, dir: 'down', label: '1', arrow: '↓', accent: true },
+        { beat: 0.5, dir: null,   label: '&', arrow: '·', rest: true },
+        { beat: 1.0, dir: 'down', label: '2', arrow: '↓' },
+        { beat: 1.5, dir: 'up',   label: '&', arrow: '↑' },
+        { beat: 2.0, dir: 'down', label: '3', arrow: '↓' },
+        { beat: 2.5, dir: 'up',   label: '&', arrow: '↑' },
+      ],
+      description: 'Třídobý valčíkový rytmus s důrazem na první těžkou dobu (Bum - čvacht - čvacht).'
+    }
+  };
+
+  const HIT_LINE_X_PERCENT = 0.18; // Hit line at 18% from left
+  const NOTE_SPEED_BASE = 240;     // px/sec at 1.0× speed and 120 BPM
+  const PERFECT_WINDOW = 0.09;     // ±90ms
+  const GOOD_WINDOW = 0.22;        // ±220ms
+
+  // ── Engine State ─────────────────────────────────────────────────────
+  let _canvas = null;
+  let _ctxDraw = null;
+  let _container = null;
+  let _animId = null;
+  let _playing = false;
+  let _paused = false;
+  let _resizeObserver = null;
+  let _viewW = 0;
+  let _viewH = 0;
+  let _dpr = 1;
+
+  // Cached HUD nodes/values: writing to the DOM every frame causes layout
+  // work and makes the scrolling highway look janky / smeared.
+  let _hudEls = null;
+  let _hudCache = { score: null, combo: null, comboVisible: null, progress: null, time: null };
+
+  let _song = null;
+  let _currentPatternId = 'camp';
+  let _noteTrack = [];
+  let _songTime = -3.0; // 3-second animated countdown
+  let _lastFrameTime = 0;
+
+  let _tempo = 1.0;
+  let _bpm = 120;
+  let _beatsPerMeasure = 4;
+
+  let _score = 0;
+  let _combo = 0;
+  let _maxCombo = 0;
+  let _perfectCount = 0;
+  let _goodCount = 0;
+  let _missCount = 0;
+  let _mistakes = [];
+  let _feedbackQueue = [];
+  let _hitRipples = [];
+
+  let _metronomeEnabled = true;
+  let _lastClickBeat = -999;
+  let _lastRibbonSlotIdx = -1;
+  let _onFinish = null;
+
+  // ── Note Track Generation based on Strumming Pattern ─────────────────
+  function generateNoteTrack(song, patternId = 'camp') {
+    const pattern = STRUMMING_PATTERNS[patternId] || STRUMMING_PATTERNS['camp'];
+    _currentPatternId = pattern.id;
+    _beatsPerMeasure = pattern.beatsPerMeasure || 4;
+
+    const chords = song.chords && song.chords.length > 0 ? song.chords : ['Em', 'Am', 'C', 'G'];
+    const bpm = song.bpm || 120;
+    _bpm = bpm;
+    const beatDuration = 60 / bpm;
+
+    const track = [];
+    const totalMeasures = Math.max(16, chords.length * 4);
+
+    for (let m = 0; m < totalMeasures; m++) {
+      const chord = chords[m % chords.length];
+      const measureStartTime = m * _beatsPerMeasure * beatDuration;
+
+      pattern.slots.forEach((slot, sIdx) => {
+        if (!slot.dir) return; // Rest / Ghost stroke (skip note block)
+
+        const noteTime = measureStartTime + slot.beat * beatDuration;
+        track.push({
+          id: `m_${m}_s_${sIdx}`,
+          time: noteTime,
+          measure: m,
+          beat: slot.beat,
+          chord: chord,
+          direction: slot.dir,       // 'down' or 'up'
+          arrow: slot.arrow,         // '↓' or '↑'
+          accent: !!slot.accent,
+          frets: getChordFrets(chord),
+          hit: false,
+          judgement: null,
+          matchedDirection: false,
+        });
+      });
+    }
+
+    return track;
+  }
+
+  function getChordFrets(chordName) {
+    const shape = (typeof AudioSynth !== 'undefined' && AudioSynth.CHORD_SHAPES)
+      ? AudioSynth.CHORD_SHAPES[chordName]
+      : null;
+
+    if (!shape) return [0, 0, 0, 0, 0, 0];
+
+    // STRINGS lines 0..5 correspond to shape indices 5..0
+    return STRINGS.map(s => shape[s.shapeIdx]);
+  }
+
+  // ── Canvas Setup & Resizing ──────────────────────────────────────────
+  function initCanvas(container) {
+    _container = container;
+    container.innerHTML = '';
+
+    _canvas = document.createElement('canvas');
+    _canvas.style.width = '100%';
+    _canvas.style.height = '100%';
+    _canvas.style.display = 'block';
+    container.appendChild(_canvas);
+    _ctxDraw = _canvas.getContext('2d', { alpha: false, desynchronized: true });
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', resizeCanvas);
+    document.addEventListener('fullscreenchange', resizeCanvas);
+
+    // Header wrapping / fullscreen / sidebar changes can resize the stage
+    // without a window resize event.
+    if (typeof ResizeObserver !== 'undefined') {
+      if (_resizeObserver) _resizeObserver.disconnect();
+      _resizeObserver = new ResizeObserver(() => resizeCanvas());
+      _resizeObserver.observe(container);
+    }
+  }
+
+  function resizeCanvas() {
+    if (!_canvas || !_container) return;
+    const rect = _container.getBoundingClientRect();
+    const w = rect.width || _container.clientWidth || window.innerWidth || 1280;
+    const h = rect.height || _container.clientHeight || window.innerHeight || 720;
+
+    if (w <= 0 || h <= 0) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const targetW = Math.max(1, Math.round(w * dpr));
+    const targetH = Math.max(1, Math.round(h * dpr));
+
+    if (_canvas.width !== targetW || _canvas.height !== targetH) {
+      _canvas.width = targetW;
+      _canvas.height = targetH;
+    }
+
+    _ctxDraw = _canvas.getContext('2d', { alpha: false, desynchronized: true });
+    // Map the CSS-pixel coordinate system exactly onto the backing buffer.
+    // Using Math.round(w * dpr) + scale(dpr) leaves a fractional mismatch on
+    // scaled Windows displays, which is what made moving note labels fuzzy.
+    _ctxDraw.setTransform(targetW / w, 0, 0, targetH / h, 0, 0);
+    _ctxDraw.imageSmoothingEnabled = true;
+
+    _viewW = w;
+    _viewH = h;
+    _dpr = dpr;
+  }
+
+  function getCanvasSize() {
+    if (_viewW > 0 && _viewH > 0) return { w: _viewW, h: _viewH };
+    if (!_container) return { w: window.innerWidth || 1280, h: window.innerHeight || 720 };
+    const rect = _container.getBoundingClientRect();
+    const w = rect.width || _container.clientWidth || window.innerWidth || 1280;
+    const h = rect.height || _container.clientHeight || window.innerHeight || 720;
+    return { w, h };
+  }
+
+  // Snap a coordinate to a physical device pixel. Moving canvas text is
+  // anti-aliased twice at fractional positions; snapping keeps the glyphs
+  // crisp frame-to-frame while motion stays perfectly smooth.
+  function snapX(x) {
+    return Math.round(x * _dpr) / _dpr;
+  }
+  const snap = snapX;
+
+  // ── Strumming Pattern Synchronization (Integrated directly onto each chord) ──
+  function updateRibbonDOM() {
+    // Kept for backward compatibility - strumming indicators are now placed directly on chords
+  }
+
+  function syncRibbonCursor() {
+    // Kept for backward compatibility
+  }
+
+  // ── Main Rendering Function ──────────────────────────────────────────
+  function drawFrame() {
+    if (!_ctxDraw || !_container) return;
+
+    const { w, h } = getCanvasSize();
+    const dpr = window.devicePixelRatio || 1;
+    if (_canvas.width !== Math.round(w * dpr) || _canvas.height !== Math.round(h * dpr)) {
+      resizeCanvas();
+    }
+
+    const g = _ctxDraw;
+
+    // 1. Fullscreen Background Gradient
+    const bgGrad = g.createRadialGradient(w * 0.5, h * 0.5, 50, w * 0.5, h * 0.5, w * 0.85);
+    bgGrad.addColorStop(0, '#0F172A');
+    bgGrad.addColorStop(0.65, '#0A0F1D');
+    bgGrad.addColorStop(1, '#050811');
+    g.fillStyle = bgGrad;
+    g.fillRect(0, 0, w, h);
+
+    // Layout Geometry (Generous full-screen spacing with clean vertical zones)
+    const hitLineX = Math.round(w * HIT_LINE_X_PERCENT);
+    const topMargin = Math.max(80, Math.round(h * 0.14));
+    const bottomMargin = Math.max(40, Math.round(h * 0.07));
+    const stringAreaTop = topMargin + 42;
+    const stringAreaBottom = h - bottomMargin - 15;
+    const stringSpacing = (stringAreaBottom - stringAreaTop) / 5;
+
+    // 2. Nut / Headstock Zone (Left of hit line)
+    const nutGrad = g.createLinearGradient(0, 0, hitLineX, 0);
+    nutGrad.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
+    nutGrad.addColorStop(0.9, 'rgba(15, 23, 42, 0.7)');
+    nutGrad.addColorStop(1, 'rgba(30, 41, 59, 0.85)');
+    g.fillStyle = nutGrad;
+    g.fillRect(0, stringAreaTop - 25, hitLineX, stringAreaBottom - stringAreaTop + 50);
+
+    // Guitar Nut Bar
+    g.fillStyle = '#475569';
+    g.fillRect(hitLineX - 6, stringAreaTop - 25, 6, stringAreaBottom - stringAreaTop + 50);
+
+    // 3. Moving Rhythm Grid & Beat Lines
+    // Fixed physical beat spacing so chords NEVER overlap, regardless of tempo or BPM!
+    const beatDuration = 60 / _bpm;
+    const pixelsPerBeat = 180; // 180px per beat = 90px per 8th-note strum
+    const pixelsPerSecond = pixelsPerBeat * (_bpm / 60);
+
+    const minTime = _songTime - 0.5;
+    const maxTime = _songTime + (w - hitLineX) / pixelsPerSecond + 1;
+    const startBeat = Math.max(0, Math.floor(minTime / beatDuration));
+    const endBeat = Math.ceil(maxTime / beatDuration);
+
+    for (let b = startBeat; b <= endBeat; b++) {
+      const beatTime = b * beatDuration;
+      const bx = snap(hitLineX + (beatTime - _songTime) * pixelsPerSecond);
+      if (bx < hitLineX - 1 || bx > w + 20) continue;
+
+      const isDownbeat = (b % _beatsPerMeasure === 0);
+
+      g.beginPath();
+      if (isDownbeat) {
+        g.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        g.lineWidth = 2.0;
+        g.setLineDash([]);
+      } else {
+        g.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        g.lineWidth = 1.0;
+        g.setLineDash([4, 4]);
+      }
+      g.moveTo(bx, stringAreaTop - 15);
+      g.lineTo(bx, stringAreaBottom + 15);
+      g.stroke();
+      g.setLineDash([]);
+
+      // Measure Badge
+      if (isDownbeat) {
+        const measureNum = Math.floor(b / _beatsPerMeasure) + 1;
+        g.fillStyle = 'rgba(148, 163, 184, 0.75)';
+        g.font = 'bold 11px "Segoe UI", sans-serif';
+        g.textAlign = 'center';
+        g.fillText('Takt ' + measureNum, bx, stringAreaTop - 20);
+      }
+    }
+
+    // 4. Horizontal Guitar Strings (Clean Metallic Fretboard)
+    for (let i = 0; i < 6; i++) {
+      const s = STRINGS[i];
+      const y = snap(stringAreaTop + i * stringSpacing);
+
+      // Subtle string guide line
+      g.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(hitLineX, y);
+      g.lineTo(w, y);
+      g.stroke();
+
+      // Metallic String Cable
+      g.strokeStyle = s.color + 'AA';
+      g.lineWidth = s.thickness;
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(w, y);
+      g.stroke();
+
+      // Metallic Glint
+      g.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      g.lineWidth = Math.max(0.8, s.thickness * 0.32);
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(w, y);
+      g.stroke();
+
+      // String Badge on Headstock (Left - clean string name only, no numbers!)
+      const badgeW = 38;
+      const badgeH = 26;
+      const badgeX = Math.round(hitLineX * 0.48);
+
+      g.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      roundRect(g, badgeX - badgeW / 2, y - badgeH / 2, badgeW, badgeH, 6);
+      g.fill();
+      g.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      g.lineWidth = 1.2;
+      roundRect(g, badgeX - badgeW / 2, y - badgeH / 2, badgeW, badgeH, 6);
+      g.stroke();
+
+      // Text inside string badge: ONLY the string name (no numbers!)
+      g.fillStyle = '#F8FAFC';
+      g.font = '900 15px "Segoe UI", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(s.name, badgeX, y);
+    }
+
+    // 5. Target / Hit Line (Neon Laser Bar)
+    const laserGlow = g.createLinearGradient(hitLineX - 30, 0, hitLineX + 30, 0);
+    laserGlow.addColorStop(0, 'rgba(99, 102, 241, 0)');
+    laserGlow.addColorStop(0.5, 'rgba(99, 102, 241, 0.35)');
+    laserGlow.addColorStop(1, 'rgba(99, 102, 241, 0)');
+    g.fillStyle = laserGlow;
+    g.fillRect(hitLineX - 30, stringAreaTop - 25, 60, stringAreaBottom - stringAreaTop + 50);
+
+    // Laser Line Center
+    g.strokeStyle = '#FFFFFF';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(hitLineX, stringAreaTop - 25);
+    g.lineTo(hitLineX, stringAreaBottom + 25);
+    g.stroke();
+
+    // Target Receptors on each string
+    for (let i = 0; i < 6; i++) {
+      const y = snap(stringAreaTop + i * stringSpacing);
+
+      g.fillStyle = '#0B1120';
+      g.beginPath();
+      g.arc(hitLineX, y, 12, 0, Math.PI * 2);
+      g.fill();
+
+      g.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(hitLineX, y, 12, 0, Math.PI * 2);
+      g.stroke();
+    }
+
+    // 5b. Consolidated Focal Target Cue directly above the laser line:
+    // Finds upcoming or active chord so user only needs to look at the hit line!
+    let activeTarget = null;
+    for (const note of _noteTrack) {
+      if (!note.hit && note.time >= _songTime - 0.25 && note.time <= _songTime + 2.5) {
+        activeTarget = note;
+        break;
+      }
+    }
+
+    // Floating focal target indicator above oncoming chords
+    const cueY = Math.max(22, Math.round(stringAreaTop - 85));
+    if (activeTarget) {
+      const isHitNow = Math.abs(activeTarget.time - _songTime) <= GOOD_WINDOW;
+      const isDown = (activeTarget.direction === 'down');
+      const cueColor = isHitNow ? '#FBBF24' : (isDown ? '#10B981' : '#38BDF8');
+      const arrowIcon = isDown ? '↓' : '↑';
+      const label = isHitNow ? '🎯 TEĎ: ' : '🎯 PŘÍŠTÍ: ';
+      const chordText = activeTarget.chord;
+
+      g.font = 'bold 13px "Segoe UI", sans-serif';
+      const labelW = g.measureText(label).width;
+      g.font = '900 15px "Segoe UI", sans-serif';
+      const chordW = g.measureText(chordText + ' ').width;
+      g.font = '900 20px "Segoe UI", sans-serif';
+      const arrowW = g.measureText(arrowIcon).width;
+
+      const totalContentW = labelW + chordW + arrowW;
+      const boxW = Math.max(120, totalContentW + 24);
+      const boxH = 30;
+      const boxX = Math.round(hitLineX - boxW / 2);
+
+      g.fillStyle = 'rgba(15, 23, 42, 0.95)';
+      roundRect(g, boxX, cueY - 15, boxW, boxH, 8);
+      g.fill();
+
+      g.strokeStyle = cueColor;
+      g.lineWidth = isHitNow ? 2.5 : 1.5;
+      roundRect(g, boxX, cueY - 15, boxW, boxH, 8);
+      g.stroke();
+
+      // Render text parts
+      let curX = boxX + 12;
+      g.fillStyle = isHitNow ? '#FBBF24' : '#94A3B8';
+      g.font = 'bold 13px "Segoe UI", sans-serif';
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillText(label, curX, cueY);
+      curX += labelW;
+
+      g.fillStyle = '#FFFFFF';
+      g.font = '900 15px "Segoe UI", sans-serif';
+      g.fillText(chordText + ' ', curX, cueY);
+      curX += chordW;
+
+      g.fillStyle = isDown ? '#10B981' : '#38BDF8';
+      g.font = '900 22px "Segoe UI", sans-serif';
+      g.fillText(arrowIcon, curX, cueY + 1);
+    } else {
+      g.fillStyle = '#64748B';
+      g.font = 'bold 12px "Segoe UI", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('🎯 ZÁSAHOVÁ ČÁRA', hitLineX, cueY);
+    }
+
+    // 6. Hit Ripple Waves
+    const nowSec = performance.now() / 1000;
+    _hitRipples = _hitRipples.filter(r => {
+      const age = nowSec - r.spawn;
+      if (age > 0.45) return false;
+      const progress = age / 0.45;
+      const radius = 16 + progress * 55;
+      const alpha = (1 - progress) * 0.75;
+
+      g.strokeStyle = r.color;
+      g.globalAlpha = alpha;
+      g.lineWidth = 3.5 * (1 - progress);
+      g.beginPath();
+      g.arc(r.x, r.y, radius, 0, Math.PI * 2);
+      g.stroke();
+      g.globalAlpha = 1;
+      return true;
+    });
+
+    // 7. Render Chord Cards with Strumming Direction Arrows
+    for (const note of _noteTrack) {
+      const dt = note.time - _songTime;
+      const rawX = hitLineX + dt * pixelsPerSecond;
+
+      if (rawX < -120 || rawX > w + 140) continue;
+
+      drawChordCard(g, snap(rawX), stringAreaTop, stringSpacing, note);
+    }
+
+    // 8. Visual Animated Countdown (Before song start: _songTime < 0)
+    if (_songTime < 0) {
+      drawCountdownOverlay(g, w, h, hitLineX, stringAreaTop, stringAreaBottom);
+    }
+
+    // 9. Floating Feedback Texts (PERFEKTNÍ! / DOBŘE! / MIMO!)
+    _feedbackQueue = _feedbackQueue.filter(fb => {
+      const age = nowSec - fb.spawnTime;
+      if (age > 1.15) return false;
+      const progress = age / 1.15;
+      const opacity = Math.max(0, 1 - progress);
+      const yOffset = progress * 52;
+      const scale = 1 + progress * 0.25;
+
+      g.save();
+      g.globalAlpha = opacity;
+      g.fillStyle = fb.color;
+      g.shadowColor = fb.color;
+      g.shadowBlur = 14;
+      g.font = `900 ${Math.round(fb.size * scale)}px "Segoe UI", sans-serif`;
+      g.textAlign = 'center';
+      g.fillText(fb.text, fb.x, fb.y - yOffset);
+      g.restore();
+      return true;
+    });
+
+    // 10. Sync HTML Header HUD (Score, Combo, Progress, Time)
+    updateHTMLHUD();
+  }
+
+  // ── Render Individual Chord Card with Directional Arrows ─────────────
+  function drawChordCard(g, x, stringAreaTop, stringSpacing, note) {
+    const frets = note.frets || [0, 0, 0, 0, 0, 0];
+    const isDown = (note.direction === 'down');
+    const isUp = (note.direction === 'up');
+
+    let alpha = 1.0;
+    if (note.hit) alpha = 0.28;
+    else if (note.judgement === 'miss') alpha = 0.35;
+
+    g.save();
+    g.globalAlpha = alpha;
+
+    // Active vertical string range
+    let minIdx = -1;
+    let maxIdx = -1;
+    for (let i = 0; i < 6; i++) {
+      if (frets[i] >= 0) {
+        if (minIdx === -1) minIdx = i;
+        maxIdx = i;
+      }
+    }
+    if (minIdx === -1) { minIdx = 0; maxIdx = 5; }
+
+    const topY = snap(stringAreaTop + minIdx * stringSpacing - 18);
+    const botY = snap(stringAreaTop + maxIdx * stringSpacing + 18);
+    const cardW = 42;
+    const cardX = snap(x - cardW / 2);
+
+    // Color theme based on stroke direction & timing judgement
+    let themeColor = isDown ? '#10B981' : '#38BDF8'; // Emerald for Down, Cyan for Up
+    if (note.judgement === 'perfect') themeColor = '#10B981';
+    else if (note.judgement === 'good') themeColor = '#38BDF8';
+    else if (note.judgement === 'miss') themeColor = '#EF4444';
+
+    // 1. Unified Chord & Strumming Direction Pill (Top)
+    // Clean, minimalist: Chord name + Large Arrow (no text labels!)
+    const pillW = 46;
+    const pillH = 48;
+    const pillY = snap(topY - pillH - 8);
+    const pillX = snap(x - pillW / 2);
+
+    // Main dark pill
+    g.fillStyle = '#0F172A';
+    roundRect(g, pillX, pillY, pillW, pillH, 8);
+    g.fill();
+
+    g.strokeStyle = themeColor;
+    g.lineWidth = note.accent ? 2.5 : 1.8;
+    roundRect(g, pillX, pillY, pillW, pillH, 8);
+    g.stroke();
+
+    // Chord Name (Top of pill)
+    g.fillStyle = '#FFFFFF';
+    g.font = '900 15px "Segoe UI", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(note.chord || '?', x, pillY + 14);
+
+    // Large Strumming Arrow Icon (Bottom of pill, bold and clear!)
+    const arrowChar = isDown ? '↓' : '↑';
+    g.fillStyle = themeColor;
+    g.font = '900 24px "Segoe UI", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(arrowChar, x, pillY + 34);
+
+    // 2. Vertical Card Beam connecting active strings
+    g.fillStyle = 'rgba(30, 41, 59, 0.45)';
+    roundRect(g, cardX, topY, cardW, botY - topY, 8);
+    g.fill();
+
+    // Beam Border
+    g.strokeStyle = themeColor + '60';
+    g.lineWidth = note.accent ? 2.0 : 1.2;
+    roundRect(g, cardX, topY, cardW, botY - topY, 8);
+    g.stroke();
+
+    // 3. String Fret Pucks (Circles on each active string - large & clear!)
+    for (let i = 0; i < 6; i++) {
+      const fret = frets[i];
+      const y = snap(stringAreaTop + i * stringSpacing);
+
+      if (fret >= 0) {
+        const puckRadius = 17; // Larger diameter (34px) for high visibility
+
+        // Outer Ring matching stroke theme
+        g.fillStyle = themeColor;
+        g.beginPath();
+        g.arc(x, y, puckRadius, 0, Math.PI * 2);
+        g.fill();
+
+        // Inner Core
+        g.fillStyle = '#0B1120';
+        g.beginPath();
+        g.arc(x, y, puckRadius - 2.8, 0, Math.PI * 2);
+        g.fill();
+
+        // Fret Number (Significantly larger & bolder!)
+        if (fret === 0) {
+          g.fillStyle = '#CBD5E1';
+          g.font = '900 16px "Segoe UI", sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText('0', x, y);
+        } else {
+          g.fillStyle = '#FFFFFF';
+          g.font = '900 18px "Segoe UI", sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(String(fret), x, y);
+        }
+      } else {
+        // Muted String (Clean Red ✕)
+        g.fillStyle = '#EF4444';
+        g.font = '900 18px "Segoe UI", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('✕', x, y);
+      }
+    }
+
+    g.restore();
+  }
+
+  // ── Countdown Overlay (3... 2... 1... START!) ────────────────────────
+  function drawCountdownOverlay(g, w, h, hitLineX, stringAreaTop, stringAreaBottom) {
+    const remaining = -_songTime;
+    let countNum = '1';
+    let countColor = '#10B981';
+    let label = 'PŘIPRAV SE!';
+
+    if (remaining > 2.0) {
+      countNum = '3';
+      countColor = '#F59E0B';
+      label = 'PŘIPRAV AKORD!';
+    } else if (remaining > 1.0) {
+      countNum = '2';
+      countColor = '#38BDF8';
+      label = 'SLEDUJ SMĚR ÚDERŮ (↓ / ↑)';
+    } else if (remaining > 0) {
+      countNum = '1';
+      countColor = '#10B981';
+      label = 'JDE SE NA TO!';
+    }
+
+    const frac = remaining % 1.0;
+    const pulseScale = 1 + (1 - frac) * 0.25;
+
+    const centerY = Math.round((stringAreaTop + stringAreaBottom) / 2);
+    const centerX = Math.round(w * 0.54);
+
+    g.save();
+
+    // Dark pill container
+    g.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    roundRect(g, centerX - 160, centerY - 80, 320, 160, 24);
+    g.fill();
+    g.strokeStyle = countColor;
+    g.lineWidth = 3;
+    roundRect(g, centerX - 160, centerY - 80, 320, 160, 24);
+    g.stroke();
+
+    // Countdown Number
+    g.fillStyle = countColor;
+    g.shadowColor = countColor;
+    g.shadowBlur = 25;
+    g.font = `900 ${Math.round(68 * pulseScale)}px "Segoe UI", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(countNum, centerX, centerY - 15);
+
+    // Tip Subtitle
+    g.shadowBlur = 0;
+    g.fillStyle = '#CBD5E1';
+    g.font = 'bold 14px "Segoe UI", sans-serif';
+    g.fillText(label, centerX, centerY + 48);
+
+    g.restore();
+  }
+
+  // ── Heads-Up Display (Clean HTML Top Bar HUD Synchronization) ───────
+  function cacheHudEls() {
+    _hudEls = {
+      score: document.getElementById('player-hud-score'),
+      comboWrap: document.getElementById('player-combo-wrap'),
+      combo: document.getElementById('player-hud-combo'),
+      progressFill: document.getElementById('player-progress-fill'),
+      time: document.getElementById('player-time-display'),
+    };
+    _hudCache = { score: null, combo: null, comboVisible: null, progress: null, time: null };
+  }
+
+  function updateHTMLHUD() {
+    if (!_hudEls) cacheHudEls();
+    const els = _hudEls;
+
+    // 1. Live Score
+    const scoreText = _score.toLocaleString();
+    if (els.score && scoreText !== _hudCache.score) {
+      _hudCache.score = scoreText;
+      els.score.textContent = scoreText;
+    }
+
+    // 2. Active Combo Pill (visible only when combo > 1)
+    if (els.comboWrap) {
+      const showCombo = _combo > 1;
+      if (showCombo !== _hudCache.comboVisible) {
+        _hudCache.comboVisible = showCombo;
+        els.comboWrap.style.display = showCombo ? 'inline-flex' : 'none';
+      }
+      const comboText = `${_combo}×`;
+      if (showCombo && els.combo && comboText !== _hudCache.combo) {
+        _hudCache.combo = comboText;
+        els.combo.textContent = comboText;
+      }
+    }
+
+    // 3. Progress Bar & Elapsed/Total Time
+    const totalTime = _noteTrack.length > 0 ? _noteTrack[_noteTrack.length - 1].time + 2.5 : 60;
+    const currentProgress = Math.max(0, Math.min(1, Math.max(0, _songTime) / totalTime));
+
+    const progressText = (currentProgress * 100).toFixed(1) + '%';
+    if (els.progressFill && progressText !== _hudCache.progress) {
+      _hudCache.progress = progressText;
+      els.progressFill.style.width = progressText;
+    }
+
+    const curSec = Math.max(0, Math.floor(_songTime));
+    const totSec = Math.floor(totalTime);
+    const timeText = `${formatTime(curSec)} / ${formatTime(totSec)}`;
+    if (els.time && timeText !== _hudCache.time) {
+      _hudCache.time = timeText;
+      els.time.textContent = timeText;
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // ── Game Loop ────────────────────────────────────────────────────────
+  function gameLoop(timestamp) {
+    if (!_playing) return;
+
+    if (_paused) {
+      _lastFrameTime = timestamp;
+      _animId = requestAnimationFrame(gameLoop);
+      drawFrame();
+      return;
+    }
+
+    const dtMs = timestamp - _lastFrameTime;
+    _lastFrameTime = timestamp;
+    const dt = (dtMs / 1000) * _tempo;
+    _songTime += dt;
+
+    // Metronome audio clicks
+    if (_metronomeEnabled) {
+      const beatDuration = 60 / _bpm;
+      const currentBeat = Math.floor(_songTime / beatDuration);
+
+      if (currentBeat !== _lastClickBeat) {
+        _lastClickBeat = currentBeat;
+        const isAccent = (currentBeat % _beatsPerMeasure === 0);
+
+        if (typeof AudioSynth !== 'undefined') {
+          AudioSynth.playClick(isAccent);
+        }
+      }
+    }
+
+    // Auto-miss notes that passed the target window
+    for (const note of _noteTrack) {
+      if (note.hit || note.judgement) continue;
+      const dtPass = note.time - _songTime;
+
+      if (dtPass < -GOOD_WINDOW) {
+        note.judgement = 'miss';
+        _missCount++;
+        _combo = 0;
+        _mistakes.push({
+          chord: note.chord,
+          time: note.time,
+          type: 'miss',
+        });
+        spawnFeedback('Mimo!', '#EF4444', 18);
+      }
+    }
+
+    // Check finish
+    const lastNote = _noteTrack[_noteTrack.length - 1];
+    if (lastNote && _songTime > lastNote.time + 2.5) {
+      finishSong();
+      return;
+    }
+
+    drawFrame();
+    _animId = requestAnimationFrame(gameLoop);
+  }
+
+  // ── Hit Note Handling (Keyboard & Phase 3 Microphone Ready) ──────────
+  /**
+   * Handle user strum/pluck action.
+   * @param {string} inputType 'strum' | 'down' | 'up' | 'string'
+   * @param {number} stringNum 1-6 for individual strings, 0 for full strum
+   */
+  function hitNote(inputType, stringNum = 0) {
+    if (!_playing || _paused) return;
+
+    let closest = null;
+    let closestDt = Infinity;
+
+    for (const note of _noteTrack) {
+      if (note.hit || note.judgement) continue;
+      const dt = Math.abs(note.time - _songTime);
+      if (dt > GOOD_WINDOW) continue;
+
+      if (inputType === 'strum' || inputType === 'down' || inputType === 'up') {
+        if (dt < closestDt) {
+          closestDt = dt;
+          closest = note;
+        }
+      } else if (inputType === 'string') {
+        const lineIdx = stringNum - 1;
+        const frets = note.frets || [];
+        if (frets[lineIdx] >= 0 && dt < closestDt) {
+          closestDt = dt;
+          closest = note;
+        }
+      }
+    }
+
+    const { w, h } = getCanvasSize();
+    const hitLineX = Math.round(w * HIT_LINE_X_PERCENT);
+
+    if (!closest) {
+      // Off-beat strum
+      if (inputType === 'strum' || inputType === 'down' || inputType === 'up') {
+        if (typeof AudioSynth !== 'undefined') {
+          AudioSynth.playClick(false);
+        }
+      }
+      return;
+    }
+
+    closest.hit = true;
+    const dt = Math.abs(closest.time - _songTime);
+    const matchedDir = (inputType === closest.direction);
+
+    let strumDirToPlay = closest.direction || 'down';
+    if (inputType === 'down') strumDirToPlay = 'down';
+    if (inputType === 'up') strumDirToPlay = 'up';
+
+    if (dt <= PERFECT_WINDOW) {
+      closest.judgement = 'perfect';
+      _perfectCount++;
+      _combo++;
+      const dirBonus = matchedDir ? 50 : 0;
+      _score += (100 + dirBonus) * (1 + Math.floor(_combo / 10));
+
+      const fbText = matchedDir ? `PERFEKTNÍ SMĚR! ${closest.arrow}` : 'PERFEKTNÍ!';
+      spawnFeedback(fbText, '#10B981', 24);
+      if (typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('perfect');
+
+      _hitRipples.push({
+        x: hitLineX,
+        y: h / 2,
+        color: '#10B981',
+        spawn: performance.now() / 1000,
+      });
+    } else if (dt <= GOOD_WINDOW) {
+      closest.judgement = 'good';
+      _goodCount++;
+      _combo++;
+      _score += 50 * (1 + Math.floor(_combo / 10));
+      spawnFeedback('DOBŘE!', '#38BDF8', 20);
+      if (typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('good');
+
+      _hitRipples.push({
+        x: hitLineX,
+        y: h / 2,
+        color: '#38BDF8',
+        spawn: performance.now() / 1000,
+      });
+    }
+
+    if (_combo > _maxCombo) _maxCombo = _combo;
+
+    // Play synthesized guitar sound
+    if (typeof AudioSynth !== 'undefined') {
+      if ((inputType === 'strum' || inputType === 'down' || inputType === 'up') && closest.chord) {
+        AudioSynth.playChord(closest.chord, {
+          duration: 1.0,
+          velocity: closest.accent ? 0.7 : 0.55,
+          direction: strumDirToPlay
+        });
+      } else if (inputType === 'string') {
+        const lineIdx = stringNum - 1;
+        const fret = closest.frets ? closest.frets[lineIdx] : 0;
+        AudioSynth.playString(stringNum, Math.max(0, fret));
+      }
+    }
+  }
+
+  function spawnFeedback(text, color, size = 20) {
+    const { w, h } = getCanvasSize();
+    const hitLineX = Math.round(w * HIT_LINE_X_PERCENT);
+    _feedbackQueue.push({
+      text,
+      color,
+      x: hitLineX + 60,
+      y: Math.round(h * 0.44),
+      size: size,
+      spawnTime: performance.now() / 1000,
+    });
+  }
+
+  // ── Song Lifecycle ───────────────────────────────────────────────────
+  function startSong(song, onFinishCb) {
+    if (_playing) stopSong();
+
+    _song = song;
+    const patternId = song.strummingPattern || _currentPatternId || 'camp';
+    _currentPatternId = patternId;
+
+    _noteTrack = generateNoteTrack(song, patternId);
+    _songTime = -3.0; // 3-second animated countdown
+    _score = 0;
+    _combo = 0;
+    _maxCombo = 0;
+    _perfectCount = 0;
+    _goodCount = 0;
+    _missCount = 0;
+    _mistakes = [];
+    _feedbackQueue = [];
+    _hitRipples = [];
+    _lastClickBeat = -999;
+    _lastRibbonSlotIdx = -1;
+    _playing = true;
+    _paused = false;
+    _onFinish = onFinishCb || null;
+
+    cacheHudEls();
+    updateHTMLHUD();
+    updateRibbonDOM();
+
+    if (typeof AudioSynth !== 'undefined') AudioSynth.ensureContext();
+
+    _lastFrameTime = performance.now();
+    _animId = requestAnimationFrame(gameLoop);
+
+    window.removeEventListener('keydown', _keyHandler);
+    window.addEventListener('keydown', _keyHandler);
+  }
+
+  function stopSong() {
+    _playing = false;
+    _paused = false;
+    if (_animId) cancelAnimationFrame(_animId);
+    _animId = null;
+    window.removeEventListener('keydown', _keyHandler);
+  }
+
+  function pauseSong() {
+    _paused = !_paused;
+    return _paused;
+  }
+
+  function finishSong() {
+    stopSong();
+
+    const totalNotes = _noteTrack.length;
+    const hitNotes = _perfectCount + _goodCount;
+    const accuracy = totalNotes > 0 ? Math.round((hitNotes / totalNotes) * 100) : 0;
+
+    const result = {
+      song: _song,
+      score: _score,
+      accuracy,
+      perfectCount: _perfectCount,
+      goodCount: _goodCount,
+      missCount: _missCount,
+      maxCombo: _maxCombo,
+      totalNotes,
+      mistakes: [..._mistakes],
+      patternId: _currentPatternId,
+    };
+
+    // Detailed per-chord breakdown for feedback
+    const chordStats = {};
+    for (const note of _noteTrack) {
+      const c = note.chord || 'Základ';
+      if (!chordStats[c]) {
+        chordStats[c] = { chord: c, total: 0, hit: 0, perfect: 0, good: 0, miss: 0 };
+      }
+      chordStats[c].total++;
+      if (note.judgement === 'perfect') {
+        chordStats[c].perfect++;
+        chordStats[c].hit++;
+      } else if (note.judgement === 'good') {
+        chordStats[c].good++;
+        chordStats[c].hit++;
+      } else if (note.judgement === 'miss') {
+        chordStats[c].miss++;
+      }
+    }
+
+    const chordBreakdown = Object.values(chordStats).map(s => ({
+      ...s,
+      accuracy: s.total > 0 ? Math.round((s.hit / s.total) * 100) : 0
+    }));
+
+    result.chordBreakdown = chordBreakdown;
+    saveMistakes(result.mistakes);
+
+    if (_onFinish) _onFinish(result);
+  }
+
+  // ── Strumming Pattern Switcher ────────────────────────────────────────
+  function setStrummingPattern(patternId) {
+    if (!STRUMMING_PATTERNS[patternId]) return;
+    _currentPatternId = patternId;
+
+    if (_song) {
+      // Regenerate note track on the fly
+      _noteTrack = generateNoteTrack(_song, patternId);
+      updateRibbonDOM();
+    }
+  }
+
+  function getStrummingPattern() {
+    return _currentPatternId;
+  }
+
+  function getStrummingPatterns() {
+    return STRUMMING_PATTERNS;
+  }
+
+  // ── Tempo & Metronome Controls ───────────────────────────────────────
+  function setTempo(t) {
+    _tempo = Math.max(0.25, Math.min(2.0, t));
+  }
+  function getTempo() { return _tempo; }
+
+  function setMetronome(enabled) {
+    _metronomeEnabled = enabled;
+  }
+
+  // ── Mistake Persistence ──────────────────────────────────────────────
+  function saveMistakes(newMistakes) {
+    if (!newMistakes || newMistakes.length === 0) return;
+    try {
+      const existing = JSON.parse(localStorage.getItem('melodrio_mistakes') || '[]');
+      for (const m of newMistakes) {
+        if (!m.chord) continue;
+        const found = existing.find(e => e.chord === m.chord);
+        if (found) {
+          found.count = (found.count || 1) + 1;
+          found.lastSong = _song ? _song.title : '';
+        } else {
+          existing.push({
+            chord: m.chord,
+            count: 1,
+            type: m.type,
+            lastSong: _song ? _song.title : '',
+          });
+        }
+      }
+      localStorage.setItem('melodrio_mistakes', JSON.stringify(existing));
+    } catch (e) { /* ignore */ }
+  }
+
+  function getMistakes() {
+    try {
+      return JSON.parse(localStorage.getItem('melodrio_mistakes') || '[]');
+    } catch (e) { return []; }
+  }
+
+  function clearMistakes() {
+    localStorage.removeItem('melodrio_mistakes');
+  }
+
+  // ── Keyboard Handler ─────────────────────────────────────────────────
+  function _keyHandler(e) {
+    if (!_playing) return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      hitNote('strum', 0);
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyJ' || e.code === 'KeyD') {
+      e.preventDefault();
+      hitNote('down', 0); // Down stroke
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyK' || e.code === 'KeyU') {
+      e.preventDefault();
+      hitNote('up', 0); // Up stroke
+    } else if (e.key >= '1' && e.key <= '6') {
+      e.preventDefault();
+      hitNote('string', parseInt(e.key, 10));
+    } else if (e.code === 'Escape') {
+      if (typeof App !== 'undefined' && typeof App.closeSongPlayer === 'function') {
+        App.closeSongPlayer();
+      } else {
+        stopSong();
+      }
+    } else if (e.key === 'p' || e.key === 'P') {
+      if (typeof App !== 'undefined' && typeof App.togglePlayerPause === 'function') {
+        App.togglePlayerPause();
+      } else {
+        pauseSong();
+      }
+    }
+  }
+
+  // ── Cleanup ──────────────────────────────────────────────────────────
+  function destroy() {
+    stopSong();
+    if (_resizeObserver) {
+      _resizeObserver.disconnect();
+      _resizeObserver = null;
+    }
+    if (_canvas && _canvas.parentNode) {
+      _canvas.parentNode.removeChild(_canvas);
+    }
+    window.removeEventListener('resize', resizeCanvas);
+    window.removeEventListener('orientationchange', resizeCanvas);
+    document.removeEventListener('fullscreenchange', resizeCanvas);
+    window.removeEventListener('keydown', _keyHandler);
+    _canvas = null;
+    _ctxDraw = null;
+    _container = null;
+    _viewW = 0;
+    _viewH = 0;
+    _hudEls = null;
+  }
+
+  // ── Public API ───────────────────────────────────────────────────────
+  return {
+    initCanvas,
+    resizeCanvas,
+    startSong,
+    stopSong,
+    pauseSong,
+    finishSong,
+    setTempo,
+    getTempo,
+    setMetronome,
+    setStrummingPattern,
+    getStrummingPattern,
+    getStrummingPatterns,
+    hitNote,
+    getMistakes,
+    clearMistakes,
+    destroy,
+    isPlaying: () => _playing,
+    isPaused: () => _paused,
+    getScore: () => _score,
+  };
+})();
