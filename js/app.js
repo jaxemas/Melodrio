@@ -2737,10 +2737,6 @@ window.App = {
     }
   },
 
-  godAddStreak() {
-    this.godToggleStreak();
-  },
-
   /**
    * God Mode / Admin Action: Reset progress for testing
    */
@@ -3159,12 +3155,6 @@ window.App = {
     `;
   },
 
-  playTunerString(num, freq, note) {
-    if (typeof Tuner !== 'undefined' && typeof Tuner.playReference === 'function') {
-      Tuner.playReference(freq, note);
-    }
-  },
-
   /**
    * Render Interactive Practice Quiz
    */
@@ -3405,11 +3395,6 @@ window.App = {
         </div>
       </div>
     `;
-  },
-
-  // Alias for backward compatibility
-  renderGodSongs(container, query = '', filterDiff = 'all') {
-    this.renderSongsCatalog(container, query, filterDiff);
   },
 
   /**
