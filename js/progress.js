@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Melodrio - Kytarová škola (Progress Module)
  * Spravuje XP, úrovně, tituly (ranky), odznaky (badges) a denní sérii (streak).
  * Veškerá data jsou perzistována v localStorage pod klíčem 'melodrio_progress'.
@@ -262,19 +262,6 @@ window.Progress = {
     return 0;
   },
 
-  getStreakData() {
-    const data = this._getdata();
-    if (data && data.streak && typeof data.streak === 'object' && typeof data.streak.current === 'number') {
-      const isOne = data.streak.current >= 1 ? 1 : 0;
-      return {
-        current: isOne,
-        lastDate: data.streak.lastDate || null,
-        best: isOne
-      };
-    }
-    return { current: 0, lastDate: null, best: 0 };
-  },
-
   /**
    * Zkontroluje stav denní série při startu (pasivní kontrola).
    * Pokud uživatel dnes ještě necvičil, série je 0.
@@ -324,11 +311,6 @@ window.Progress = {
       return Array.from({ length: 48 }, (_, i) => i + 1);
     }
     return this._getdata().completedLessons || [];
-  },
-
-  isLessonCompleted(id) {
-    if (this.isGodMode()) return true;
-    return this.getCompletedLessons().includes(Number(id));
   },
 
   markLessonComplete(id) {
@@ -441,10 +423,6 @@ window.Progress = {
     } else if (hour >= 5 && hour < 7) {
       this._checkAndAwardBadge('early_bird');
     }
-  },
-
-  unlockBadge(badgeId) {
-    this._checkAndAwardBadge(badgeId);
   },
 
   initGodMode() {
@@ -931,314 +909,6 @@ window.Progress = {
         </div>
       </div>
     `;
-
-    /* old layout removed */
-    const _unusedOldHtml = `
-      <div class="view-header animate-fadeIn mb-6">
-        <h1>Tvůj profil kytaristy</h1>
-        <p class="text-muted">Přehled hudebních milníků, kytarových dovedností, získaných trofejí a nastavení.</p>
-      </div>
-
-      <!-- 1. Karta uživatele -->
-      <div class="card p-6 mb-8 flex flex-wrap items-center justify-between gap-6 animate-slideInUp ${isGod ? 'god-gold-card' : 'bg-surface-2 border border-surface-border'}" style="border-radius: 18px;">
-        <div class="flex items-center gap-5">
-          <div style="
-            width: 76px; height: 76px;
-            border-radius: 50%;
-            background: ${isGod ? 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)' : 'linear-gradient(135deg, rgba(139, 92, 246, 0.3) 0%, rgba(59, 130, 246, 0.2) 100%)'};
-            border: 2px solid ${isGod ? '#FBBF24' : 'rgba(139, 92, 246, 0.5)'};
-            display: flex; align-items: center; justify-content: center;
-            font-size: 2.5rem;
-            box-shadow: 0 0 20px ${isGod ? 'rgba(245, 158, 11, 0.5)' : 'rgba(139, 92, 246, 0.3)'};
-            flex-shrink: 0;
-          ">
-            ${isGod ? '👑' : '🎸'}
-          </div>
-          <div>
-            <div class="flex items-center gap-3">
-              <h2 class="text-2xl font-extrabold text-white mb-0">${userName}</h2>
-              <span class="rank-badge ${isGod ? 'god-gold-badge' : ''}" style="${isGod ? '' : `background: ${rank.color}22; color: ${rank.color}; border: 1px solid ${rank.color}55;`}">
-                ${isGod ? '👑 Olymp (Bůh kytary)' : `${rank.icon} ${rank.name}`}
-              </span>
-            </div>
-            <p class="text-sm text-muted mt-1 mb-1">${userEmail}</p>
-            <div class="text-xs text-muted flex items-center gap-2 flex-wrap">
-              <span>📅 Členem od: <strong>${formattedJoinDate}</strong></span>
-              <span>•</span>
-              <span>Aktuální fáze: <strong style="color: ${isGod ? '#fbbf24' : rank.color};">${isGod ? 'Všechny etapy dokončeny' : rank.stage}</strong></span>
-            </div>
-          </div>
-        </div>
-
-        <div class="user-rank-status text-right">
-          <div class="text-xs text-muted font-bold uppercase tracking-wider mb-1">Titul & Fáze</div>
-          <div class="text-xl font-extrabold" style="color: ${isGod ? '#fbbf24' : rank.color};">
-            ${isGod ? '👑 Olymp (Bůh kytary)' : `${rank.icon} ${rank.name}`}
-          </div>
-          ${isGod ? `
-            <div class="text-xs font-bold mt-1" style="color: #fbbf24;">⚡ PLNÁ KONTROLA • VŠECHNY LEKCE DOKONČENY</div>
-          ` : (rank.nextRank ? `
-            <div class="text-xs text-muted mt-1">
-              Do titulu <strong>${rank.nextRank.name}</strong> zbývá: <strong>${rank.nextRank.minXP - data.totalXP} XP</strong>
-            </div>
-          ` : `
-            <div class="text-xs text-success font-bold mt-1">🏆 Dosažen nejvyšší mistrovský titul!</div>
-          `)}
-        </div>
-      </div>
-
-      <!-- 2. ROZDĚLENÉ STATISTIKY - SKUPINA 1: Kytarový pokrok & Úroveň -->
-      <section class="profile-stats-group animate-slideInUp">
-        <div class="profile-group-header">
-          <div>
-            <h3 class="profile-group-title">
-              <span>🎸</span>
-              <span>Kytarový pokrok & Úroveň</span>
-            </h3>
-            <p class="profile-group-desc">Tvůj postup kurzem, získané zkušenosti a postup na vyšší úroveň.</p>
-          </div>
-          <span class="companion-card-badge ${isGod ? 'god-gold-badge' : ''}" style="font-size: 0.75rem;">
-            Level ${displayLevel}
-          </span>
-        </div>
-
-        <!-- Hero Card: Úroveň a XP -->
-        <div class="profile-hero-card ${isGod ? 'god-gold-card' : ''}">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
-            <div style="display: flex; align-items: center; gap: 1rem;">
-              <div style="
-                width: 56px; height: 56px;
-                border-radius: 16px;
-                background: ${isGod ? 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)' : 'linear-gradient(135deg, #8B5CF6 0%, #3B82F6 100%)'};
-                display: flex; align-items: center; justify-content: center;
-                font-size: 1.6rem;
-                font-weight: 800;
-                color: ${isGod ? '#000000' : '#ffffff'};
-                box-shadow: 0 4px 15px ${isGod ? 'rgba(245, 158, 11, 0.5)' : 'rgba(139, 92, 246, 0.4)'};
-              ">
-                ${displayLevel}
-              </div>
-              <div>
-                <div style="font-size: 1.2rem; font-weight: 800; color: #ffffff;">
-                  Úroveň ${displayLevel} • ${isGod ? 'Olymp (Bůh kytary)' : rank.name}
-                </div>
-                <div style="font-size: 0.8rem; color: #94a3b8;">
-                  Nasbíráno celkem <strong style="color: #fbbf24;">${displayXP} XP</strong> ${isGod ? '(MAX DOSAŽENO)' : ''}
-                </div>
-              </div>
-            </div>
-            <div style="text-align: right;">
-              <span style="font-size: 0.85rem; font-weight: 700; color: ${isGod ? '#fbbf24' : '#a78bfa'};">
-                ${displayLevelProgress} / 100 XP (${displayLevelProgress}%)
-              </span>
-              <div style="font-size: 0.75rem; color: #64748b;">
-                ${isGod ? 'Dosažena maximální božská úroveň' : `Do další úrovně chybí ${100 - displayLevelProgress} XP`}
-              </div>
-            </div>
-          </div>
-
-          <!-- XP Bar (Zlatý pro God Mode) -->
-          <div class="xp-bar" style="height: 10px; background: rgba(15, 23, 42, 0.6); border-radius: 9999px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08);">
-            <div class="xp-bar-fill ${isGod ? 'god-gold-bar' : ''}" style="width: ${displayLevelProgress}%; height: 100%; background: ${isGod ? 'linear-gradient(90deg, #F59E0B 0%, #FBBF24 50%, #FDE68A 100%)' : 'linear-gradient(90deg, #8B5CF6, #3B82F6)'}; border-radius: 9999px; transition: width 0.6s ease; box-shadow: ${isGod ? '0 0 12px rgba(245, 158, 11, 0.7)' : 'none'};"></div>
-          </div>
-        </div>
-
-        <!-- 3 Podrobné karty postupu kurzem -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- 1. etapa -->
-          <div class="stat-card card p-4 bg-surface-2 border border-surface-border ${isGod ? 'god-gold-card' : ''}">
-            <div class="flex items-center justify-between text-muted text-xs font-bold uppercase mb-2">
-              <span>1. Fáze: Garáž</span>
-              <span class="text-base">🏠</span>
-            </div>
-            <div class="flex items-baseline justify-between mb-1">
-              <span class="text-2xl font-extrabold text-white">${stage1Done} / 8 lekcí</span>
-              <span class="text-xs ${isGod ? 'text-warning font-bold' : 'text-accent font-semibold'}">${stage1Percent}%</span>
-            </div>
-            <div class="badge-progress-bar mt-2">
-              <div class="badge-progress-bar-fill ${isGod ? 'god-gold-bar' : ''}" style="width: ${stage1Percent}%;"></div>
-            </div>
-            <div class="text-xs text-muted mt-2">${isGod ? '✅ Všechny lekce v Garáži splněny' : 'Základní akordy, rytmus a úchop'}</div>
-          </div>
-
-          <!-- 2. etapa -->
-          <div class="stat-card card p-4 bg-surface-2 border border-surface-border ${isGod ? 'god-gold-card' : ''}">
-            <div class="flex items-center justify-between text-muted text-xs font-bold uppercase mb-2">
-              <span>2. Fáze: Otevřená scéna</span>
-              <span class="text-base">🎤</span>
-            </div>
-            <div class="flex items-baseline justify-between mb-1">
-              <span class="text-2xl font-extrabold text-white">${stage2Done} / 8 lekcí</span>
-              <span class="text-xs ${isGod ? 'text-warning font-bold' : 'text-accent font-semibold'}">${stage2Percent}%</span>
-            </div>
-            <div class="badge-progress-bar mt-2">
-              <div class="badge-progress-bar-fill ${isGod ? 'god-gold-bar' : ''}" style="width: ${stage2Percent}%;"></div>
-            </div>
-            <div class="text-xs text-muted mt-2">${isGod ? '✅ Všechny lekce na Scéně splněny' : 'Písničky, barre akordy a vybrnkávání'}</div>
-          </div>
-
-          <!-- Celkový kurz -->
-          <div class="stat-card card p-4 bg-surface-2 border border-surface-border ${isGod ? 'god-gold-card' : ''}">
-            <div class="flex items-center justify-between text-muted text-xs font-bold uppercase mb-2">
-              <span>Celkový postup výukou</span>
-              <span class="text-base">📖</span>
-            </div>
-            <div class="flex items-baseline justify-between mb-1">
-              <span class="text-2xl font-extrabold text-white">${totalLessonsDone} / 16 lekcí</span>
-              <span class="text-xs text-success font-bold">${totalCoursePercent}%</span>
-            </div>
-            <div class="badge-progress-bar mt-2">
-              <div class="badge-progress-bar-fill ${isGod ? 'god-gold-bar' : ''}" style="width: ${totalCoursePercent}%; ${isGod ? '' : 'background: linear-gradient(90deg, #10B981, #059669);'}"></div>
-            </div>
-            <div class="text-xs text-muted mt-2">${isGod ? '🏆 Kompletní akademie 100% dokončena' : 'Kompletní akademie hry na kytaru'}</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. ROZDĚLENÉ STATISTIKY - SKUPINA 2: Aktivita, Vytrvalost & Mistrovství -->
-      <section class="profile-stats-group animate-slideInUp" style="animation-delay: 50ms;">
-        <div class="profile-group-header">
-          <div>
-            <h3 class="profile-group-title">
-              <span>⚡</span>
-              <span>Aktivita, Vytrvalost & Kvízy</span>
-            </h3>
-            <p class="profile-group-desc">Sledování pravidelnosti cvičení, přesnosti odpovědí a kytarové praxe.</p>
-          </div>
-          <span class="companion-card-badge ${isGod ? 'god-gold-badge' : (streakActive ? 'streak-done' : '')}">
-            ${isGod ? '👑 Nekonečná série' : (streakActive ? '🔥 Série aktivní' : '⏳ Připraveno ke cvičení')}
-          </span>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <!-- Denní série (Nekonečno ∞ pro God Mode) -->
-          <div class="stat-card card p-4 bg-surface-2 border border-surface-border ${isGod ? 'god-gold-card' : ''}">
-            <div class="flex items-center justify-between text-muted text-xs font-bold uppercase mb-2">
-              <span>Denní série</span>
-              <span class="text-base">🔥</span>
-            </div>
-            <div class="text-3xl font-extrabold mb-1" style="color: ${isGod ? '#fbbf24' : (streakActive ? '#f59e0b' : '#ffffff')}; ${isGod ? 'text-shadow: 0 0 15px rgba(245, 158, 11, 0.7);' : ''}">
-              ${streakDisplay}
-            </div>
-            <div class="text-xs text-muted">
-              Dnes aktivní: <strong style="color: ${isGod ? '#fbbf24' : (streakActive ? '#34d399' : '#94a3b8')};">${isGod ? 'Ano (∞ dní - Božská moc)' : (streakActive ? 'Ano (1 den)' : 'Zatím ne (0 dní)')}</strong>
-            </div>
-          </div>
-
-          <!-- Kvízy -->
-          <div class="stat-card card p-4 bg-surface-2 border border-surface-border ${isGod ? 'god-gold-card' : ''}">
-            <div class="flex items-center justify-between text-muted text-xs font-bold uppercase mb-2">
-              <span>Odehrané kvízy</span>
-              <span class="text-base">💯</span>
-            </div>
-            <div class="text-3xl font-extrabold text-white mb-1">${totalQuizzes}</div>
-            <div class="text-xs text-muted">
-              Bezchybných: <strong style="color: ${isGod ? '#fbbf24' : '#34d399'};">${perfectQuizzes}</strong> (100%)
-            </div>
-          </div>
-
-          <!-- Kytarová praxe -->
-          <div class="stat-card card p-4 bg-surface-2 border border-surface-border ${isGod ? 'god-gold-card' : ''}">
-            <div class="flex items-center justify-between text-muted text-xs font-bold uppercase mb-2">
-              <span>Čas praxe</span>
-              <span class="text-base">⏱️</span>
-            </div>
-            <div class="text-3xl font-extrabold text-white mb-1">${isGod ? 'Nekonečno' : `~${estimatedMinutes} min`}</div>
-            <div class="text-xs text-muted">Odehraný čas u cvičení a lekcí</div>
-          </div>
-
-          <!-- Trofeje -->
-          <div class="stat-card card p-4 bg-surface-2 border border-surface-border ${isGod ? 'god-gold-card' : ''}">
-            <div class="flex items-center justify-between text-muted text-xs font-bold uppercase mb-2">
-              <span>Trofeje & Odznaky</span>
-              <span class="text-base">🎖️</span>
-            </div>
-            <div class="text-3xl font-extrabold ${isGod ? 'text-warning' : 'text-accent'} mb-1">${earnedCount} / ${badges.length}</div>
-            <div class="text-xs text-muted">Odemčeno <strong>${badgePercent}%</strong> ocenění</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. ROZDĚLENÉ A MOTIVUJÍCÍ ODZNAKY -->
-      <section class="badges-section mb-8 animate-slideInUp" style="animation-delay: 100ms;">
-        <div class="profile-group-header">
-          <div>
-            <h3 class="profile-group-title">
-              <span>🎖️</span>
-              <span>Kytarové odznaky a milníky</span>
-            </h3>
-            <p class="profile-group-desc">Sleduj svůj postup a odemykej speciální ocenění pro kytaristy.</p>
-          </div>
-          <span class="companion-card-badge ${isGod ? 'god-gold-badge' : ''}" style="font-size: 0.8rem; padding: 4px 12px;">
-            ${earnedCount} získáno • ${isGod ? '0 zbývá' : `${badges.length - earnedCount} zbývá`}
-          </span>
-        </div>
-
-        <!-- Filter bar -->
-        <div class="badge-filter-bar">
-          <button class="badge-filter-btn active" data-filter="all" onclick="Progress.filterBadges('all')">
-            🌟 Všechny (${badges.length})
-          </button>
-          <button class="badge-filter-btn" data-filter="earned" onclick="Progress.filterBadges('earned')">
-            ✨ Získané (${earnedCount})
-          </button>
-          <button class="badge-filter-btn" data-filter="locked" onclick="Progress.filterBadges('locked')">
-            🎯 K odemčení (${isGod ? 0 : badges.length - earnedCount})
-          </button>
-        </div>
-
-        <!-- Kategoriální zobrazení odznaků -->
-        <div class="badge-categories-container">
-          ${categories.map(cat => {
-            const catBadges = badges.filter(b => cat.badgeIds.includes(b.id));
-            const catEarned = isGod ? catBadges.length : catBadges.filter(b => b.earned).length;
-
-            return `
-              <div class="badge-category-section ${isGod ? 'god-gold-card' : ''}" data-category="${cat.id}">
-                <div class="badge-category-title-wrap">
-                  <div class="badge-category-name">
-                    <span>${cat.icon}</span>
-                    <span>${cat.name}</span>
-                  </div>
-                  <div class="badge-category-count ${isGod ? 'god-gold-badge' : ''}">
-                    ${catEarned} / ${catBadges.length} získáno
-                  </div>
-                </div>
-
-                <div class="badge-cards-grid">
-                  ${catBadges.map(b => {
-                    const isEarned = isGod || b.earned;
-                    const info = getBadgeGoalInfo(b);
-                    return `
-                      <div class="badge-card-v2 ${isEarned ? 'earned' : 'locked'}" data-badge-status="${isEarned ? 'earned' : 'locked'}" title="${b.description}">
-                        <div class="badge-top-row">
-                          <div class="badge-icon-bubble" style="${isGod ? 'background: rgba(245, 158, 11, 0.25); border: 1px solid #f59e0b; box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);' : ''}">
-                            ${b.icon}
-                          </div>
-                          <span class="badge-status-pill ${isEarned ? 'earned' : 'locked'}" style="${isGod ? 'background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.5);' : ''}">
-                            ${isEarned ? '✓ Získáno' : '🎯 K odemčení'}
-                          </span>
-                        </div>
-
-                        <div class="badge-content-v2">
-                          <div class="badge-title-v2">${b.name}</div>
-                          <div class="badge-desc-v2">${b.description}</div>
-
-                          <div class="badge-progress-box">
-                            <div class="badge-progress-labels">
-                              <span>${isEarned ? 'Dokončeno na 100%' : `Postup: ${info.cur} / ${info.tgt} ${info.unit}`}</span>
-                              <span style="color: ${isEarned ? '#fbbf24' : '#a78bfa'};">${info.pct}%</span>
-                            </div>
-                            <div class="badge-progress-bar">
-                              <div class="badge-progress-bar-fill ${isGod ? 'god-gold-bar' : ''}" style="width: ${info.pct}%; ${(!isGod && isEarned) ? 'background: linear-gradient(90deg, #10B981, #059669);' : ''}"></div>
-                            </div>
-                            <div class="badge-goal-hint" style="color: ${isEarned ? (isGod ? '#fbbf24' : '#34d399') : '#cbd5e1'};">
-                              ${isEarned ? (isGod ? '✨ Božská moc: Plně odemčeno' : '✨ Úspěch plně odemčen') : `🎯 ${info.goalHint}`}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    `;
                   }).join('')}
                 </div>
               </div>
@@ -1396,10 +1066,6 @@ window.Progress = {
     try {
       localStorage.setItem('melodrio_streak', JSON.stringify({ current: 0, lastDate: null, best: 0 }));
     } catch (e) {}
-  },
-
-  initUserData() {
-    this.initializeForNewUser();
   }
 };
 
