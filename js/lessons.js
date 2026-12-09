@@ -104,13 +104,14 @@ window.Lessons = {
     const completedIds = window.Progress ? window.Progress.getCompletedLessons() : [];
     const isGod = Boolean(window.Auth && typeof window.Auth.isGod === 'function' && window.Auth.isGod());
 
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI'];
     const allStages = [
-      { id: 1, name: 'Garáž', emoji: '🏠', subtitle: 'Lekce 1–8: Seznámení s nástrojem, ladění, tóny a první mollové akordy', color: '#f59e0b' },
-      { id: 2, name: 'Otevřená scéna', emoji: '🎤', subtitle: 'Lekce 9–16: Durové akordy, táborákový rytmus a slavná progrese G–C–D', color: '#38bdf8' },
-      { id: 3, name: 'Hospoda', emoji: '🍺', subtitle: 'Lekce 17–24: Tóny na hmatníku, akordy Dm a A, 3/4 valčík, vybrnkávání a kapodastr', color: '#eab308' },
-      { id: 4, name: 'Klub', emoji: '🎪', subtitle: 'Lekce 25–32: Sedmičkové akordy, 12taktové blues, palm muting, power akordy a pentatonika', color: '#a855f7' },
-      { id: 5, name: 'Koncertní sál', emoji: '🎭', subtitle: 'Lekce 33–40: Barré akordy (F dur, H moll), stavba akordů, Travis picking a kvintový kruh', color: '#f43f5e' },
-      { id: 6, name: 'Stadion', emoji: '🏟️', subtitle: 'Lekce 41–48: Sólové bendingy, slide, spider cvičení, pódiový sound a velkolepé finále', color: '#10b981' }
+      { id: 1, name: 'Garáž', subtitle: 'Lekce 1–8 · Seznámení s nástrojem, ladění, tóny a první mollové akordy' },
+      { id: 2, name: 'Otevřená scéna', subtitle: 'Lekce 9–16 · Durové akordy, táborákový rytmus a progrese G–C–D' },
+      { id: 3, name: 'Hospoda', subtitle: 'Lekce 17–24 · Tóny na hmatníku, Dm a A, 3/4 valčík, vybrnkávání a kapodastr' },
+      { id: 4, name: 'Klub', subtitle: 'Lekce 25–32 · Sedmičkové akordy, 12taktové blues, palm muting, power akordy a pentatonika' },
+      { id: 5, name: 'Koncertní sál', subtitle: 'Lekce 33–40 · Barré akordy (F dur, Hm), stavba akordů, Travis picking a kvintový kruh' },
+      { id: 6, name: 'Stadion', subtitle: 'Lekce 41–48 · Sólové bendingy, slide, spider cvičení, pódiový zvuk a finále' }
     ];
 
     const currentFilter = this._currentStageFilter;
@@ -119,66 +120,43 @@ window.Lessons = {
       : allStages.filter(st => st.id === Number(currentFilter));
 
     let html = `
-      <!-- Stage Filter Bar -->
-      <div class="stage-filter-bar mb-6" style="
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-        align-items: center;
-        background: rgba(30, 41, 59, 0.6);
-        padding: 0.75rem 1rem;
-        border-radius: 14px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-      ">
-        <span style="font-size: 0.85rem; font-weight: 700; color: #94a3b8; margin-right: 0.5rem;">Filtrovat fáze:</span>
+      <div class="lessons-filter-bar" role="tablist" aria-label="Filtr etap">
         <button
-          class="btn btn-sm ${currentFilter === 'all' ? 'btn-primary' : 'btn-ghost'}"
+          type="button"
+          class="lessons-filter-btn ${currentFilter === 'all' ? 'active' : ''}"
           onclick="Lessons.setStageFilter('all')"
-          style="border-radius: 8px; font-weight: 700;"
         >
-          🌟 Všechny (1–48)
+          Všechny (1–48)
         </button>
         ${allStages.map(st => `
           <button
-            class="btn btn-sm ${currentFilter === String(st.id) ? 'btn-primary' : 'btn-ghost'}"
+            type="button"
+            class="lessons-filter-btn ${currentFilter === String(st.id) ? 'active' : ''}"
             onclick="Lessons.setStageFilter('${st.id}')"
-            style="border-radius: 8px; font-weight: 700;"
           >
-            ${st.emoji} ${st.id}. ${st.name}
+            ${romans[st.id - 1]}. ${st.name}
           </button>
         `).join('')}
       </div>
     `;
 
-    stagesToRender.forEach((stage, stageIndex) => {
+    stagesToRender.forEach((stage) => {
       const stageLessons = this.getLessonsByStage(stage.id);
       if (stageLessons.length === 0) return;
 
       const stageCompletedCount = isGod ? stageLessons.length : stageLessons.filter(l => completedIds.includes(l.id)).length;
-      const stageSpacingStyle = stageIndex > 0 ? 'margin-top: 3.5rem; margin-bottom: 3rem;' : 'margin-bottom: 3rem;';
 
       html += `
-        <div class="stage-section" style="${stageSpacingStyle}">
-          <div class="stage-header flex justify-between items-center mb-6" style="
-            background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.8) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-left: 4px solid ${stage.color};
-            border-radius: 14px;
-            padding: 1rem 1.5rem;
-            margin-bottom: 1.5rem;
-          ">
+        <div class="stage-section">
+          <div class="stage-header">
             <div>
-              <h2 class="text-2xl font-bold flex items-center gap-2" style="margin: 0; color: #f8fafc;">
-                <span>${stage.emoji}</span>
-                <span>Fáze ${stage.id}: ${stage.name}</span>
-              </h2>
-              <p class="text-sm text-muted mt-1" style="margin-bottom: 0;">${stage.subtitle}</p>
+              <div class="stage-header-title">
+                <span class="stage-roman">${romans[stage.id - 1]}.</span>
+                <h2>${stage.name}</h2>
+              </div>
+              <p class="view-subtitle" style="margin-top: 4px;">${stage.subtitle}</p>
             </div>
-            <div class="stage-stats">
-              <span class="badge ${stageCompletedCount === stageLessons.length ? 'earned' : ''}" style="font-weight: 700; padding: 0.4rem 0.8rem;">
-                ${stageCompletedCount} / ${stageLessons.length} hotovo
-              </span>
-            </div>
+            <span class="stage-header-meta">${stageCompletedCount} / ${stageLessons.length} dokončeno</span>
           </div>
           <div class="lessons-grid">
       `;
@@ -190,79 +168,56 @@ window.Lessons = {
         const isCurrent = !isGod && !isCompleted && isUnlocked;
 
         let statusClass = 'locked';
-        let statusBadge = '<span class="lesson-pill-status pill-locked"><span class="status-icon">&#x1F512;</span> Zam&#x10D;eno</span>';
-        let buttonText = 'Zam&#x10D;eno';
+        let statusTag = '<span class="tag-stamp">Zamčeno</span>';
+        let buttonText = 'Zamčeno';
         let buttonClass = 'btn btn-ghost btn-sm';
         let disabledAttr = 'disabled';
 
         if (isCompleted) {
           statusClass = isGod ? 'completed god-completed' : 'completed';
-          statusBadge = `<span class="lesson-pill-status pill-completed ${isGod ? 'god-gold' : ''}"><span class="status-icon">${isGod ? '&#x1F451;' : '&#x2713;'}</span> Dokon&#x10D;eno</span>`;
-          buttonText = isGod ? 'Spustit lekci &#x26A1;' : 'Zopakovat lekci';
-          buttonClass = isGod ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
+          statusTag = `<span class="tag-stamp ${isGod ? 'is-gold' : 'is-ok'}">${isGod ? 'Správce' : 'Hotovo'}</span>`;
+          buttonText = isGod ? 'Otevřít' : 'Zopakovat';
+          buttonClass = 'btn btn-secondary btn-sm';
           disabledAttr = '';
         } else if (isCurrent) {
           statusClass = 'current active';
-          statusBadge = '<span class="lesson-pill-status pill-current"><span class="status-pulse"></span> &#x25B6; Na &#x159;ad&#x11B;</span>';
-          buttonText = 'Spustit lekci &rarr;';
+          statusTag = '<span class="tag-stamp is-accent">Na řadě</span>';
+          buttonText = 'Spustit →';
           buttonClass = 'btn btn-primary btn-sm';
           disabledAttr = '';
         }
 
         const isTheory = lesson.type === 'theory';
-        const typeBadge = `<span class="lesson-pill-type ${isTheory ? 'pill-theory' : 'pill-practice'}">
-          <span class="pill-dot"></span> ${isTheory ? '&#x1F4D8; Teorie' : '&#x1F3B8; Praxe'}
-        </span>`;
+        const typeTag = `<span class="tag-stamp">${isTheory ? 'Teorie' : 'Praxe'}</span>`;
 
-        let songRewardHtml = '';
+        let songTagHtml = '';
         if (window.App && Array.isArray(window.App.SONGS_25)) {
           const s = window.App.SONGS_25.find(song => song.unlockLesson === lesson.id || (lesson.unlockedSongId && song.id === lesson.unlockedSongId));
           if (s) {
             const isSongUnlocked = isGod || isCompleted;
-            songRewardHtml = `
-              <div class="lesson-song-reward-box ${isSongUnlocked ? 'is-unlocked' : 'is-locked'}">
-                <div class="reward-box-top">
-                  <span class="reward-badge-tag">${isSongUnlocked ? '&#x2728; Odem&#x10D;en&aacute; skladba' : '&#x1F381; Odm&#x11B;na za lekci'}</span>
-                  <span class="reward-badge-hint">${isSongUnlocked ? 'P&#x159;ipraveno ke hran&iacute;' : 'Odemkne se po spln&#x11B;n&iacute;'}</span>
-                </div>
-                <div class="reward-box-body">
-                  <div class="reward-song-details">
-                    <span class="reward-song-note">&#x1F3B5;</span>
-                    <div class="reward-song-text">
-                      <span class="reward-song-name">${s.title}</span>
-                      <span class="reward-song-sub">${s.artist} &bull; ${s.difficulty}</span>
-                    </div>
-                  </div>
-                  ${isSongUnlocked ? `
-                    <button type="button" class="reward-play-btn" onclick="event.stopPropagation(); window.App.launchSongPlayer(window.App.SONGS_25.find(song => song.id === ${s.id}))" title="Zahr&aacute;t skladbu v d&aacute;lnici">
-                      <span>&#x25B6;</span> Hr&aacute;t
-                    </button>
-                  ` : '<span class="reward-lock-icon" title="Odemkne se po &uacute;sp&#x11B;&scaron;n&eacute;m dokon&#x10D;en&iacute; lekce">&#x1F512;</span>'}
-                </div>
-              </div>
-            `;
+            songTagHtml = isSongUnlocked
+              ? `<button type="button" class="tag-stamp is-accent" style="cursor:pointer;" onclick="event.stopPropagation(); window.App.launchSongPlayer(window.App.SONGS_25.find(song => song.id === ${s.id}))" title="Přehrát odemčenou skladbu">Píseň: ${s.title}</button>`
+              : `<span class="tag-stamp" title="Odemkne se po dokončení lekce">Odemkne: ${s.title}</span>`;
           }
         }
 
         html += `
-          <div class="lesson-card card ${statusClass} ${isUnlocked ? 'cursor-pointer' : 'opacity-60'}" data-lesson-id="${lesson.id}">
-            <div class="lesson-card-header flex justify-between items-center mb-3">
-              ${typeBadge}
-              ${statusBadge}
-            </div>
-            <div class="lesson-card-body">
-              <span class="lesson-number text-xs text-muted font-bold uppercase tracking-wider">Lekce ${lesson.id}</span>
-              <h3 class="lesson-card-title text-xl font-bold mt-1 mb-2">${lesson.title}</h3>
-              <p class="lesson-card-desc text-sm text-muted mb-3">${lesson.description}</p>
-              ${songRewardHtml}
-            </div>
-            <div class="lesson-card-footer flex justify-between items-center pt-3 border-t border-surface-border mt-auto">
-              <div class="lesson-meta flex items-center gap-2 text-xs text-muted">
-                <span>&#x2B50; +${lesson.xpReward} XP</span>
-                <span>&bull;</span>
-                <span>${lesson.steps.length} krok&#x16F; + kv&iacute;z</span>
+          <div class="lesson-card ${statusClass}" data-lesson-id="${lesson.id}" style="${isUnlocked ? 'cursor: pointer;' : ''}">
+            <div class="lesson-num-col">${String(lesson.id).padStart(2, '0')}</div>
+            <div class="lesson-main-col">
+              <div class="lesson-title-line">
+                <span class="lesson-card-title">${lesson.title}</span>
+                ${typeTag}
+                ${songTagHtml}
               </div>
-              <button class="${buttonClass} start-lesson-btn" data-lesson-id="${lesson.id}" ${disabledAttr}>
+              <p class="lesson-card-desc">${lesson.description}</p>
+            </div>
+            <div class="lesson-meta-col">
+              <span class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">+${lesson.xpReward} XP</span>
+              ${statusTag}
+            </div>
+            <div>
+              <button type="button" class="${buttonClass} start-lesson-btn" data-lesson-id="${lesson.id}" ${disabledAttr}>
                 ${buttonText}
               </button>
             </div>
@@ -340,43 +295,34 @@ window.Lessons = {
     const isTheory = lesson.type === 'theory';
 
     detailContainer.innerHTML = `
-      <div class="view-header lesson-detail-header animate-fadeIn mb-6">
-        <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
-          <button class="btn btn-ghost flex items-center gap-2" id="btn-back-to-lessons">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M19 12H5M12 19l-7-7 7-7"/>
-            </svg>
-            Zpět na přehled lekcí
-          </button>
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="rank-badge">${lesson.stageEmoji} ${lesson.stageName}</span>
-            <span class="badge" style="background: ${isTheory ? 'rgba(139, 92, 246, 0.2)' : 'rgba(16, 185, 129, 0.2)'}; color: ${isTheory ? '#c4b5fd' : '#6ee7b7'}; border: 1px solid ${isTheory ? 'rgba(139, 92, 246, 0.4)' : 'rgba(16, 185, 129, 0.4)'}; font-weight: 700;">
-              ${isTheory ? '📘 Teorie' : '🎸 Praxe'}
-            </span>
-            <span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b;">+${lesson.xpReward} XP</span>
-          </div>
+      <div class="lesson-detail-topbar">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-back-to-lessons">
+          ← Zpět na přehled lekcí
+        </button>
+        <div class="flex items-center gap-2" style="flex-wrap: wrap;">
+          <span class="tag-stamp">${lesson.stageName}</span>
+          <span class="tag-stamp">${isTheory ? 'Teorie' : 'Praxe'}</span>
+          <span class="tag-stamp is-accent">+${lesson.xpReward} XP</span>
         </div>
+      </div>
 
-        <div class="lesson-detail-title-card card p-6 bg-surface-2 border border-surface-border">
-          <span class="text-xs uppercase font-bold text-accent tracking-wider">Lekce ${lesson.id}</span>
-          <h1 class="text-3xl font-extrabold text-white mt-1 mb-2">${lesson.title}</h1>
-          <p class="text-muted text-base max-w-2xl mb-4">${lesson.description}</p>
+      <div style="margin-bottom: 24px;">
+        <div class="mono" style="font-size: 0.78rem; color: var(--ink-muted); margin-bottom: 6px;">Lekce ${String(lesson.id).padStart(2, '0')} / 48</div>
+        <h1 class="lesson-detail-title">${lesson.title}</h1>
+        <p style="max-width: 64ch; font-size: 0.95rem; color: var(--ink-secondary);">${lesson.description}</p>
 
-          <div class="lesson-progress-bar-container">
-            <div class="flex justify-between items-center text-xs text-muted mb-1">
-              <span id="lesson-progress-text">Krok 1 z ${lesson.steps.length}: ${lesson.steps[0].title}</span>
-              <span id="lesson-progress-percent" class="font-bold text-white">0%</span>
-            </div>
-            <div class="progress-bar-bg w-full h-2 bg-surface-3 rounded-full overflow-hidden">
-              <div id="lesson-progress-fill" class="progress-bar-fill h-full bg-primary transition-all duration-300" style="width: 0%;"></div>
-            </div>
+        <div class="lesson-progress-strip">
+          <div class="lesson-progress-labels">
+            <span id="lesson-progress-text">Krok 1 z ${lesson.steps.length}: ${lesson.steps[0].title}</span>
+            <span id="lesson-progress-percent">0 %</span>
+          </div>
+          <div class="xp-bar mini">
+            <div id="lesson-progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
           </div>
         </div>
       </div>
 
-      <div class="card p-6 bg-surface-2 border border-surface-border animate-fadeIn" id="lesson-step-container">
-        <!-- Zde se dynamicky vykreslují jednotlivé kroky a kvíz -->
-      </div>
+      <div class="lesson-step-card" id="lesson-step-container"></div>
     `;
 
     const backBtn = document.getElementById('btn-back-to-lessons');
@@ -417,26 +363,18 @@ window.Lessons = {
     if (lesson.practiceWorkout && isLastStep) {
       const pw = lesson.practiceWorkout;
       workoutBoxHtml = `
-        <div class="card p-5 my-6 bg-surface-3 border border-primary rounded-xl" style="border-left: 4px solid #3b82f6;">
-          <div class="flex justify-between items-center flex-wrap gap-4">
-            <div>
-              <div class="flex items-center gap-2 mb-1">
-                <span class="text-xl">🎸</span>
-                <h4 style="font-size: 1.15rem; font-weight: 800; color: #60a5fa; margin: 0;">
-                  ${pw.title || 'Praktický trénink v herní dálnici'}
-                </h4>
-              </div>
-              <p style="color: #cbd5e1; font-size: 0.9rem; margin-bottom: 0.35rem;">
-                Akordy: <strong>${(pw.chords || []).join(' – ')}</strong> &bull; Rytmus: <strong>${pw.strummingPattern || '4/4'}</strong> &bull; Tempo: <strong>${pw.bpm || 80} BPM</strong>
-              </p>
-              <p style="color: #f59e0b; font-size: 0.8rem; margin: 0;">
-                💡 <em>Připraveno pro Fázi 3: Zde se zapne mikrofon pro automatickou kontrolu čistoty hry!</em>
-              </p>
-            </div>
-            <button class="btn btn-primary" id="btn-step-launch-workout" style="font-weight: 700; border-radius: 8px;">
-              🚀 Spustit trénink v dálnici
-            </button>
+        <div class="lesson-song-reward-box">
+          <div>
+            <h4 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 4px; color: var(--ink-primary);">
+              ${pw.title || 'Praktický trénink na herní dráze'}
+            </h4>
+            <p style="font-size: 0.85rem; color: var(--ink-secondary); margin: 0;">
+              Akordy: <strong>${(pw.chords || []).join(' – ')}</strong> · Rytmus: <strong>${pw.strummingPattern || '4/4'}</strong> · Tempo: <strong>${pw.bpm || 80} BPM</strong>
+            </p>
           </div>
+          <button type="button" class="btn btn-accent btn-sm" id="btn-step-launch-workout">
+            Spustit trénink na dráze →
+          </button>
         </div>
       `;
     }
@@ -446,21 +384,18 @@ window.Lessons = {
     if (lesson.theoryExercise && isLastStep) {
       const te = lesson.theoryExercise;
       theoryBoxHtml = `
-        <div class="card p-5 my-6 bg-surface-3 border border-accent rounded-xl" style="border-left: 4px solid #8b5cf6;">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="text-xl">📘</span>
-            <h4 style="font-size: 1.15rem; font-weight: 800; color: #c4b5fd; margin: 0;">
-              ${te.title || 'Interaktivní teoretické cvičení'}
-            </h4>
-          </div>
-          <p style="color: #cbd5e1; font-size: 0.9rem; margin-bottom: 0.75rem;">
-            Otestuj si orientaci na kytarovém hmatníku a zapamatování klíčových pojmů před závěrečným kvízem.
+        <div class="lesson-tip-box">
+          <h4 style="font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 6px; color: var(--ink-primary);">
+            ${te.title || 'Teoretické cvičení'}
+          </h4>
+          <p style="font-size: 0.86rem; color: var(--ink-secondary); margin-bottom: 10px;">
+            Ověř si orientaci na hmatníku a klíčové pojmy před závěrečným kvízem.
           </p>
-          <div class="theory-questions-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <div style="display: flex; flex-direction: column; gap: 6px;">
             ${(te.questions || []).map((q, idx) => `
-              <div class="p-3 bg-surface-2 rounded-lg border border-surface-border flex justify-between items-center">
-                <span style="color: #f8fafc; font-weight: 600;">#${idx + 1}: Kde leží tón <strong>${q.note}</strong> na ${q.string}. struně?</span>
-                <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #c4b5fd;">${q.hint}</span>
+              <div style="padding: 10px 12px; background: var(--bg-surface); border: var(--hairline); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span style="color: var(--ink-primary); font-size: 0.88rem;">${idx + 1}. Kde leží tón <strong>${q.note}</strong> na ${q.string}. struně?</span>
+                <span class="tag-stamp">${q.hint}</span>
               </div>
             `).join('')}
           </div>
@@ -469,37 +404,31 @@ window.Lessons = {
     }
 
     stepContainer.innerHTML = `
-      <div class="step-header flex justify-between items-center pb-4 border-b border-surface-border mb-6">
+      <div class="panel-head">
         <div>
-          <span class="text-xs uppercase font-bold text-muted">Krok ${stepIndex + 1} z ${lesson.steps.length}</span>
-          <h2 class="text-2xl font-bold text-white mt-1">${step.title}</h2>
-        </div>
-        <div class="step-indicators flex gap-1">
-          ${lesson.steps.map((_, i) => `
-            <span class="w-2.5 h-2.5 rounded-full transition-all ${i === stepIndex ? 'bg-primary scale-125' : i < stepIndex ? 'bg-accent' : 'bg-surface-3'}" title="Krok ${i + 1}"></span>
-          `).join('')}
-          <span class="w-2.5 h-2.5 rounded-full bg-surface-3" title="Kvíz"></span>
+          <span class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">Krok ${stepIndex + 1} z ${lesson.steps.length}</span>
+          <h2 style="margin-top: 4px;">${step.title}</h2>
         </div>
       </div>
 
-      <div class="step-content lesson-text-content leading-relaxed mb-6">
+      <div class="lesson-step-body">
         ${step.content}
       </div>
 
       ${workoutBoxHtml}
       ${theoryBoxHtml}
 
-      <div class="step-navigation flex justify-between items-center pt-4 border-t border-surface-border">
-        <button class="btn btn-secondary" id="btn-prev-step" ${isFirstStep ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
+      <div class="lesson-step-nav">
+        <button type="button" class="btn btn-secondary" id="btn-prev-step" ${isFirstStep ? 'disabled' : ''}>
           ← Předchozí krok
         </button>
 
         ${isLastStep ? `
-          <button class="btn btn-primary" id="btn-start-quiz">
-            Přejít na kvíz (${lesson.quiz.length} otázek) 🎯
+          <button type="button" class="btn btn-primary" id="btn-start-quiz">
+            Přejít na kvíz (${lesson.quiz.length} otázek) →
           </button>
         ` : `
-          <button class="btn btn-primary" id="btn-next-step">
+          <button type="button" class="btn btn-primary" id="btn-next-step">
             Další krok →
           </button>
         `}
@@ -570,34 +499,33 @@ window.Lessons = {
 
     const isLastQ = qIdx === totalQ - 1;
 
+    const letters = ['A', 'B', 'C', 'D', 'E'];
     stepContainer.innerHTML = `
-      <div class="quiz-header flex justify-between items-center pb-4 border-b border-surface-border mb-6">
+      <div class="quiz-header">
         <div>
-          <span class="badge" style="background: rgba(236, 72, 153, 0.2); color: #ec4899;">Ověření znalostí</span>
-          <h2 class="text-xl font-bold text-white mt-2">Otázka ${qIdx + 1} z ${totalQ}</h2>
+          <span class="mono" style="font-size: 0.74rem; color: var(--accent);">Ověření znalostí</span>
+          <h2 style="margin-top: 2px;">Otázka ${qIdx + 1} z ${totalQ}</h2>
         </div>
-        <div class="score-pill badge">
-          Skóre: ${this._quizState.correct} / ${qIdx}
-        </div>
+        <span class="tag-stamp">Skóre: ${this._quizState.correct} / ${qIdx}</span>
       </div>
 
-      <div class="quiz-question-box mb-6">
-        <h3 class="text-xl font-bold text-white mb-4 leading-snug">${q.question}</h3>
-        <div class="quiz-options-grid grid gap-3" id="quiz-options-container">
+      <div>
+        <h3 class="quiz-question-text">${q.question}</h3>
+        <div class="quiz-options" id="quiz-options-container">
           ${q.options.map((option, index) => `
-            <button class="quiz-option text-left p-4 rounded-xl border border-surface-border transition-all flex items-center justify-between" data-index="${index}">
+            <button type="button" class="quiz-option" data-index="${index}">
+              <span class="option-indicator">${letters[index] || index + 1}</span>
               <span class="option-text">${option}</span>
-              <span class="option-indicator opacity-0 font-bold"></span>
             </button>
           `).join('')}
         </div>
       </div>
 
-      <div id="quiz-feedback-box" class="quiz-feedback-container mb-6 hidden"></div>
+      <div id="quiz-feedback-box" class="quiz-feedback hidden"></div>
 
-      <div class="quiz-footer flex justify-end pt-4 border-t border-surface-border">
-        <button class="btn btn-primary hidden" id="btn-quiz-next">
-          ${isLastQ ? 'Dokončit kvíz a vyhodnotit 🎉' : 'Další otázka →'}
+      <div class="lesson-step-nav" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-primary hidden" id="btn-quiz-next">
+          ${isLastQ ? 'Vyhodnotit kvíz →' : 'Další otázka →'}
         </button>
       </div>
     `;
@@ -640,15 +568,10 @@ window.Lessons = {
             window.Sounds.playSuccess();
           }
 
-          feedbackBox.className = 'quiz-feedback-container p-4 rounded-xl bg-success-bg border border-success text-success animate-fadeIn mb-6';
+          feedbackBox.className = 'quiz-feedback is-ok';
           feedbackBox.innerHTML = `
-            <div class="flex items-start gap-2">
-              <span class="text-xl">✓</span>
-              <div>
-                <strong>Správná odpověď!</strong>
-                <p class="text-sm mt-1 mb-0">${q.explanation || 'Výborně, pokračuj na další otázku.'}</p>
-              </div>
-            </div>
+            <strong style="color: var(--semantic-ok);">Správně.</strong>
+            <p style="margin-top: 4px; color: var(--ink-primary);">${q.explanation || 'Pokračuj na další otázku.'}</p>
           `;
           feedbackBox.classList.remove('hidden');
         } else {
@@ -676,15 +599,10 @@ window.Lessons = {
             window.Sounds.playError();
           }
 
-          feedbackBox.className = 'quiz-feedback-container p-4 rounded-xl bg-error-bg border border-error text-error animate-fadeIn mb-6';
+          feedbackBox.className = 'quiz-feedback is-err';
           feedbackBox.innerHTML = `
-            <div class="flex items-start gap-2">
-              <span class="text-xl">✕</span>
-              <div>
-                <strong>Bohužel špatně.</strong>
-                <p class="text-sm mt-1 mb-0">${q.explanation || `Správná odpověď byla: <strong>${q.options[q.correct]}</strong>.`}</p>
-              </div>
-            </div>
+            <strong style="color: var(--semantic-err);">Nesprávná odpověď.</strong>
+            <p style="margin-top: 4px; color: var(--ink-primary);">${q.explanation || `Správná odpověď: <strong>${q.options[q.correct]}</strong>.`}</p>
           `;
           feedbackBox.classList.remove('hidden');
         }
@@ -767,72 +685,64 @@ window.Lessons = {
     }
 
     stepContainer.innerHTML = `
-      <div class="results-view text-center py-6 animate-scaleIn">
-        <div class="result-icon text-6xl mb-4">
-          ${isPerfect ? '🏆' : '🎉'}
+      <div>
+        <div class="panel-head">
+          <div>
+            <span class="mono" style="font-size: 0.74rem; color: var(--semantic-ok);">LEKCE ${String(lesson.id).padStart(2, '0')} · DOKONČENO</span>
+            <h2 style="margin-top: 4px;">${isPerfect ? 'Bezchybný výsledek' : 'Lekce dokončena'}</h2>
+          </div>
+          <span class="tag-stamp is-accent">+${totalEarnedXP} XP</span>
         </div>
-        <h2 class="text-3xl font-extrabold text-white mb-2">
-          ${isPerfect ? 'Bezchybný výsledek!' : 'Skvělá práce, lekce dokončena!'}
-        </h2>
-        <p class="text-muted max-w-md mx-auto mb-6">
-          Úspěšně jsi dokončil lekci <strong>${lesson.id}. ${lesson.title}</strong> a posunul se dále na své kytarové cestě.
+
+        <p style="margin-bottom: 18px;">
+          Dokončil jsi lekci <strong>${lesson.id}. ${lesson.title}</strong> (${correct} z ${total} správných odpovědí).
         </p>
 
-        <!-- Unlocked Song celebration banner -->
         ${unlockedSong ? `
-          <div class="card p-5 max-w-md mx-auto bg-surface-3 rounded-2xl border border-accent text-center mb-6" style="border-left: 4px solid #f59e0b; box-shadow: 0 0 24px rgba(245, 158, 11, 0.2);">
-            <div class="text-3xl mb-1">🎵 🎸</div>
-            <h3 class="text-lg font-bold text-accent mb-1">Za odměnu odemčena nová píseň!</h3>
-            <p class="text-white font-bold text-xl mb-1">„${unlockedSong.title}“</p>
-            <p class="text-sm text-muted mb-3">${unlockedSong.artist} &bull; Obtížnost: ${unlockedSong.difficulty} &bull; Akordy: ${(unlockedSong.chords || []).join(' – ')}</p>
-            <button class="btn btn-primary" id="btn-play-unlocked-song" style="font-weight: 700; border-radius: 8px;">
-              ▶️ Zahrát novou píseň v herní dálnici
+          <div class="lesson-song-reward-box" style="margin-bottom: 20px;">
+            <div>
+              <div class="mono" style="font-size: 0.72rem; color: var(--accent);">Odemčená skladba</div>
+              <strong style="font-family: var(--font-display); font-size: 1.2rem; display: block; margin-top: 2px;">${unlockedSong.title}</strong>
+              <span style="font-size: 0.82rem; color: var(--ink-secondary);">${unlockedSong.artist} · ${unlockedSong.difficulty} · ${(unlockedSong.chords || []).join(' – ')}</span>
+            </div>
+            <button type="button" class="btn btn-accent btn-sm" id="btn-play-unlocked-song">
+              Zahrát na dráze →
             </button>
           </div>
         ` : ''}
 
-        <div class="results-stats-card card p-5 max-w-md mx-auto bg-surface-2 text-left mb-6">
-          <div class="flex justify-between items-center py-2 border-b border-surface-border">
-            <span class="text-muted">Správné odpovědi v kvízu:</span>
-            <span class="font-bold text-white">${correct} z ${total}</span>
+        <div style="border: var(--hairline); background: var(--bg-canvas); margin-bottom: 22px;">
+          <div style="display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: var(--hairline); font-size: 0.88rem;">
+            <span style="color: var(--ink-secondary);">Správné odpovědi v kvízu</span>
+            <strong class="mono">${correct} / ${total}</strong>
           </div>
-          <div class="flex justify-between items-center py-2 border-b border-surface-border">
-            <span class="text-muted">Základní odměna za lekci:</span>
-            <span class="font-bold text-accent">+${baseXP} XP</span>
+          <div style="display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: var(--hairline); font-size: 0.88rem;">
+            <span style="color: var(--ink-secondary);">Základní odměna za lekci</span>
+            <strong class="mono">+${baseXP} XP</strong>
           </div>
           ${isPerfect ? `
-            <div class="flex justify-between items-center py-2 border-b border-surface-border text-success">
-              <span>Bonus za 100% v kvízu:</span>
-              <span class="font-bold">+${perfectBonus} XP</span>
-            </div>
-            <div class="flex justify-between items-center py-2 border-b border-surface-border text-success">
-              <span>Bonus za lekci bez jediné chyby:</span>
-              <span class="font-bold">+${noMistakesBonus} XP</span>
+            <div style="display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: var(--hairline); font-size: 0.88rem; color: var(--semantic-ok);">
+              <span>Bonus za 100 % bez chyby</span>
+              <strong class="mono">+${perfectBonus + noMistakesBonus} XP</strong>
             </div>
           ` : ''}
-          <div class="flex justify-between items-center pt-3 text-lg font-extrabold text-primary">
-            <span>Celkem získáno:</span>
-            <span>+${totalEarnedXP} XP</span>
+          <div style="display: flex; justify-content: space-between; padding: 12px 14px; font-weight: 600;">
+            <span>Celkem získáno</span>
+            <span class="mono" style="color: var(--accent);">+${totalEarnedXP} XP</span>
           </div>
         </div>
 
-        <div class="results-actions flex flex-wrap justify-center gap-3">
-          <button class="btn btn-secondary" id="btn-result-overview">
-            Zpět na přehled lekcí
-          </button>
-          <button class="btn btn-ghost" id="btn-result-retry">
-            Zopakovat lekci
-          </button>
-          <button class="btn btn-secondary" id="btn-result-practice-review">
-            🎯 Procvičit látku
-          </button>
+        <div class="results-actions">
+          <button type="button" class="btn btn-secondary" id="btn-result-overview">Přehled lekcí</button>
+          <button type="button" class="btn btn-ghost" id="btn-result-retry">Zopakovat</button>
+          <button type="button" class="btn btn-secondary" id="btn-result-practice-review">Procvičit látku</button>
           ${nextLesson ? `
-            <button class="btn btn-primary" id="btn-result-next">
+            <button type="button" class="btn btn-primary" id="btn-result-next">
               Další lekce (${nextLesson.id}. ${nextLesson.title}) →
             </button>
           ` : `
-            <button class="btn btn-primary" id="btn-result-overview-2">
-              Hotovo! Přehled lekcí
+            <button type="button" class="btn btn-primary" id="btn-result-overview-2">
+              Přehled lekcí
             </button>
           `}
         </div>

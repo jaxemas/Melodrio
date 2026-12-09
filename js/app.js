@@ -1886,69 +1886,57 @@ window.App = {
    */
   renderGodMetronome(container) {
     const s = this._metroState;
-    const isGod = this.isGod();
 
     container.innerHTML = `
-      <div style="max-width: 680px; margin: 1rem auto; display: flex; flex-direction: column; gap: 1.5rem;">
-        <!-- Banner -->
-        <div style="background: ${isGod ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(30, 41, 59, 0.8))' : 'linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(30, 41, 59, 0.8))'}; border: 1px solid ${isGod ? 'rgba(245, 158, 11, 0.4)' : 'rgba(139, 92, 246, 0.35)'}; border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-          <div style="display: flex; align-items: center; gap: 0.6rem; color: ${isGod ? '#fde68a' : '#c4b5fd'}; font-weight: 700; font-size: 0.9rem;">
-            <span>${isGod ? '👑 Administrátorský přístup:' : '⏱️ Interaktivní metronom:'}</span>
-            <span style="color: #cbd5e1; font-weight: normal;">${isGod ? 'Interaktivní náhled modulu Metronom' : 'Trénuj přesnost rytmu, tempo a plynulost přechodů'}</span>
+      <div class="view-header">
+        <div class="view-header-row">
+          <h1>Metronom</h1>
+          <span class="view-count-meta">40–240 BPM · 2/4 · 3/4 · 4/4 · 6/8</span>
+        </div>
+        <p class="view-subtitle">Mechanický taktovač s akustickým důrazem na první dobu a funkcí Tap Tempo.</p>
+      </div>
+
+      <div class="metronome-shell">
+        <div class="metro-bpm-header">
+          <div>
+            <span class="telemetry-label">Tempo</span>
+            <div>
+              <span id="metro-bpm-val" class="metro-bpm-num">${s.bpm}</span>
+              <span class="mono" style="font-size: 0.9rem; color: var(--ink-muted); margin-left: 6px;">BPM</span>
+            </div>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
+          <div id="metro-tempo-label" class="metro-tempo-mark">${this.getTempoName(s.bpm)}</div>
         </div>
 
-        <!-- Metronome Card -->
-        <div class="card" style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 20px; padding: 2.5rem; text-align: center; backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
-          <div style="font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em; color: #a78bfa; font-weight: 700; margin-bottom: 0.5rem;">
-            Rytmický trenér
-          </div>
-          <div style="font-size: 4.5rem; font-weight: 900; color: #f8fafc; font-family: monospace; line-height: 1; margin-bottom: 0.5rem;">
-            <span id="metro-bpm-val">${s.bpm}</span>
-            <span style="font-size: 1.25rem; color: #94a3b8; font-weight: 600;">BPM</span>
-          </div>
-          <div id="metro-tempo-label" style="color: #cbd5e1; font-size: 1.05rem; font-weight: 600; margin-bottom: 2rem;">
-            ${this.getTempoName(s.bpm)}
-          </div>
+        <div id="metro-beats-container" class="metro-beats-row" aria-label="Ukazatel dob v taktu">
+          ${Array.from({ length: s.beatsPerBar }, (_, i) => `
+            <div id="metro-beat-${i}" class="metro-beat-dot ${i === 0 ? 'is-accent-beat' : ''}"></div>
+          `).join('')}
+        </div>
 
-          <!-- Visual Beat Indicators -->
-          <div id="metro-beats-container" style="display: flex; justify-content: center; gap: 0.75rem; margin-bottom: 2rem;">
-            ${Array.from({ length: s.beatsPerBar }, (_, i) => `
-              <div id="metro-beat-${i}" style="width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.2); transition: all 0.1s ease;"></div>
+        <div class="metro-slider-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-5)">-5</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-1)">-1</button>
+          <input type="range" id="metro-slider" class="metro-range" min="40" max="240" value="${s.bpm}" oninput="App.setMetronomeBpm(this.value)">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(1)">+1</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(5)">+5</button>
+        </div>
+
+        <div class="metro-controls-row">
+          <div class="metro-sig-group" role="group" aria-label="Volba taktu">
+            ${[2, 3, 4, 6].map(b => `
+              <button type="button" class="btn btn-sm ${s.beatsPerBar === b ? 'btn-primary' : 'btn-secondary'}" onclick="App.setMetronomeBeats(${b})">
+                ${b === 6 ? '6/8' : `${b}/4`}
+              </button>
             `).join('')}
           </div>
 
-          <!-- Slider and Quick Step Buttons -->
-          <div style="display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: 2rem; max-width: 480px; margin-left: auto; margin-right: auto;">
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-5)" style="border-radius: 8px; font-weight: 700;">-5</button>
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-1)" style="border-radius: 8px; font-weight: 700;">-1</button>
-            <input type="range" id="metro-slider" min="40" max="240" value="${s.bpm}" oninput="App.setMetronomeBpm(this.value)" style="flex: 1; accent-color: #8B5CF6; height: 8px;">
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(1)" style="border-radius: 8px; font-weight: 700;">+1</button>
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(5)" style="border-radius: 8px; font-weight: 700;">+5</button>
-          </div>
-
-          <!-- Time signature and Controls -->
-          <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem;">
-            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(15, 23, 42, 0.6); padding: 0.35rem 0.75rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);">
-              <span style="font-size: 0.85rem; color: #94a3b8; font-weight: 600;">Takt:</span>
-              <select onchange="App.setMetronomeBeats(this.value)" style="background: transparent; color: #f8fafc; border: 0; font-weight: 700; cursor: pointer; outline: none;">
-                <option value="2" ${s.beatsPerBar === 2 ? 'selected' : ''}>2/4</option>
-                <option value="3" ${s.beatsPerBar === 3 ? 'selected' : ''}>3/4</option>
-                <option value="4" ${s.beatsPerBar === 4 ? 'selected' : ''}>4/4</option>
-                <option value="6" ${s.beatsPerBar === 6 ? 'selected' : ''}>6/8</option>
-              </select>
-            </div>
-
-            <button class="btn btn-secondary" onclick="App.tapTempo()" style="border-radius: 10px; font-weight: 700; padding: 0.5rem 1rem;">
-              🖐️ Tap Tempo
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary" onclick="App.tapTempo()">Tap Tempo</button>
+            <button type="button" id="metro-play-btn" class="btn ${s.isPlaying ? 'btn-danger' : 'btn-accent'}" onclick="App.toggleMetronome()">
+              ${s.isPlaying ? 'Zastavit' : 'Spustit metronom'}
             </button>
           </div>
-
-          <!-- Big Play / Stop Button -->
-          <button id="metro-play-btn" class="btn ${s.isPlaying ? 'btn-danger' : 'btn-primary'} btn-lg" onclick="App.toggleMetronome()" style="padding: 1rem 3rem; font-size: 1.25rem; border-radius: 14px; font-weight: 800; box-shadow: 0 4px 20px ${s.isPlaying ? 'rgba(239, 68, 68, 0.4)' : 'rgba(139, 92, 246, 0.4)'};">
-            ${s.isPlaying ? '⏹ Zastavit' : '▶ Spustit metronom'}
-          </button>
         </div>
       </div>
     `;
@@ -1999,16 +1987,16 @@ window.App = {
 
     if (s.isPlaying) {
       if (btn) {
-        btn.textContent = '⏹ Zastavit';
-        btn.className = 'btn btn-danger btn-lg';
+        btn.textContent = 'Zastavit';
+        btn.className = 'btn btn-danger';
       }
       const intervalMs = (60 / s.bpm) * 1000;
       this.tickMetronome();
       s.timer = setInterval(() => this.tickMetronome(), intervalMs);
     } else {
       if (btn) {
-        btn.textContent = '▶ Spustit metronom';
-        btn.className = 'btn btn-primary btn-lg';
+        btn.textContent = 'Spustit metronom';
+        btn.className = 'btn btn-accent';
       }
       clearInterval(s.timer);
       s.timer = null;
@@ -2022,18 +2010,12 @@ window.App = {
     const isFirstBeat = (s.currentBeat === 0);
     this.playMetronomeClick(isFirstBeat);
 
-    // Update beat indicator dots
     for (let i = 0; i < s.beatsPerBar; i++) {
       const dot = document.getElementById(`metro-beat-${i}`);
       if (dot) {
+        dot.classList.remove('is-hit', 'is-hit-accent');
         if (i === s.currentBeat) {
-          dot.style.background = isFirstBeat ? '#10B981' : '#8B5CF6';
-          dot.style.transform = 'scale(1.35)';
-          dot.style.boxShadow = `0 0 16px ${isFirstBeat ? 'rgba(16, 185, 129, 0.8)' : 'rgba(139, 92, 246, 0.8)'}`;
-        } else {
-          dot.style.background = 'rgba(255,255,255,0.15)';
-          dot.style.transform = 'scale(1)';
-          dot.style.boxShadow = 'none';
+          dot.classList.add(isFirstBeat ? 'is-hit-accent' : 'is-hit');
         }
       }
     }
@@ -2045,9 +2027,7 @@ window.App = {
     for (let i = 0; i < this._metroState.beatsPerBar; i++) {
       const dot = document.getElementById(`metro-beat-${i}`);
       if (dot) {
-        dot.style.background = 'rgba(255,255,255,0.15)';
-        dot.style.transform = 'scale(1)';
-        dot.style.boxShadow = 'none';
+        dot.classList.remove('is-hit', 'is-hit-accent');
       }
     }
   },
@@ -2132,52 +2112,32 @@ window.App = {
     const item = q.questions[q.index];
 
     container.innerHTML = `
-      <div style="max-width: 680px; margin: 1rem auto; display: flex; flex-direction: column; gap: 1.5rem;">
-        <!-- Banner -->
-        <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(30, 41, 59, 0.8)); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-          <div style="display: flex; align-items: center; gap: 0.6rem; color: #fde68a; font-weight: 700; font-size: 0.9rem;">
-            <span>👑 Administrátorský přístup:</span>
-            <span style="color: #cbd5e1; font-weight: normal;">Interaktivní hudební kvíz & trénink</span>
+      <div class="quiz-card" style="max-width: 720px;">
+        <div class="quiz-header">
+          <div>
+            <span class="mono" style="font-size: 0.74rem; color: var(--accent);">Hudební kvíz</span>
+            <h2 style="margin-top: 2px;">Otázka ${q.index + 1} z ${q.questions.length}</h2>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
+          <span class="tag-stamp">Skóre: ${q.score} / ${q.questions.length}</span>
         </div>
 
-        <!-- Quiz Card -->
-        <div class="card" style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 20px; padding: 2.25rem; backdrop-filter: blur(14px);">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-            <span style="font-size: 0.85rem; font-weight: 700; color: #a78bfa; text-transform: uppercase;">
-              Otázka ${q.index + 1} z ${q.questions.length}
-            </span>
-            <span style="font-size: 0.85rem; font-weight: 700; color: #10B981;">
-              Skóre: ${q.score} / ${q.questions.length}
-            </span>
-          </div>
+        <h3 class="quiz-question-text">${item.q}</h3>
 
-          <h3 style="font-size: 1.35rem; font-weight: 800; color: #f8fafc; margin-bottom: 1.5rem; line-height: 1.4;">
-            ${item.q}
-          </h3>
-
-          <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem;">
-            ${item.options.map((opt, i) => `
-              <button
-                class="btn btn-secondary quiz-opt-btn"
-                onclick="App.answerPracticeQuiz(${i})"
-                id="quiz-opt-${i}"
-                style="text-align: left; padding: 1rem 1.25rem; border-radius: 12px; font-weight: 600; font-size: 0.95rem; justify-content: flex-start;"
-              >
-                <span style="margin-right: 0.75rem; font-weight: 800; color: #a78bfa;">${String.fromCharCode(65 + i)})</span>
-                ${opt}
-              </button>
-            `).join('')}
-          </div>
-
-          <div id="quiz-feedback-box" style="display: none; padding: 1rem; border-radius: 12px; margin-bottom: 1.25rem;"></div>
-
-          <div style="display: flex; justify-content: flex-end;">
-            <button id="quiz-next-btn" class="btn btn-primary" onclick="App.nextPracticeQuiz()" style="display: none; border-radius: 10px;">
-              Další otázka →
+        <div class="quiz-options">
+          ${item.options.map((opt, i) => `
+            <button type="button" class="quiz-option" onclick="App.answerPracticeQuiz(${i})" id="quiz-opt-${i}">
+              <span class="option-indicator">${String.fromCharCode(65 + i)}</span>
+              <span>${opt}</span>
             </button>
-          </div>
+          `).join('')}
+        </div>
+
+        <div id="quiz-feedback-box" class="quiz-feedback hidden"></div>
+
+        <div class="lesson-step-nav" style="justify-content: flex-end;">
+          <button type="button" id="quiz-next-btn" class="btn btn-primary" onclick="App.nextPracticeQuiz()" style="display: none;">
+            Další otázka →
+          </button>
         </div>
       </div>
     `;
@@ -2196,33 +2156,21 @@ window.App = {
     const nextBtn = document.getElementById('quiz-next-btn');
 
     if (feedback) {
+      feedback.className = `quiz-feedback ${isCorrect ? 'is-ok' : 'is-err'}`;
       feedback.style.display = 'block';
-      if (isCorrect) {
-        feedback.style.background = 'rgba(16, 185, 129, 0.15)';
-        feedback.style.border = '1px solid rgba(16, 185, 129, 0.4)';
-        feedback.style.color = '#34d399';
-        feedback.innerHTML = `<strong>✅ Skvěle! Správná odpověď.</strong><div style="font-size: 0.85rem; color: #cbd5e1; margin-top: 4px;">${item.tip}</div>`;
-        if (window.Sounds) window.Sounds.playSuccess();
-      } else {
-        feedback.style.background = 'rgba(239, 68, 68, 0.15)';
-        feedback.style.border = '1px solid rgba(239, 68, 68, 0.4)';
-        feedback.style.color = '#f87171';
-        feedback.innerHTML = `<strong>❌ Bohužel špatně.</strong><div style="font-size: 0.85rem; color: #cbd5e1; margin-top: 4px;">${item.tip}</div>`;
-        if (window.Sounds) window.Sounds.playError();
+      feedback.innerHTML = isCorrect
+        ? `<strong style="color: var(--semantic-ok);">Správně.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`
+        : `<strong style="color: var(--semantic-err);">Nesprávná odpověď.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`;
+      if (window.Sounds) {
+        if (isCorrect) window.Sounds.playSuccess();
+        else window.Sounds.playError();
       }
     }
 
     const chosenBtn = document.getElementById(`quiz-opt-${chosenIdx}`);
-    if (chosenBtn) {
-      chosenBtn.style.background = isCorrect ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)';
-      chosenBtn.style.borderColor = isCorrect ? '#10B981' : '#EF4444';
-    }
+    if (chosenBtn) chosenBtn.classList.add(isCorrect ? 'correct' : 'wrong');
     const correctBtn = document.getElementById(`quiz-opt-${item.correct}`);
-    if (correctBtn && !isCorrect) {
-      correctBtn.style.background = 'rgba(16, 185, 129, 0.25)';
-      correctBtn.style.borderColor = '#10B981';
-    }
-
+    if (correctBtn && !isCorrect) correctBtn.classList.add('correct');
     if (nextBtn) nextBtn.style.display = 'inline-flex';
   },
 
@@ -2230,13 +2178,10 @@ window.App = {
     const q = this._quizState;
     q.answered = false;
     q.index = (q.index + 1) % q.questions.length;
-    const view = document.getElementById('view-practice');
-    if (view) this.renderGodPractice(view);
+    const content = document.getElementById('practice-tab-content') || document.getElementById('view-practice');
+    if (content) this.renderGodPractice(content);
   },
 
-  /**
-   * Render Interactive 25-Song Repertoire (podporuje God i normálního uživatele s odemykáním)
-   */
   renderSongsCatalog(container, query = '', filterDiff = 'all') {
     const isGod = this.isGod();
     const { completed } = this.getProgressData();
@@ -2253,127 +2198,78 @@ window.App = {
     const unlockedCount = isGod ? this.SONGS_25.length : this.SONGS_25.filter(s => completed.includes(s.unlockLesson)).length;
 
     container.innerHTML = `
-      <div style="max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem;">
-        <!-- Header Banner -->
-        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(59, 130, 246, 0.15) 100%); border: 1px solid rgba(139, 92, 246, 0.35); border-radius: 18px; padding: 1.25rem 1.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
-              <span style="font-size: 1.75rem;">🎵</span>
-              <h1 style="font-size: 1.5rem; font-weight: 800; color: #f8fafc; margin: 0;">Knihovna 25 skladeb a tabů</h1>
-              <span class="companion-card-badge" style="font-size: 0.75rem;">
-                ${unlockedCount} / ${this.SONGS_25.length} odemčeno
-              </span>
-            </div>
-            <p style="color: #94a3b8; font-size: 0.9rem; margin: 0;">
-              ${isGod
-                ? '👑 Režim Boha: Všech 25 skladeb máš plně odemčeno s akordy a texty.'
-                : 'Skladby se ti postupně odemykají podle toho, jaké akordy a lekce v kurzu zvládneš.'
-              }
-            </p>
-          </div>
-
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()" style="border-radius: 10px; font-weight: 700;">
-              📋 Pravidla odemykání skladeb
-            </button>
-            <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
-          </div>
+      <div class="view-header">
+        <div class="view-header-row">
+          <h1>Repertoár skladeb</h1>
+          <span class="view-count-meta">${unlockedCount} / ${this.SONGS_25.length} odemčeno</span>
         </div>
-
-        <!-- Filter Bar -->
-        <div class="card" style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-          <input
-            type="text"
-            placeholder="🔍 Hledat píseň, interpreta nebo akord..."
-            value="${query}"
-            oninput="App.renderSongsCatalog(document.getElementById('view-songs'), this.value, '${filterDiff}')"
-            style="flex: 1; min-width: 220px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 0.55rem 0.9rem; color: #f8fafc; font-size: 0.9rem;"
-          >
-          <div style="display: flex; gap: 0.4rem;">
-            <button class="btn btn-sm ${filterDiff === 'all' ? 'btn-primary' : 'btn-ghost'}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'all')" style="border-radius: 8px;">Vše (${this.SONGS_25.length})</button>
-            <button class="btn btn-sm ${filterDiff === 'Snadná' ? 'btn-primary' : 'btn-ghost'}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Snadná')" style="border-radius: 8px;">Snadné</button>
-            <button class="btn btn-sm ${filterDiff === 'Střední' ? 'btn-primary' : 'btn-ghost'}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Střední')" style="border-radius: 8px;">Střední</button>
-          </div>
-        </div>
-
-        <!-- Songs Grid -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
-          ${filtered.map(s => {
-            const isUnlocked = isGod || completed.includes(s.unlockLesson);
-            const lessonInfo = this.getLessonInfo(s.unlockLesson);
-            const lessonTitle = lessonInfo ? lessonInfo.title : `Lekce ${s.unlockLesson}`;
-
-            return `
-              <div
-                class="card song-card ${isUnlocked ? 'unlocked' : 'locked'}"
-                onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
-                style="background: rgba(30, 41, 59, 0.7); border: 1px solid ${isUnlocked ? 'rgba(255, 255, 255, 0.1)' : 'rgba(245, 158, 11, 0.35)'}; border-radius: 14px; padding: 1.15rem; cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease; display: flex; flex-direction: column; justify-content: space-between;"
-                onmouseover="this.style.transform='translateY(-3px)';"
-                onmouseout="this.style.transform='translateY(0)';"
-              >
-                <div>
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; gap: 0.5rem;">
-                    <span style="font-size: 0.75rem; font-weight: 700; color: #a78bfa; background: rgba(139, 92, 246, 0.15); padding: 0.2rem 0.5rem; border-radius: 6px;">
-                      #${s.id}
-                    </span>
-                    ${isUnlocked ? `
-                      <span style="font-size: 0.72rem; font-weight: 700; color: #34d399; background: rgba(16, 185, 129, 0.15); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.3);">
-                        🔓 Odemčeno
-                      </span>
-                    ` : `
-                      <span class="song-lock-badge">
-                        🔒 Po Lekci ${s.unlockLesson}
-                      </span>
-                    `}
-                  </div>
-
-                  <h3 style="font-size: 1.1rem; font-weight: 800; color: #f8fafc; margin: 0 0 0.25rem 0;">
-                    ${s.title}
-                  </h3>
-                  <div style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.85rem;">
-                    ${s.artist} • ${s.bpm} BPM
-                  </div>
-                </div>
-
-                <div>
-                  <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-                    ${s.chords.map(c => `
-                      <span style="font-size: 0.75rem; font-weight: 700; color: #fde68a; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); padding: 0.15rem 0.45rem; border-radius: 6px;">
-                        ${c}
-                      </span>
-                    `).join('')}
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.6rem;">
-                    <span style="font-size: 0.78rem; color: ${isUnlocked ? '#64748b' : '#fbbf24'};">
-                      ${isUnlocked ? 'Klikni pro akordy, text a hraní' : `Vyžaduje Lekci ${s.unlockLesson}`}
-                    </span>
-                    <span style="font-size: 0.78rem; color: ${isUnlocked ? '#a78bfa' : '#f59e0b'}; font-weight: 700;">
-                      ${isUnlocked ? 'Otevřít →' : 'Podmínky 🔒'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')}
+        <div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 6px;">
+          <p class="view-subtitle" style="margin: 0;">
+            ${isGod
+              ? 'Správcovský režim: všech 25 skladeb je odemčeno pro náhled akordů i herní dráhu.'
+              : 'Skladby se odemykají podle dokončených lekcí a zvládnutých akordů.'
+            }
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
+            Harmonogram odemykání
+          </button>
         </div>
       </div>
 
-      <!-- Floating Song Detail Modal -->
-      <div id="song-modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(8px); padding: 1.5rem;" onclick="if(event.target === this) App.closeSongModal();">
-        <div id="song-modal-content" class="card" style="background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: 20px; max-width: 650px; width: 100%; padding: 2rem; max-height: 85vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.6);">
+      <div class="songs-toolbar">
+        <input
+          type="text"
+          class="songs-search-input"
+          placeholder="Hledat píseň, interpreta nebo akord…"
+          value="${query}"
+          oninput="App.renderSongsCatalog(document.getElementById('view-songs'), this.value, '${filterDiff}')"
+        >
+        <div class="songs-filter-pills">
+          <button type="button" class="lessons-filter-btn ${filterDiff === 'all' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'all')">Vše (${this.SONGS_25.length})</button>
+          <button type="button" class="lessons-filter-btn ${filterDiff === 'Snadná' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Snadná')">Snadné</button>
+          <button type="button" class="lessons-filter-btn ${filterDiff === 'Střední' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Střední')">Střední</button>
         </div>
+      </div>
+
+      <div class="songs-catalog-list">
+        ${filtered.map(s => {
+          const isUnlocked = isGod || completed.includes(s.unlockLesson);
+          return `
+            <div
+              class="song-card ${isUnlocked ? 'unlocked' : 'locked'}"
+              onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
+              style="cursor: pointer;"
+            >
+              <span class="song-index">${String(s.id).padStart(2, '0')}</span>
+              <div style="min-width: 0;">
+                <div class="song-title">${s.title}</div>
+                <div class="song-artist">${s.artist} · ${s.bpm} BPM · ${s.difficulty}</div>
+              </div>
+              <div class="song-chords-inline">
+                ${s.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')}
+              </div>
+              <div class="song-actions-col">
+                ${isUnlocked
+                  ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
+                     <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
+                  : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div id="song-modal-overlay" class="song-modal-overlay" style="display: none;" onclick="if(event.target === this) App.closeSongModal();">
+        <div id="song-modal-content" class="song-modal-card"></div>
       </div>
     `;
   },
 
-  // Alias for backward compatibility
   renderGodSongs(container, query = '', filterDiff = 'all') {
     this.renderSongsCatalog(container, query, filterDiff);
   },
 
-  /**
-   * Popup modal for locked songs explaining what lesson unlocks it.
-   */
   showSongUnlockPopup(songId) {
     const song = this.SONGS_25.find(s => s.id === songId);
     if (!song) return;
@@ -2382,74 +2278,48 @@ window.App = {
     const lessonTitle = lessonInfo ? lessonInfo.title : `Lekce ${song.unlockLesson}`;
 
     const content = `
-      <div style="text-align: center; padding: 0.5rem 0;">
-        <div style="font-size: 3rem; margin-bottom: 0.5rem;">🎸🔒</div>
-        <h4 style="font-size: 1.35rem; font-weight: 800; color: #ffffff; margin-bottom: 0.25rem;">
-          ${song.title}
-        </h4>
-        <div style="font-size: 0.95rem; color: #94a3b8; margin-bottom: 1rem;">
-          Interpret: <strong style="color: #cbd5e1;">${song.artist}</strong> • Obtížnost: <strong>${song.difficulty}</strong>
-        </div>
+      <div>
+        <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted); margin-bottom: 4px;">ZAMČENÁ SKLADBA · ${song.difficulty}</div>
+        <h4 style="font-family: var(--font-display); font-size: 1.45rem; margin-bottom: 4px;">${song.title}</h4>
+        <p style="font-size: 0.88rem; margin-bottom: 14px;">${song.artist} · ${song.bpm} BPM</p>
 
-        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 0.85rem; margin-bottom: 1.25rem; text-align: left;">
-          <div style="font-size: 0.8rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.4rem;">
-            Potřebné akordy k zahrání:
-          </div>
-          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
-            ${song.chords.map(c => `
-              <span style="font-size: 0.9rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.25rem 0.65rem; border-radius: 8px;">
-                ${c}
-              </span>
-            `).join('')}
+        <div style="padding: 12px; border: var(--hairline); background: var(--bg-canvas); margin-bottom: 14px;">
+          <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Potřebné akordy</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            ${song.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')}
           </div>
         </div>
 
-        <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(139, 92, 246, 0.15)); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 14px; padding: 1.15rem; text-align: left; margin-bottom: 1.25rem;">
-          <div style="font-size: 0.82rem; font-weight: 700; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem;">
-            🎯 Jak tuto skladbu odemknout:
-          </div>
-          <div style="font-size: 1.05rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.35rem;">
-            Dokonči Lekci ${song.unlockLesson}: ${lessonTitle}
-          </div>
-          <p style="font-size: 0.85rem; color: #cbd5e1; margin: 0; line-height: 1.45;">
-            V této lekci získáš všechny potřebné kytarové dovednosti, abys mohl skladbu zahrát plynule a s čistým tónem.
-          </p>
+        <div style="padding: 12px; border: 1px solid var(--accent); background: var(--accent-tint);">
+          <div class="mono" style="font-size: 0.72rem; color: var(--accent); margin-bottom: 4px;">Podmínka odemčení</div>
+          <strong style="color: var(--ink-primary);">Dokonči lekci ${song.unlockLesson}: ${lessonTitle}</strong>
         </div>
       </div>
     `;
 
     if (window.UI && typeof window.UI.showModal === 'function') {
-      window.UI.showModal('Kdy se odemkne tato píseň?', content, [
+      window.UI.showModal('Odemčení skladby', content, [
         {
-          text: `Přejít do Lekce ${song.unlockLesson} ▶`,
-          primary: true,
+          text: `Přejít na lekci ${song.unlockLesson} →`,
+          class: 'btn-primary',
           action: () => {
-            if (window.UI && typeof window.UI.hideModal === 'function') {
-              window.UI.hideModal();
-            }
+            if (window.UI) window.UI.hideModal();
             window.location.hash = `#/lesson/${song.unlockLesson}`;
           }
         },
         {
-          text: 'Rozumím',
-          action: () => {
-            if (window.UI && typeof window.UI.hideModal === 'function') {
-              window.UI.hideModal();
-            }
-          }
+          text: 'Zavřít',
+          class: 'btn-secondary',
+          action: () => { if (window.UI) window.UI.hideModal(); }
         }
       ]);
     }
   },
 
-  /**
-   * Modal dialog displaying the unlock schedule for all 25 songs.
-   */
   showAllSongsUnlockScheduleModal() {
     const isGod = this.isGod();
     const { completed } = this.getProgressData();
 
-    // Group songs by unlock lesson
     const lessonGroups = [
       { lessonId: 6, title: 'Lekce 6: Akord Em (E moll)' },
       { lessonId: 8, title: 'Lekce 8: Střídání akordů Em–Am' },
@@ -2461,54 +2331,35 @@ window.App = {
       { lessonId: 15, title: 'Lekce 15: Akordová progrese G–C–D' }
     ];
 
-    let html = `
-      <div style="max-height: 65vh; overflow-y: auto; padding-right: 6px;">
-        <p style="font-size: 0.9rem; color: #94a3b8; margin-top: 0; margin-bottom: 1.25rem;">
-          Zde vidíš přesný přehled všech 25 písniček v Melodriu a lekce, které je potřeba splnit pro jejich odemčení.
-        </p>
-
-        <div style="display: flex; flex-direction: column; gap: 1rem;">
-          ${lessonGroups.map(grp => {
-            const songsInGrp = this.SONGS_25.filter(s => s.unlockLesson === grp.lessonId);
-            const isLessonDone = isGod || completed.includes(grp.lessonId);
-
-            return `
-              <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid ${isLessonDone ? 'rgba(16, 185, 129, 0.4)' : 'rgba(255, 255, 255, 0.08)'}; border-radius: 12px; padding: 0.85rem 1rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-                  <span style="font-size: 0.92rem; font-weight: 800; color: #ffffff;">
-                    ${grp.title}
-                  </span>
-                  <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; ${isLessonDone ? 'background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4);' : 'background: rgba(245, 158, 11, 0.15); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3);'}">
-                    ${isLessonDone ? '✅ Odemčeno' : '🔒 Čeká na dokončení'}
-                  </span>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.5rem;">
-                  ${songsInGrp.map(s => `
-                    <div style="background: rgba(30, 41, 59, 0.5); padding: 0.4rem 0.6rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 0.82rem;">
-                      <div style="font-weight: 700; color: #f8fafc;">${s.title}</div>
-                      <div style="font-size: 0.72rem; color: #94a3b8;">${s.artist} • [${s.chords.join(', ')}]</div>
-                    </div>
-                  `).join('')}
-                </div>
+    const html = `
+      <div style="max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
+        <p style="font-size: 0.85rem; margin: 0;">Přehled všech 25 skladeb podle lekce, která je odemkne.</p>
+        ${lessonGroups.map(grp => {
+          const songsInGrp = this.SONGS_25.filter(s => s.unlockLesson === grp.lessonId);
+          const isLessonDone = isGod || completed.includes(grp.lessonId);
+          return `
+            <div style="border: var(--hairline); background: var(--bg-canvas); padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+                <strong style="color: var(--ink-primary); font-size: 0.9rem;">${grp.title}</strong>
+                <span class="tag-stamp ${isLessonDone ? 'is-ok' : ''}">${isLessonDone ? 'Odemčeno' : 'Čeká'}</span>
               </div>
-            `;
-          }).join('')}
-        </div>
+              <div style="display: flex; flex-direction: column; gap: 5px;">
+                ${songsInGrp.map(s => `
+                  <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: var(--ink-secondary);">
+                    <span><strong style="color: var(--ink-primary);">${s.title}</strong> · ${s.artist}</span>
+                    <span class="mono" style="font-size: 0.74rem;">${s.chords.join(' ')}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
       </div>
     `;
 
     if (window.UI && typeof window.UI.showModal === 'function') {
-      window.UI.showModal('Harmonogram odemykání skladeb (25 písní)', html, [
-        {
-          text: 'Rozumím',
-          primary: true,
-          action: () => {
-            if (window.UI && typeof window.UI.hideModal === 'function') {
-              window.UI.hideModal();
-            }
-          }
-        }
+      window.UI.showModal('Harmonogram odemykání (25 skladeb)', html, [
+        { text: 'Zavřít', class: 'btn-primary', action: () => { if (window.UI) window.UI.hideModal(); } }
       ]);
     }
   },
@@ -2521,50 +2372,30 @@ window.App = {
     if (!overlay || !content) return;
 
     content.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: var(--rule-strong);">
         <div>
-          <span style="font-size: 0.8rem; font-weight: 700; color: #a78bfa; background: rgba(139, 92, 246, 0.2); padding: 0.2rem 0.6rem; border-radius: 6px;">
-            Skladba #${song.id} • ${song.difficulty} • ${song.bpm} BPM
-          </span>
-          <h2 style="font-size: 1.75rem; font-weight: 900; color: #f8fafc; margin: 0.5rem 0 0.2rem 0;">
-            ${song.title}
-          </h2>
-          <div style="font-size: 1rem; color: #94a3b8; font-weight: 600;">
-            ${song.artist}
-          </div>
+          <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">SKLADBA ${String(song.id).padStart(2, '0')} · ${song.difficulty} · ${song.bpm} BPM</div>
+          <h2 style="font-size: 1.75rem; margin-top: 4px;">${song.title}</h2>
+          <div style="font-size: 0.92rem; color: var(--ink-secondary);">${song.artist}</div>
         </div>
-        <button class="btn btn-ghost" onclick="App.closeSongModal()" style="font-size: 1.5rem; line-height: 1; padding: 0.4rem 0.8rem; border-radius: 8px;">✕</button>
+        <button type="button" class="modal-close-btn" onclick="App.closeSongModal()" aria-label="Zavřít">✕</button>
       </div>
 
-      <div style="margin-bottom: 1.5rem; background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
-        <div style="font-size: 0.85rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.5rem;">Použité akordy:</div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          ${song.chords.map(c => `
-            <span style="font-size: 1rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); padding: 0.3rem 0.8rem; border-radius: 8px;">
-              ${c}
-            </span>
-          `).join('')}
+      <div style="margin-bottom: 16px; padding: 12px; border: var(--hairline); background: var(--bg-canvas);">
+        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Použité akordy</div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          ${song.chords.map(c => `<span class="tag-stamp is-accent">${c}</span>`).join('')}
         </div>
       </div>
 
-      <div style="margin-bottom: 1.5rem;">
-        <div style="font-size: 0.85rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.5rem;">Text a akordový průběh:</div>
-        <pre style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 1.25rem; color: #e2e8f0; font-family: monospace; font-size: 0.95rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
+      <div style="margin-bottom: 18px;">
+        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Text a akordový průběh</div>
+        <pre style="background: var(--bg-canvas); border: var(--hairline); padding: 16px; color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1.25rem;">
-        <span style="font-size: 0.82rem; color: #94a3b8;">
-          Akordy a text si můžeš nechat otevřené, nebo si skladbu zahrát v interaktivní dálnici.
-        </span>
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-          <button class="btn btn-ghost" onclick="App.closeSongModal()" style="border-radius: 10px;">
-            Zavřít náhled
-          </button>
-          <button class="btn btn-primary" onclick="App.playSongFromModal(${song.id})" style="border-radius: 10px; display: inline-flex; align-items: center; gap: 0.45rem;">
-            <span>▶</span>
-            <span>Hrát skladbu</span>
-          </button>
-        </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: var(--hairline);">
+        <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
+        <button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>
       </div>
     `;
 
@@ -2774,10 +2605,10 @@ window.App = {
       const offset = circumference * (1 - result.accuracy / 100);
       gaugeRing.style.strokeDashoffset = String(offset);
 
-      if (result.accuracy >= 90) gaugeRing.style.stroke = '#10B981';
-      else if (result.accuracy >= 75) gaugeRing.style.stroke = '#38BDF8';
-      else if (result.accuracy >= 50) gaugeRing.style.stroke = '#F59E0B';
-      else gaugeRing.style.stroke = '#EF4444';
+      if (result.accuracy >= 90) gaugeRing.style.stroke = '#1E6F4E';
+      else if (result.accuracy >= 75) gaugeRing.style.stroke = '#181614';
+      else if (result.accuracy >= 50) gaugeRing.style.stroke = '#9A5B13';
+      else gaugeRing.style.stroke = '#B82E24';
     }
 
     const starsEl = document.getElementById('results-stars');
@@ -2785,24 +2616,23 @@ window.App = {
     const gradeDescEl = document.getElementById('results-grade-desc');
 
     if (result.accuracy >= 90) {
-      if (starsEl) starsEl.textContent = '⭐⭐⭐';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Mistrovský výkon!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Skladbu jsi zahrál s fantastickou lehkostí, rytmickou jistotou a čistotou.';
+      if (starsEl) starsEl.textContent = '★★★';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Výborně';
+      if (gradeDescEl) gradeDescEl.textContent = 'Stabilní tempo a čisté přechody mezi akordy.';
     } else if (result.accuracy >= 75) {
-      if (starsEl) starsEl.textContent = '⭐⭐';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Skvělý rytmus & čistota!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Pevné držení tempa i čisté akordy. Jen pár drobných zaváhání.';
+      if (starsEl) starsEl.textContent = '★★☆';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Dobrá práce';
+      if (gradeDescEl) gradeDescEl.textContent = 'Rytmus drží pohromadě, zbývá doladit několik přechodů.';
     } else if (result.accuracy >= 50) {
-      if (starsEl) starsEl.textContent = '⭐';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Dobrá práce, pokračuj!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Základ máš v prstech, pravidelný trénink ti dodá větší plynulost.';
+      if (starsEl) starsEl.textContent = '★☆☆';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Solidní základ';
+      if (gradeDescEl) gradeDescEl.textContent = 'Akordy sedí, další opakování přidá jistotu v tempu.';
     } else {
-      if (starsEl) starsEl.textContent = '🎯';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Trénink dělá mistra!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Zpomal tempo na 0.75× a soustřeď se na včasný dopad prstů.';
+      if (starsEl) starsEl.textContent = '☆☆☆';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Zkus pomalejší tempo';
+      if (gradeDescEl) gradeDescEl.textContent = 'Přepni na 0.75× a soustřeď se na včasný dopad prstů.';
     }
 
-    // Detailed Performance Analysis: Co ti šlo skvěle vs. Kde zapracovat
     const strengthsEl = document.getElementById('results-strengths-list');
     const weaknessesEl = document.getElementById('results-weaknesses-list');
 
@@ -2813,16 +2643,16 @@ window.App = {
     if (strengthsEl) {
       let sHtml = '';
       if (strongChords.length > 0) {
-        sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Zvládnuté akordy:</strong> ${strongChords.map(c => `<code>${c.chord}</code> (${c.accuracy} %)`).join(', ')}</div></li>`;
+        sHtml += `<li><strong>Zvládnuté akordy:</strong> ${strongChords.map(c => `<code>${c.chord}</code> (${c.accuracy} %)`).join(', ')}</li>`;
       }
       if (result.perfectCount > 0) {
-        sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Perfektní načasování:</strong> ${result.perfectCount} úderů zahraných přímo na dobu.</div></li>`;
+        sHtml += `<li><strong>Přesné načasování:</strong> ${result.perfectCount} úderů na dobu.</li>`;
       }
       if (result.maxCombo >= 4) {
-        sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Plynulost hry:</strong> Šňůra ${result.maxCombo} úderů v tempu bez přerušení.</div></li>`;
+        sHtml += `<li><strong>Plynulost:</strong> Série ${result.maxCombo} úderů v tempu bez přerušení.</li>`;
       }
       if (!sHtml) {
-        sHtml = `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Hudební odvaha:</strong> Dokončil jsi celou skladbu až do konce!</div></li>`;
+        sHtml = `<li><strong>Dokončeno:</strong> Skladba dohrána až do konce.</li>`;
       }
       strengthsEl.innerHTML = sHtml;
     }
@@ -2830,16 +2660,16 @@ window.App = {
     if (weaknessesEl) {
       let wHtml = '';
       if (weakChords.length > 0) {
-        wHtml += `<li><span style="color: #fbbf24; font-weight: 800;">⚠️</span> <div><strong>Problémové akordy:</strong> ${weakChords.map(c => `<code>${c.chord}</code> (${c.miss}× zmeškáno, ${c.accuracy} %)`).join(', ')}</div></li>`;
+        wHtml += `<li><strong>Problémové akordy:</strong> ${weakChords.map(c => `<code>${c.chord}</code> (${c.miss}× zmeškáno, ${c.accuracy} %)`).join(', ')}</li>`;
       }
       if (result.missCount > 0) {
-        wHtml += `<li><span style="color: #60a5fa; font-weight: 800;">💡</span> <div><strong>Uvolněné zápěstí:</strong> Hraj uvolněněji a drž prsty blízko pražců pro čistý zvuk.</div></li>`;
+        wHtml += `<li><strong>Technika:</strong> Drž prsty těsně u pražců a uvolni zápěstí.</li>`;
       }
       if (result.accuracy < 75) {
-        wHtml += `<li><span style="color: #a78bfa; font-weight: 800;">⏱️</span> <div><strong>Doporučené tempo:</strong> Vyzkoušej skladbu v tempu 0.75× a zrychli až po zažití přechodů.</div></li>`;
+        wHtml += `<li><strong>Doporučené tempo:</strong> Zkus 0.75× a zrychli po zažití přechodů.</li>`;
       }
       if (!wHtml) {
-        wHtml = `<li><span style="color: #34d399; font-weight: 800;">✨</span> <div><strong>Čistá hra bez chyb!</strong> Všechny akordy i údery byly zahrány naprosto čistě.</div></li>`;
+        wHtml = `<li><strong>Bez chyb:</strong> Všechny údery i přechody vyšly čistě.</li>`;
       }
       weaknessesEl.innerHTML = wHtml;
     }
@@ -2859,40 +2689,34 @@ window.App = {
     const breakdownEl = document.getElementById('results-breakdown');
     if (breakdownEl) {
       breakdownEl.innerHTML = `
-        <span style="color: #34d399;">Perfektní: ${result.perfectCount}</span>
-        <span style="color: #60a5fa; margin-left: 1rem;">Dobře: ${result.goodCount}</span>
-        <span style="color: #f87171; margin-left: 1rem;">Mimo/Zmeškáno: ${result.missCount}</span>
+        <span style="color: var(--semantic-ok);">Přesné: ${result.perfectCount}</span>
+        <span style="color: var(--ink-secondary); margin-left: 1rem;">Dobré: ${result.goodCount}</span>
+        <span style="color: var(--semantic-err); margin-left: 1rem;">Mimo: ${result.missCount}</span>
       `;
     }
 
-    // Trophy icon based on accuracy
     const trophyEl = document.getElementById('results-trophy');
     if (trophyEl) {
-      if (result.accuracy >= 90) trophyEl.textContent = '🥇';
-      else if (result.accuracy >= 75) trophyEl.textContent = '🥈';
-      else if (result.accuracy >= 50) trophyEl.textContent = '🥉';
-      else trophyEl.textContent = '🎸';
+      if (result.accuracy >= 90) trophyEl.textContent = 'I';
+      else if (result.accuracy >= 75) trophyEl.textContent = 'II';
+      else if (result.accuracy >= 50) trophyEl.textContent = 'III';
+      else trophyEl.textContent = '—';
     }
 
-    // Mistakes warning & recommendation
     const mistakesAlert = document.getElementById('results-mistakes-alert');
     if (mistakesAlert) {
       if (result.mistakes && result.mistakes.length > 0) {
         const uniqueChords = [...new Set(result.mistakes.map(m => m.chord).filter(Boolean))];
         mistakesAlert.style.display = 'block';
-        mistakesAlert.innerHTML = `
-          ⚠️ <strong>Zaznamenáno ${result.mistakes.length} nepřesností!</strong><br>
-          Nejvíce ti dělaly potíže akordy: <strong>${uniqueChords.join(', ')}</strong>.<br>
-          Tyto chyby byly automaticky uloženy do tvé sekce <em>Trénink</em>, kde si je můžeš cíleně procvičit.
-        `;
+        mistakesAlert.style.padding = '12px';
+        mistakesAlert.style.marginBottom = '14px';
+        mistakesAlert.style.border = '1px solid var(--semantic-warn)';
+        mistakesAlert.style.background = 'var(--semantic-warn-tint)';
+        mistakesAlert.style.color = 'var(--ink-primary)';
+        mistakesAlert.style.fontSize = '0.84rem';
+        mistakesAlert.innerHTML = `Zaznamenáno <strong>${result.mistakes.length}</strong> nepřesností (akordy: <strong>${uniqueChords.join(', ')}</strong>). Uloženo do sekce Trénink.`;
       } else {
-        mistakesAlert.style.display = 'block';
-        mistakesAlert.style.background = 'rgba(16, 185, 129, 0.15)';
-        mistakesAlert.style.borderColor = 'rgba(16, 185, 129, 0.35)';
-        mistakesAlert.style.color = '#34d399';
-        mistakesAlert.innerHTML = `
-          🌟 <strong>Čistá hra bez chyb!</strong> Skvělý rytmus a prstoklad.
-        `;
+        mistakesAlert.style.display = 'none';
       }
     }
 
