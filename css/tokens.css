@@ -1,0 +1,116 @@
+/* ==========================================================================
+   MELODRIO — DESIGN TOKENS (css/tokens.css)
+   Direction A: Supraphon Archival Folio
+   Warm rag paper, iron-gall ink, vermilion seal accent, exposed 1px ledger rules.
+   ========================================================================== */
+
+:root {
+  /* --- Surfaces --- */
+  --bg-canvas: #F5F1E8;        /* Warm rag paper (page ground) */
+  --bg-inset: #ECE6D8;         /* Sidebar & recessed ledger cells */
+  --bg-surface: #FAF8F3;       /* Primary sheet & modal surface */
+  --bg-surface-hover: #F0EAE0; /* Tactile paper press state */
+  --bg-inverse: #181614;       /* Primary iron-gall dark CTA / stage */
+
+  /* --- Ink (WCAG AA+ Verified) --- */
+  --ink-primary: #181614;      /* 15.8:1 on canvas */
+  --ink-secondary: #524B42;    /* 7.5:1 on canvas */
+  --ink-muted: #6E655A;        /* 5.1:1 on canvas */
+  --ink-on-accent: #FAF8F3;    /* 4.7:1 on --accent */
+  --ink-on-inverse: #F5F1E8;   /* 15.8:1 on --bg-inverse */
+
+  /* --- Borders & Hairlines --- */
+  --border-subtle: #DDD6C6;
+  --border-strong: #B8AE9A;
+  --border-ink: #181614;
+
+  /* --- Single Sharp Accent (Zero Gradients) --- */
+  --accent: #C83E2B;           /* Vermilion Seal */
+  --accent-hover: #A93221;
+  --accent-tint: #F7E5E1;      /* Flat matte selection wash */
+
+  /* --- Functional Semantics (Quiz, Tuner, God Mode only) --- */
+  --semantic-ok: #1E6F4E;      /* In-tune / Correct (5.5:1 on surface) */
+  --semantic-ok-tint: #E3F1EA;
+  --semantic-warn: #9A5B13;    /* Close / Caution (5.1:1 on surface) */
+  --semantic-warn-tint: #F6ECD9;
+  --semantic-err: #B82E24;     /* Out-of-tune / Wrong (5.6:1 on surface) */
+  --semantic-err-tint: #F8E2E0;
+  --semantic-gold: #8A6518;    /* God Mode / Olymp archival brass (5.0:1) */
+  --semantic-gold-tint: #F4ECD4;
+
+  /* --- Stage Canvas (Fullscreen Rhythm Highway & CRT Story only) --- */
+  --stage-bg: #151412;
+  --stage-lane: #1E1C19;
+  --stage-grid: #33302B;
+  --stage-ink: #F5F1E8;
+  --stage-muted: #A9A195;
+
+  /* --- Typography (Czech latin-ext native, zero banned fonts) --- */
+  --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* --- Fluid Type Scale --- */
+  --text-display: clamp(2.25rem, 3.8vw, 3.6rem);
+  --text-h1: clamp(1.75rem, 2.5vw, 2.35rem);
+  --text-h2: clamp(1.25rem, 1.7vw, 1.55rem);
+  --text-h3: 1.0625rem;
+  --text-body: 0.96875rem;     /* 15.5px editorial body */
+  --text-sm: 0.875rem;
+  --text-xs: 0.78125rem;
+
+  /* --- Spacing Rhythm --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+  --space-10: 64px;
+
+  /* --- Restrained Architectural Geometry --- */
+  --radius-none: 0px;
+  --radius-base: 2px;
+  --radius-pill: 2px;
+  --hairline: 1px solid var(--border-subtle);
+  --rule-strong: 1px solid var(--border-ink);
+
+  /* --- Single Choreographed Motion (Taut String Physics) --- */
+  --ease-pluck: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+
+  /* --- Z-Index Scale --- */
+  --z-base: 1;
+  --z-sticky: 50;
+  --z-sidebar: 120;
+  --z-topbar: 140;
+  --z-drawer-backdrop: 110;
+  --z-modal: 1000;
+  --z-toast: 1100;
+  --z-confetti: 1200;
+
+  /* --- Layout --- */
+  --sidebar-width: 248px;
+  --topbar-height: 54px;
+  --content-max: 1120px;
+
+  /* --- Legacy Token Aliases (for any residual references) --- */
+  --bg-body: var(--bg-canvas);
+  --bg-sidebar: var(--bg-inset);
+  --bg-card: var(--bg-surface);
+  --bg-card-hover: var(--bg-surface-hover);
+  --bg-elevated: var(--bg-surface);
+  --text-primary: var(--ink-primary);
+  --text-secondary: var(--ink-secondary);
+  --text-muted: var(--ink-muted);
+  --text-white: var(--ink-primary);
+  --accent-purple: var(--accent);
+  --accent-blue: var(--ink-primary);
+  --success: var(--semantic-ok);
+  --warning: var(--semantic-warn);
+  --error: var(--semantic-err);
+  --font-main: var(--font-body);
+}
