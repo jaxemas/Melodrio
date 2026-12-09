@@ -41,17 +41,17 @@ const Tuner = (() => {
   const HISTORY_RANGE = 50;       // ± centy v grafu
 
   const COLORS = {
-    green: '#66FF5CF2',
-    greenSoft: 'rgba(102, 255, 92, 0.65)',
-    greenGlow: 'rgba(102, 255, 92, 0.45)',
-    blue: '#7FA9E6',
-    blueSoft: 'rgba(127, 169, 230, 0.45)',
-    amber: '#F2C94C',
-    red: '#F05252',
-    text: '#E8EEF7',
-    muted: '#8FA3BF',
-    panel: '#0E1626',
-    panel2: '#141E30'
+    green: '#1E6F4E',
+    greenSoft: 'rgba(30, 111, 78, 0.45)',
+    greenGlow: 'rgba(30, 111, 78, 0.14)',
+    blue: '#524B42',
+    blueSoft: 'rgba(82, 75, 66, 0.35)',
+    amber: '#9A5B13',
+    red: '#C83E2B',
+    text: '#181614',
+    muted: '#6E655A',
+    panel: '#F5F1E8',
+    panel2: '#FAF8F3'
   };
 
   // ── DOM / canvas state ─────────────────────────────────────────────
@@ -299,22 +299,19 @@ const Tuner = (() => {
     const inTune = _hasSignal && Math.abs(_cents) <= IN_TUNE_CENTS;
     const close = _hasSignal && Math.abs(_cents) <= CLOSE_CENTS;
     const needleColor = !_hasSignal
-      ? 'rgba(143, 163, 191, 0.55)'
+      ? '#6E655A'
       : inTune ? COLORS.green : close ? COLORS.amber : COLORS.red;
 
-    // Základní oblouk
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
-    ctx.lineWidth = 3;
+    // Základní oblouk (archival iron-gall hairline)
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#DDD6C6';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(cx, cy, R, angleFor(-GAUGE_MAX_CENTS), angleFor(GAUGE_MAX_CENTS));
     ctx.stroke();
 
-    // Zelený klín v pásmu ±10 centů
-    const wedge = ctx.createRadialGradient(cx, cy, R * 0.18, cx, cy, R);
-    wedge.addColorStop(0, 'rgba(102, 255, 92, 0)');
-    wedge.addColorStop(1, 'rgba(102, 255, 92, 0.12)');
-    ctx.fillStyle = wedge;
+    // Zelený klín v pásmu ±10 centů (flat matte tint, zero glow)
+    ctx.fillStyle = 'rgba(30, 111, 78, 0.10)';
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, R, angleFor(-10), angleFor(10));
@@ -324,10 +321,7 @@ const Tuner = (() => {
     // Zvýrazněný zelený oblouk v pásmu ±10 centů
     ctx.save();
     ctx.strokeStyle = COLORS.green;
-    ctx.lineWidth = 6;
-    ctx.lineCap = 'round';
-    ctx.shadowColor = inTune ? 'rgba(102, 255, 92, 0.85)' : COLORS.greenGlow;
-    ctx.shadowBlur = inTune ? 22 : 12;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(cx, cy, R, angleFor(-10), angleFor(10));
     ctx.stroke();
@@ -338,13 +332,13 @@ const Tuner = (() => {
       const ang = angleFor(c);
       const isMajor = c % 10 === 0;
       const isMedium = c % 5 === 0;
-      const len = isMajor ? 16 : isMedium ? 9 : 5;
+      const len = isMajor ? 15 : isMedium ? 9 : 4;
       const local = Math.abs(c) <= 10;
 
       ctx.strokeStyle = local
         ? (isMajor ? COLORS.green : COLORS.greenSoft)
-        : (isMajor ? 'rgba(127, 169, 230, 0.95)' : 'rgba(127, 169, 230, 0.38)');
-      ctx.lineWidth = isMajor ? 2.2 : isMedium ? 1.5 : 1;
+        : (isMajor ? '#181614' : '#B8AE9A');
+      ctx.lineWidth = isMajor ? 1.8 : isMedium ? 1.2 : 0.8;
       const outerR = R - 2;
       const innerR = outerR - len;
       ctx.beginPath();
@@ -353,31 +347,24 @@ const Tuner = (() => {
       ctx.stroke();
 
       if (isMajor) {
-        const labelR = R - 34;
+        const labelR = R - 32;
         const lx = cx + Math.cos(ang) * labelR;
         const ly = cy + Math.sin(ang) * labelR;
-        ctx.fillStyle = local ? COLORS.green : 'rgba(201, 221, 247, 0.95)';
-        ctx.font = `800 ${Math.round(clamp(R * 0.062, 10, 14))}px Inter, "Segoe UI", sans-serif`;
+        ctx.fillStyle = local ? COLORS.green : '#524B42';
+        ctx.font = `600 ${Math.round(clamp(R * 0.06, 10, 13))}px "IBM Plex Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.strokeStyle = 'rgba(10, 17, 29, 0.85)';
-        ctx.lineWidth = 2;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(String(c), lx, ly);
         ctx.fillText(String(c), lx, ly);
       }
     }
 
     // Ručička
     const needleAngle = angleFor(_displayCents);
-    const innerR = Math.max(18, R * 0.12);
+    const innerR = Math.max(16, R * 0.12);
     const outerR = R - 6;
     ctx.save();
     ctx.strokeStyle = needleColor;
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.shadowColor = needleColor;
-    ctx.shadowBlur = _hasSignal ? 12 : 4;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(needleAngle) * innerR, cy + Math.sin(needleAngle) * innerR);
     ctx.lineTo(cx + Math.cos(needleAngle) * outerR, cy + Math.sin(needleAngle) * outerR);
@@ -385,19 +372,18 @@ const Tuner = (() => {
     ctx.restore();
 
     // Středový terč
-    const pivotR = Math.max(17, R * 0.115);
+    const pivotR = Math.max(15, R * 0.105);
     ctx.beginPath();
     ctx.arc(cx, cy, pivotR, 0, Math.PI * 2);
-    ctx.fillStyle = inTune ? COLORS.green : '#182338';
+    ctx.fillStyle = inTune ? COLORS.green : '#FAF8F3';
     ctx.fill();
-    ctx.strokeStyle = inTune ? '#66FF5CF2' : 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = inTune ? COLORS.green : '#181614';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
     if (inTune) {
-      // Fajfka v terči
-      ctx.strokeStyle = '#1A2408';
-      ctx.lineWidth = Math.max(2.5, pivotR * 0.16);
+      ctx.strokeStyle = '#FAF8F3';
+      ctx.lineWidth = Math.max(2.2, pivotR * 0.16);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -407,26 +393,26 @@ const Tuner = (() => {
       ctx.stroke();
     }
 
-    // Cents box (vpravo od terče)
-    const boxW = Math.max(70, R * 0.34);
-    const boxH = Math.max(42, R * 0.24);
+    // Cents box
+    const boxW = Math.max(68, R * 0.34);
+    const boxH = Math.max(38, R * 0.22);
     const boxX = cx + R * 0.52;
     const boxY = cy - boxH / 2 - R * 0.10;
-    ctx.fillStyle = 'rgba(18, 30, 50, 0.92)';
-    roundRect(ctx, boxX, boxY, boxW, boxH, 8);
+    ctx.fillStyle = '#FAF8F3';
+    roundRect(ctx, boxX, boxY, boxW, boxH, 2);
     ctx.fill();
-    ctx.strokeStyle = inTune ? 'rgba(102, 255, 92, 0.75)' : 'rgba(127, 169, 230, 0.45)';
-    ctx.lineWidth = 1.5;
-    roundRect(ctx, boxX, boxY, boxW, boxH, 8);
+    ctx.strokeStyle = inTune ? COLORS.green : '#B8AE9A';
+    ctx.lineWidth = 1.2;
+    roundRect(ctx, boxX, boxY, boxW, boxH, 2);
     ctx.stroke();
 
     const centsShown = _hasSignal
       ? Math.round(clamp(_cents, -GAUGE_MAX_CENTS, GAUGE_MAX_CENTS))
       : 0;
     const centsText = _hasSignal ? `${centsShown > 0 ? '+' : ''}${centsShown}¢` : '—';
-    ctx.fillStyle = !_hasSignal ? 'rgba(143, 163, 191, 0.5)' : inTune ? COLORS.green : '#A9C8F2';
-    const centsFontSize = Math.round(clamp(boxH * (Math.abs(centsShown) >= 100 ? 0.4 : 0.52), 16, 30));
-    ctx.font = `800 ${centsFontSize}px Inter, "Segoe UI", sans-serif`;
+    ctx.fillStyle = !_hasSignal ? '#6E655A' : inTune ? COLORS.green : '#181614';
+    const centsFontSize = Math.round(clamp(boxH * (Math.abs(centsShown) >= 100 ? 0.4 : 0.5), 14, 24));
+    ctx.font = `600 ${centsFontSize}px "IBM Plex Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(centsText, boxX + boxW / 2, boxY + boxH / 2 + 1);
@@ -436,13 +422,13 @@ const Tuner = (() => {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (!_hasSignal) {
-      ctx.fillStyle = 'rgba(143, 163, 191, 0.55)';
-      ctx.font = `800 ${Math.round(clamp(R * 0.07, 12, 17))}px Inter, "Segoe UI", sans-serif`;
+      ctx.fillStyle = '#6E655A';
+      ctx.font = `500 ${Math.round(clamp(R * 0.065, 11, 15))}px "IBM Plex Mono", monospace`;
       ctx.fillText(_running ? 'POSLOUCHÁM…' : 'MIKROFON VYPNUT', cx, statusY);
     } else {
-      ctx.fillStyle = inTune ? COLORS.green : close ? COLORS.amber : 'rgba(240, 82, 82, 0.9)';
-      ctx.font = `800 ${Math.round(clamp(R * 0.065, 11, 16))}px Inter, "Segoe UI", sans-serif`;
-      ctx.fillText(inTune ? 'PŘESNĚ' : close ? 'DOLAĎ' : (_cents < 0 ? 'NÍZKO' : 'VYSOKO'), cx, statusY);
+      ctx.fillStyle = inTune ? COLORS.green : close ? COLORS.amber : COLORS.red;
+      ctx.font = `600 ${Math.round(clamp(R * 0.065, 11, 15))}px "IBM Plex Mono", monospace`;
+      ctx.fillText(inTune ? 'NALADĚNO' : close ? 'DOLAĎ' : (_cents < 0 ? 'NÍZKO' : 'VYSOKO'), cx, statusY);
     }
   }
 
@@ -469,40 +455,37 @@ const Tuner = (() => {
     const h = _histH;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.fillStyle = '#0B1523';
+    ctx.fillStyle = '#FAF8F3';
     ctx.fillRect(0, 0, w, h);
 
-    const plotLeft = 30;
-    const plotRight = w - 4;
+    const plotLeft = 32;
+    const plotRight = w - 6;
     const plotW = Math.max(10, plotRight - plotLeft);
     const midY = h / 2;
     const mapY = (c) => midY - (clamp(c, -HISTORY_RANGE, HISTORY_RANGE) / HISTORY_RANGE) * (h / 2 - 12);
 
-    // Pásmo ±10 centů
-    ctx.fillStyle = 'rgba(102, 255, 92, 0.10)';
+    ctx.fillStyle = 'rgba(30, 111, 78, 0.10)';
     ctx.fillRect(plotLeft, mapY(10), plotW, mapY(-10) - mapY(10));
 
-    // Mřížka
     ctx.lineWidth = 1;
     for (let c = -40; c <= 40; c += 20) {
       const y = snap(mapY(c));
-      ctx.strokeStyle = c === 0 ? 'rgba(127, 169, 230, 0.4)' : 'rgba(127, 169, 230, 0.12)';
+      ctx.strokeStyle = c === 0 ? '#181614' : '#DDD6C6';
       ctx.beginPath();
       ctx.moveTo(plotLeft, y);
       ctx.lineTo(plotRight, y);
       ctx.stroke();
     }
     for (let x = plotLeft; x <= plotRight; x += 40) {
-      ctx.strokeStyle = 'rgba(127, 169, 230, 0.08)';
+      ctx.strokeStyle = '#ECE6D8';
       ctx.beginPath();
       ctx.moveTo(snap(x), 0);
       ctx.lineTo(snap(x), h);
       ctx.stroke();
     }
 
-    // Popisky centů vlevo
-    ctx.fillStyle = 'rgba(143, 163, 191, 0.65)';
-    ctx.font = '700 9px Inter, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#6E655A';
+    ctx.font = '500 9px "IBM Plex Mono", monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('+50', 4, mapY(50));
@@ -516,12 +499,10 @@ const Tuner = (() => {
     let started = false;
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(232, 238, 247, 0.92)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#C83E2B';
+    ctx.lineWidth = 1.8;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.shadowColor = 'rgba(102, 255, 92, 0.35)';
-    ctx.shadowBlur = 6;
     ctx.beginPath();
 
     for (let i = 0; i < _history.length; i++) {
@@ -954,66 +935,62 @@ const Tuner = (() => {
 
     container.innerHTML = `
       <div class="tuner-page">
-        <!-- Banner -->
         <div class="tuner-banner">
-          <div class="tuner-banner-text">
-            <span class="tuner-banner-badge">🎛️ LIVE LADIČKA</span>
-            <span class="tuner-banner-sub">Zahraj na strunu a uvidíš přesnou frekvenci i odchylku v centech</span>
+          <div>
+            <h1>Chromatická ladička</h1>
+            <p>Standardní kytarové ladění E–A–D–G–H–e · kalibrace A4 = 440 Hz.</p>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
+          <span class="view-count-meta">Mikrofon · ±50 centů</span>
         </div>
 
-        <!-- Main tuner card -->
         <div class="tuner-card">
-          <div class="tuner-card-top">
-            <span class="tuner-ref">A4 = 440 Hz</span>
-            <button class="tuner-mic-btn" id="tuner-mic-btn" onclick="Tuner.toggleMic()" title="Zapnout nebo vypnout mikrofon">
-              <span class="tuner-mic-dot is-off"></span> Spustit mikrofon
+          <div class="tuner-head">
+            <div class="tuner-readout">
+              <div class="tuner-note">
+                <span id="tuner-note-name">–</span><span class="tuner-note-oct" id="tuner-note-oct"></span>
+              </div>
+              <span class="tuner-freq" id="tuner-freq-label">— Hz</span>
+            </div>
+
+            <button type="button" class="tuner-mic-btn" id="tuner-mic-btn" onclick="Tuner.toggleMic()" title="Zapnout nebo vypnout mikrofon">
+              ${window.Icons ? window.Icons.svg('mic', 15) : ''}
+              <span>Spustit mikrofon</span>
             </button>
           </div>
 
-          <div class="tuner-note-readout">
-            <div class="tuner-note-label">
-              <span id="tuner-note-name">–</span><span class="tuner-note-oct" id="tuner-note-oct"></span>
+          <div class="tuner-visual-grid">
+            <div class="tuner-gauge-box">
+              <span class="telemetry-label">Odchylka (centy)</span>
+              <canvas id="tuner-gauge-canvas" style="height: 220px;" aria-label="Ukazatel ladění"></canvas>
             </div>
-            <div class="tuner-freq-label" id="tuner-freq-label">— Hz</div>
-          </div>
 
-          <div class="tuner-gauge-box">
-            <canvas id="tuner-gauge-canvas" aria-label="Ukazatel ladění"></canvas>
+            <div class="tuner-history-box">
+              <span class="telemetry-label">Průběh tónu v čase</span>
+              <canvas id="tuner-history-canvas" style="height: 220px;" aria-label="Historie ladění"></canvas>
+            </div>
           </div>
 
           <div class="tuner-bigband is-idle" id="tuner-bigband">
-            <span class="tuner-bigband-note" id="tuner-big-note">–</span>
+            <strong id="tuner-big-note" style="font-family: var(--font-display); font-size: 1.2rem;">–</strong>
+            <span class="tuner-status" id="tuner-status">Spusť mikrofon a brnkni na strunu</span>
+            <span class="mono" style="font-size: 0.74rem;" id="tuner-target-label">Automatická detekce</span>
           </div>
 
-          <div class="tuner-history-box">
-            <canvas id="tuner-history-canvas" aria-label="Historie ladění"></canvas>
-          </div>
-
-          <div class="tuner-status-row">
-            <span class="tuner-status" id="tuner-status">Spusť mikrofon a začni ladit</span>
-            <span class="tuner-target" id="tuner-target-label">Automatická detekce tónu</span>
-          </div>
-        </div>
-
-        <!-- String targets -->
-        <div class="tuner-strings-wrap">
           <div class="tuner-strings-head">
-            <span>Zacílít strunu</span>
-            <button class="tuner-auto-btn is-target" id="tuner-auto-btn" onclick="Tuner.setAuto()">AUTO</button>
+            <h3>Referenční struny</h3>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-secondary is-target" id="tuner-auto-btn" onclick="Tuner.setAuto()">Automaticky</button>
+              <button type="button" class="btn btn-sm btn-ghost" onclick="Tuner.playSelected()">Přehrát referenční tón</button>
+            </div>
           </div>
+
           <div class="tuner-strings">
             ${STRINGS.map(st => `
-              <button class="tuner-string-btn" id="tuner-string-${st.num}" onclick="Tuner.selectString(${st.num})" title="${st.num}. struna – ${st.freq.toFixed(2)} Hz (klikni pro referenční tón)">
-                <span class="tuner-string-note">${st.name}</span>
-                <span class="tuner-string-meta">${st.num}. • ${st.freq.toFixed(1)} Hz</span>
+              <button type="button" class="tuner-string-btn" id="tuner-string-${st.num}" onclick="Tuner.selectString(${st.num})" title="${st.num}. struna – ${st.freq.toFixed(2)} Hz">
+                <strong style="font-size: 1.05rem;">${st.name}</strong>
+                <span style="font-size: 0.7rem; opacity: 0.8;">${st.num}. · ${st.freq.toFixed(1)} Hz</span>
               </button>
             `).join('')}
-          </div>
-          <div class="tuner-help">
-            <span>🎤 Hraj blízko mikrofonu a silněji – slabý šum ladička ignoruje.</span>
-            <button class="tuner-ref-btn" onclick="Tuner.playSelected()">▶ Přehrát referenční tón</button>
           </div>
         </div>
       </div>
