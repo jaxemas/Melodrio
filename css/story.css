@@ -157,7 +157,7 @@ body.story-open {
 
 .story-act {
   margin: 0 0 0.45rem;
-  color: #C83E2B;
+  color: #F28558;
   font-family: var(--font-mono, monospace);
   font-size: 0.74rem;
   font-weight: 600;
@@ -266,15 +266,15 @@ body.story-open {
 }
 
 .story-btn-primary {
-  border-color: #C83E2B;
-  background: #C83E2B;
-  color: #FAF8F3;
+  border-color: #C94722;
+  background: #C94722;
+  color: #FFFBF4;
 }
 
 .story-btn-primary:hover:not(:disabled) {
-  border-color: #A93221;
-  background: #A93221;
-  color: #FAF8F3;
+  border-color: #B03A18;
+  background: #B03A18;
+  color: #FFFBF4;
 }
 
 .story-btn-ghost {

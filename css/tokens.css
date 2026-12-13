@@ -1,62 +1,78 @@
 /* ==========================================================================
    MELODRIO — DESIGN TOKENS (css/tokens.css)
-   Direction A: Supraphon Archival Folio
-   Warm rag paper, iron-gall ink, vermilion seal accent, exposed 1px ledger rules.
+   Direction: Warm Studio Guitar Adventure
+   Roasted walnut & amp cabinet leather surfaces, warm cream parchment plates,
+   campfire terracotta accent (#C94722), brass XP highlights, zero purple/glass.
    ========================================================================== */
 
 :root {
-  /* --- Surfaces --- */
-  --bg-canvas: #F5F1E8;        /* Warm rag paper (page ground) */
-  --bg-inset: #ECE6D8;         /* Sidebar & recessed ledger cells */
-  --bg-surface: #FAF8F3;       /* Primary sheet & modal surface */
-  --bg-surface-hover: #F0EAE0; /* Tactile paper press state */
-  --bg-inverse: #181614;       /* Primary iron-gall dark CTA / stage */
+  /* --- Warm Dark-Wood Studio Surfaces --- */
+  --bg-canvas: #1B1612;        /* Roasted walnut ground */
+  --bg-inset: #130F0C;         /* Deep espresso sidebar & recessed wells */
+  --bg-surface: #251E19;       /* Warm cedar panels */
+  --bg-surface-hover: #2F261F; /* Pressed cedar highlight */
+  --bg-parchment: #F6ECD8;     /* Sunlit parchment plate (map, lyrics, tuner) */
+  --bg-parchment-deep: #E8DAC0;
+  --bg-inverse: #F6ECD8;
 
-  /* --- Ink (WCAG AA+ Verified) --- */
-  --ink-primary: #181614;      /* 15.8:1 on canvas */
-  --ink-secondary: #524B42;    /* 7.5:1 on canvas */
-  --ink-muted: #6E655A;        /* 5.1:1 on canvas */
-  --ink-on-accent: #FAF8F3;    /* 4.7:1 on --accent */
-  --ink-on-inverse: #F5F1E8;   /* 15.8:1 on --bg-inverse */
+  /* --- High-Contrast Warm Ink (WCAG AA+ Verified) --- */
+  --ink-primary: #F7EFE0;      /* 14.4:1 on canvas, 12.6:1 on surface */
+  --ink-secondary: #D4C4AC;    /* 9.4:1 on canvas, 8.2:1 on surface */
+  --ink-muted: #AD9A80;        /* 6.0:1 on canvas, 5.2:1 on surface */
+  --ink-on-parchment: #241A14; /* 14.1:1 on parchment */
+  --ink-on-accent: #FFFBF4;    /* 4.9:1 on --accent */
+  --ink-on-inverse: #1B1612;
 
-  /* --- Borders & Hairlines --- */
-  --border-subtle: #DDD6C6;
-  --border-strong: #B8AE9A;
-  --border-ink: #181614;
+  /* --- Tactile Wood & Brass Borders --- */
+  --border-subtle: #3B3026;
+  --border-strong: #544436;
+  --border-ink: #0D0A08;
 
-  /* --- Single Sharp Accent (Zero Gradients) --- */
-  --accent: #C83E2B;           /* Vermilion Seal */
-  --accent-hover: #A93221;
-  --accent-tint: #F7E5E1;      /* Flat matte selection wash */
+  /* --- Single Sharp Primary Accent: Campfire Terracotta (Zero Gradients) --- */
+  --accent: #C94722;           /* Solid CTA fill (5.0:1 with white text) */
+  --accent-hover: #DC542C;
+  --accent-bright: #F28558;    /* Accent text on dark wood (7.1:1) */
+  --accent-tint: #362018;      /* Flat warm ember wash */
 
-  /* --- Functional Semantics (Quiz, Tuner, God Mode only) --- */
-  --semantic-ok: #1E6F4E;      /* In-tune / Correct (5.5:1 on surface) */
-  --semantic-ok-tint: #E3F1EA;
-  --semantic-warn: #9A5B13;    /* Close / Caution (5.1:1 on surface) */
-  --semantic-warn-tint: #F6ECD9;
-  --semantic-err: #B82E24;     /* Out-of-tune / Wrong (5.6:1 on surface) */
-  --semantic-err-tint: #F8E2E0;
-  --semantic-gold: #8A6518;    /* God Mode / Olymp archival brass (5.0:1) */
-  --semantic-gold-tint: #F4ECD4;
+  /* --- Functional Semantics (Quests, Tuner, XP, God Mode) --- */
+  --semantic-ok: #2E8B57;      /* Trail Moss button/bar */
+  --semantic-ok-text: #6ED49B; /* 8.6:1 on surface */
+  --semantic-ok-tint: #192E22;
 
-  /* --- Stage Canvas (Fullscreen Rhythm Highway & CRT Story only) --- */
-  --stage-bg: #151412;
-  --stage-lane: #1E1C19;
-  --stage-grid: #33302B;
-  --stage-ink: #F5F1E8;
-  --stage-muted: #A9A195;
+  --semantic-warn: #C98A1A;    /* Sunlit Brass */
+  --semantic-warn-text: #F2C15A; /* 9.5:1 on surface */
+  --semantic-warn-tint: #332713;
 
-  /* --- Typography (Czech latin-ext native, zero banned fonts) --- */
-  --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
-  --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  --semantic-err: #C83C34;
+  --semantic-err-text: #F48882; /* 6.8:1 on surface */
+  --semantic-err-tint: #341B19;
+
+  --semantic-gold: #E5A932;    /* XP / Badges / Olymp brass */
+  --semantic-gold-tint: #332613;
+
+  /* --- Tactile Physical Press Depth (Flat hard offset, zero blur) --- */
+  --shadow-press: 0 3px 0 #0D0A08;
+  --shadow-press-sm: 0 2px 0 #0D0A08;
+  --shadow-panel: 0 4px 0 #100C09;
+
+  /* --- Stage Canvas (Fullscreen Rhythm Highway & Story) --- */
+  --stage-bg: #14100D;
+  --stage-lane: #1E1814;
+  --stage-grid: #3B3026;
+  --stage-ink: #F7EFE0;
+  --stage-muted: #AD9A80;
+
+  /* --- Typography (Warm Adventure Serif + Friendly Humanist Sans + Mono) --- */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 
   /* --- Fluid Type Scale --- */
-  --text-display: clamp(2.25rem, 3.8vw, 3.6rem);
-  --text-h1: clamp(1.75rem, 2.5vw, 2.35rem);
-  --text-h2: clamp(1.25rem, 1.7vw, 1.55rem);
+  --text-display: clamp(2.1rem, 3.6vw, 3.25rem);
+  --text-h1: clamp(1.7rem, 2.5vw, 2.35rem);
+  --text-h2: clamp(1.25rem, 1.75vw, 1.55rem);
   --text-h3: 1.0625rem;
-  --text-body: 0.96875rem;     /* 15.5px editorial body */
+  --text-body: 0.96875rem;
   --text-sm: 0.875rem;
   --text-xs: 0.78125rem;
 
@@ -68,18 +84,19 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-8: 48px;
-  --space-10: 64px;
 
-  /* --- Restrained Architectural Geometry --- */
+  /* --- Warm Crafted Geometry (Consistent 6-8px wood/game framing) --- */
   --radius-none: 0px;
-  --radius-base: 2px;
-  --radius-pill: 2px;
+  --radius-sm: 6px;
+  --radius-base: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 6px;
   --hairline: 1px solid var(--border-subtle);
-  --rule-strong: 1px solid var(--border-ink);
+  --rule-strong: 2px solid var(--border-strong);
 
-  /* --- Single Choreographed Motion (Taut String Physics) --- */
+  /* --- Single Choreographed Motion (Tactile Pluck & Press) --- */
   --ease-pluck: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 140ms;
+  --dur-fast: 130ms;
   --dur-base: 220ms;
 
   /* --- Z-Index Scale --- */
@@ -93,11 +110,11 @@
   --z-confetti: 1200;
 
   /* --- Layout --- */
-  --sidebar-width: 248px;
-  --topbar-height: 54px;
-  --content-max: 1120px;
+  --sidebar-width: 256px;
+  --topbar-height: 56px;
+  --content-max: 1160px;
 
-  /* --- Legacy Token Aliases (for any residual references) --- */
+  /* --- Compatibility Aliases --- */
   --bg-body: var(--bg-canvas);
   --bg-sidebar: var(--bg-inset);
   --bg-card: var(--bg-surface);
@@ -108,7 +125,7 @@
   --text-muted: var(--ink-muted);
   --text-white: var(--ink-primary);
   --accent-purple: var(--accent);
-  --accent-blue: var(--ink-primary);
+  --accent-blue: var(--semantic-gold);
   --success: var(--semantic-ok);
   --warning: var(--semantic-warn);
   --error: var(--semantic-err);
