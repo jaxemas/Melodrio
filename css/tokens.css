@@ -102,9 +102,9 @@
   /* --- Z-Index Scale --- */
   --z-base: 1;
   --z-sticky: 50;
-  --z-sidebar: 120;
-  --z-topbar: 140;
-  --z-drawer-backdrop: 110;
+  --z-topbar: 100;
+  --z-drawer-backdrop: 130;
+  --z-sidebar: 150;
   --z-modal: 1000;
   --z-toast: 1100;
   --z-confetti: 1200;
