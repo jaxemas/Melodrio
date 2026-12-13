@@ -766,7 +766,7 @@ window.App = {
   _renderMiniChordSvg(frets) {
     const w = 108, h = 116;
     const x0 = 14, y0 = 24, sw = 16, fh = 21;
-    let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">`;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" style="width: 100%; height: auto; display: block;" xmlns="http://www.w3.org/2000/svg">`;
     // Rosewood board
     svg += `<rect x="${x0}" y="${y0}" width="${sw * 5}" height="${fh * 4}" rx="2" fill="#4B2E1E" stroke="#241A14" stroke-width="1.4"/>`;
     // Bone nut

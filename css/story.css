@@ -256,7 +256,7 @@ body.story-open {
 }
 
 .story-btn:disabled {
-  opacity: 0.38;
+  opacity: 0.58;
   cursor: default;
 }
 
