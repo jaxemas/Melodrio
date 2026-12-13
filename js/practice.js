@@ -757,14 +757,14 @@ const Practice = (() => {
           </div>
         </div>
 
-        <div style="border: var(--hairline); background: var(--bg-canvas); padding: 18px; display: flex; justify-content: center; overflow-x: auto;">
+        <div class="fretboard-plate">
           ${renderFretboardSvg(chord)}
         </div>
 
         <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.78rem; color: var(--ink-secondary); align-items: center;">
-          <span><strong style="color: var(--accent);">●</strong> Stisknutý pražec (prst 1–4)</span>
-          <span><strong style="color: var(--semantic-ok);">○</strong> Otevřená struna</span>
-          <span><strong style="color: var(--semantic-err);">×</strong> Tlumená struna</span>
+          <span><strong style="color: var(--accent-bright);">●</strong> Stisknutý pražec (prst 1–4)</span>
+          <span><strong style="color: var(--semantic-ok-text);">○</strong> Otevřená struna</span>
+          <span><strong style="color: var(--semantic-err-text);">×</strong> Tlumená struna</span>
           <span>Kliknutím na strunu v diagramu ji samostatně vybrnkneš.</span>
         </div>
 
@@ -880,74 +880,83 @@ const Practice = (() => {
 
     const svgLine = document.getElementById(`fret-str-line-${stringNum}`);
     if (svgLine) {
-      svgLine.setAttribute('stroke', '#C83E2B');
-      svgLine.setAttribute('stroke-width', '3.5');
+      svgLine.setAttribute('stroke', '#E5A932');
+      svgLine.setAttribute('stroke-width', '3.6');
       svgLine.setAttribute('opacity', '1');
       setTimeout(() => {
-        svgLine.setAttribute('stroke', '#181614');
+        svgLine.setAttribute('stroke', '#E5D3B3');
         svgLine.setAttribute('stroke-width', svgLine.getAttribute('data-original-width') || '1.6');
-        svgLine.setAttribute('opacity', '0.72');
+        svgLine.setAttribute('opacity', '0.9');
       }, 320);
     }
   }
 
   /**
-   * Render Archival Printed Fretboard Diagram SVG.
+   * Render Warm Rosewood Acoustic Fretboard SVG (on sunlit parchment plate).
    */
   function renderFretboardSvg(chord) {
-    const width = 450;
+    const width = 460;
     const height = 240;
     const maxFret = Math.max(4, ...chord.fingers.map(f => f.fret));
     const frets = Math.min(6, Math.max(4, maxFret));
-    const leftMargin = 54;
-    const rightMargin = 28;
-    const topMargin = 40;
-    const bottomMargin = 32;
+    const leftMargin = 58;
+    const rightMargin = 24;
+    const topMargin = 38;
+    const bottomMargin = 34;
 
     const fretWidth = (width - leftMargin - rightMargin) / frets;
     const stringHeight = (height - topMargin - bottomMargin) / 5;
     const stringNames = ['E', 'A', 'D', 'G', 'H', 'e'];
 
-    let svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width: 100%; height: auto; font-family: 'IBM Plex Mono', monospace; user-select: none;">`;
+    let svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width: 100%; height: auto; font-family: 'JetBrains Mono', monospace; user-select: none;">`;
 
-    // Printed fretboard ground
-    svg += `<rect x="${leftMargin}" y="${topMargin - 6}" width="${width - leftMargin - rightMargin}" height="${height - topMargin - bottomMargin + 12}" fill="#FAF8F3" rx="2" stroke="#181614" stroke-width="1.2" />`;
+    // Warm rosewood fingerboard
+    svg += `<rect x="${leftMargin}" y="${topMargin - 8}" width="${width - leftMargin - rightMargin}" height="${height - topMargin - bottomMargin + 16}" fill="#4B2E1E" rx="4" stroke="#241A14" stroke-width="2" />`;
 
-    // Nut (nultý pražec)
-    svg += `<rect x="${leftMargin - 5}" y="${topMargin - 6}" width="6" height="${height - topMargin - bottomMargin + 12}" fill="#181614" />`;
-
-    // Frets
+    // Pearloid fret inlays (fret 3 & 5)
     for (let f = 1; f <= frets; f++) {
-      const x = leftMargin + f * fretWidth;
-      svg += `<line x1="${x}" y1="${topMargin - 6}" x2="${x}" y2="${topMargin + 5 * stringHeight + 6}" stroke="#B8AE9A" stroke-width="1.5" />`;
-      svg += `<text x="${x - fretWidth / 2}" y="${height - 8}" fill="#524B42" font-size="11" font-weight="600" text-anchor="middle">${f}. pražec</text>`;
-    }
-
-    // Strings (6 to 1)
-    for (let s = 0; s < 6; s++) {
-      const y = topMargin + s * stringHeight;
-      const thickness = 1.0 + (5 - s) * 0.32;
-      const stringNum = 6 - s;
-
-      svg += `<rect x="${leftMargin}" y="${y - 12}" width="${width - leftMargin - rightMargin}" height="24" fill="transparent" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})" />`;
-      svg += `<line id="fret-str-line-${stringNum}" data-original-width="${thickness}" x1="${leftMargin}" y1="${y}" x2="${width - rightMargin}" y2="${y}" stroke="#181614" stroke-width="${thickness}" opacity="0.72" style="pointer-events: none;" />`;
-      svg += `<text x="${leftMargin - 20}" y="${y + 4}" fill="#181614" font-size="12" font-weight="600" text-anchor="middle" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})">${stringNames[s]}</text>`;
-
-      if (chord.mutedStrings.includes(stringNum)) {
-        svg += `<text x="${leftMargin - 38}" y="${y + 5}" fill="#B82E24" font-size="13" font-weight="700" text-anchor="middle">×</text>`;
-      } else if (chord.openStrings.includes(stringNum)) {
-        svg += `<circle cx="${leftMargin - 38}" cy="${y}" r="5.5" fill="none" stroke="#1E6F4E" stroke-width="2" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})" />`;
+      if (f === 3 || f === 5) {
+        const ix = leftMargin + (f - 0.5) * fretWidth;
+        const iy = topMargin + 2.5 * stringHeight;
+        svg += `<circle cx="${ix}" cy="${iy}" r="5.5" fill="#F6ECD8" opacity="0.55" />`;
       }
     }
 
-    // Finger markers (Vermilion Seal)
+    // Bone nut
+    svg += `<rect x="${leftMargin - 6}" y="${topMargin - 8}" width="7" height="${height - topMargin - bottomMargin + 16}" fill="#241A14" rx="1" />`;
+
+    // Brass fret wires
+    for (let f = 1; f <= frets; f++) {
+      const x = leftMargin + f * fretWidth;
+      svg += `<line x1="${x}" y1="${topMargin - 7}" x2="${x}" y2="${topMargin + 5 * stringHeight + 7}" stroke="#C9A25B" stroke-width="2.2" />`;
+      svg += `<text x="${x - fretWidth / 2}" y="${height - 9}" fill="#4A3A2E" font-size="11" font-weight="700" text-anchor="middle">${f}. pražec</text>`;
+    }
+
+    // Bronze strings (6 to 1)
+    for (let s = 0; s < 6; s++) {
+      const y = topMargin + s * stringHeight;
+      const thickness = 1.1 + (5 - s) * 0.34;
+      const stringNum = 6 - s;
+
+      svg += `<rect x="${leftMargin}" y="${y - 12}" width="${width - leftMargin - rightMargin}" height="24" fill="transparent" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})" />`;
+      svg += `<line id="fret-str-line-${stringNum}" data-original-width="${thickness}" x1="${leftMargin}" y1="${y}" x2="${width - rightMargin}" y2="${y}" stroke="#E5D3B3" stroke-width="${thickness}" opacity="0.9" style="pointer-events: none;" />`;
+      svg += `<text x="${leftMargin - 20}" y="${y + 4}" fill="#241A14" font-size="12" font-weight="700" text-anchor="middle" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})">${stringNames[s]}</text>`;
+
+      if (chord.mutedStrings.includes(stringNum)) {
+        svg += `<text x="${leftMargin - 40}" y="${y + 5}" fill="#C83C34" font-size="14" font-weight="700" text-anchor="middle">×</text>`;
+      } else if (chord.openStrings.includes(stringNum)) {
+        svg += `<circle cx="${leftMargin - 40}" cy="${y}" r="5.5" fill="none" stroke="#2E8B57" stroke-width="2.2" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})" />`;
+      }
+    }
+
+    // Tactile terracotta finger dots
     for (const f of chord.fingers) {
       const sIdx = 6 - f.string;
       const y = topMargin + sIdx * stringHeight;
       const x = leftMargin + (f.fret - 0.5) * fretWidth;
 
-      svg += `<circle cx="${x}" cy="${y}" r="12" fill="#C83E2B" stroke="#181614" stroke-width="1.2" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${f.string})" />`;
-      svg += `<text x="${x}" y="${y + 4.5}" fill="#FAF8F3" font-size="12" font-weight="600" text-anchor="middle" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${f.string})">${f.finger}</text>`;
+      svg += `<circle cx="${x}" cy="${y}" r="13" fill="#C94722" stroke="#F6ECD8" stroke-width="2" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${f.string})" />`;
+      svg += `<text x="${x}" y="${y + 4.5}" fill="#FFFBF4" font-size="12" font-weight="700" text-anchor="middle" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${f.string})">${f.finger}</text>`;
     }
 
     svg += `</svg>`;
@@ -1007,11 +1016,11 @@ const Practice = (() => {
             <select
               id="trans-chord-a"
               onchange="Practice.setTransChordA(this.value)"
-              style="width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); background: var(--bg-canvas); margin-bottom: 12px; font-weight: 600;"
+              style="width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--bg-inset); color: var(--ink-primary); margin-bottom: 12px; font-weight: 600;"
             >
               ${CHORD_LIBRARY.map(c => `<option value="${c.name}" ${c.name === _transChordA ? 'selected' : ''}>${c.name} (${c.fullName || c.category})</option>`).join('')}
             </select>
-            <div style="border: var(--hairline); background: var(--bg-canvas); padding: 10px; display: flex; justify-content: center;">
+            <div class="fretboard-plate" style="padding: 10px;">
               ${renderFretboardSvg(chordAObj)}
             </div>
             <p style="margin-top: 8px; font-size: 0.8rem;">${chordAObj.tip || ''}</p>
@@ -1028,11 +1037,11 @@ const Practice = (() => {
             <select
               id="trans-chord-b"
               onchange="Practice.setTransChordB(this.value)"
-              style="width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); background: var(--bg-canvas); margin-bottom: 12px; font-weight: 600;"
+              style="width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--bg-inset); color: var(--ink-primary); margin-bottom: 12px; font-weight: 600;"
             >
               ${CHORD_LIBRARY.map(c => `<option value="${c.name}" ${c.name === _transChordB ? 'selected' : ''}>${c.name} (${c.fullName || c.category})</option>`).join('')}
             </select>
-            <div style="border: var(--hairline); background: var(--bg-canvas); padding: 10px; display: flex; justify-content: center;">
+            <div class="fretboard-plate" style="padding: 10px;">
               ${renderFretboardSvg(chordBObj)}
             </div>
             <p style="margin-top: 8px; font-size: 0.8rem;">${chordBObj.tip || ''}</p>
@@ -1042,7 +1051,7 @@ const Practice = (() => {
         <div class="practice-panel" style="display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; align-items: center;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <label for="trans-pattern" class="mono" style="font-size: 0.78rem; color: var(--ink-muted);">Rytmus:</label>
-            <select id="trans-pattern" onchange="Practice.setTransPattern(this.value)" style="padding: 6px 10px; border: 1px solid var(--border-strong); background: var(--bg-canvas); font-size: 0.82rem;">
+            <select id="trans-pattern" onchange="Practice.setTransPattern(this.value)" style="padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--bg-inset); color: var(--ink-primary); font-size: 0.82rem;">
               <option value="camp" ${_transPattern === 'camp' ? 'selected' : ''}>Táborákový (↓ · ↓ ↑ · ↑ ↓ ↑)</option>
               <option value="basic4" ${_transPattern === 'basic4' ? 'selected' : ''}>Základní 4/4 (↓ · ↓ · ↓ · ↓ ·)</option>
               <option value="folk" ${_transPattern === 'folk' ? 'selected' : ''}>Country &amp; Folk (↓ · ↓ · ↓ ↑ ↓ ↑)</option>

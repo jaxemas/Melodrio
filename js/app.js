@@ -521,18 +521,18 @@ window.App = {
     const rankInfo = this.getRankInfo(xp);
     const completedCount = completed.length;
 
-    // 1. Render #dashboard-header (Left-aligned editorial masthead)
+    // 1. Render #dashboard-header (Friendly Adventure Greeting)
     const headerContainer = document.getElementById('dashboard-header');
     if (headerContainer) {
       headerContainer.innerHTML = `
         <div class="dash-greeting-block">
-          <h1 class="dash-greeting-title">Dobrý den, ${user.name}.</h1>
+          <h1 class="dash-greeting-title">Ahoj, ${user.name}!</h1>
           <p class="dash-greeting-sub">
-            Aktuální etapa: <strong>${rankInfo.stageName}</strong> · Hodnost: <strong>${rankInfo.rankName}</strong>
+            Aktuální štace: <strong style="color: var(--ink-primary);">${rankInfo.stageName}</strong> · Hodnost: <strong style="color: var(--semantic-gold);">${rankInfo.rankName}</strong>
           </p>
         </div>
         <div class="dash-header-actions">
-          <button type="button" class="btn btn-secondary" onclick="App.replayStory()" title="Přehrát úvodní prolog">
+          <button type="button" class="btn btn-secondary" onclick="App.replayStory()" title="Přehrát pixelový prolog">
             ${window.Icons ? window.Icons.svg('book', 15) : ''}
             <span>Prolog</span>
           </button>
@@ -544,13 +544,13 @@ window.App = {
       `;
     }
 
-    // 2. Render #dashboard-stats (Horizontal hairline telemetry strip)
+    // 2. Render #dashboard-stats (Warm Studio Adventure Resource Strip)
     const statsContainer = document.getElementById('dashboard-stats');
     if (statsContainer) {
       statsContainer.innerHTML = `
         <div class="telemetry-cell">
           <span class="telemetry-label">Zkušenosti</span>
-          <span class="telemetry-value">${xp} XP</span>
+          <span class="telemetry-value is-gold">${xp} XP</span>
           <div class="telemetry-bar">
             <div class="telemetry-bar-fill" style="width: ${rankInfo.percent}%;"></div>
           </div>
@@ -564,12 +564,12 @@ window.App = {
         <div class="telemetry-cell">
           <span class="telemetry-label">Denní série</span>
           <span class="telemetry-value">${isGod ? '∞ dní' : this.formatStreak(streak)}</span>
-          <span class="telemetry-sub">${streak >= 1 || isGod ? 'Dnes splněno' : '1 cvičení denně'}</span>
+          <span class="telemetry-sub">${streak >= 1 || isGod ? 'Dnes splněno' : 'Zahraj 1 cvičení dnes'}</span>
         </div>
         <div class="telemetry-cell">
-          <span class="telemetry-label">Dokončené lekce</span>
+          <span class="telemetry-label">Splněné lekce</span>
           <span class="telemetry-value">${completedCount} / 48</span>
-          <span class="telemetry-sub">${Math.round((completedCount / 48) * 100)} % osnovy</span>
+          <span class="telemetry-sub">${Math.round((completedCount / 48) * 100)} % celé cesty</span>
         </div>
       `;
     }
@@ -727,41 +727,72 @@ window.App = {
         </div>
 
         <div class="chord-of-day-card">
-          <div class="panel-head">
-            <h3>Akord dne</h3>
-            <span class="panel-meta">${chord.difficulty}</span>
-          </div>
+          <div>
+            <div class="panel-head">
+              <h3>Akord dne</h3>
+              <span class="panel-meta">${chord.difficulty}</span>
+            </div>
 
-          <div class="chord-day-body">
-            <div class="chord-day-top">
-              <div>
+            <div class="chord-day-layout">
+              <div class="chord-mini-diagram" aria-label="Mini hmatník ${chord.fullName}">
+                ${this._renderMiniChordSvg(chord.frets)}
+              </div>
+              <div style="min-width: 0;">
                 <div class="chord-day-name">${chord.name}</div>
-                <div style="font-size: 0.82rem; color: var(--ink-secondary); margin-top: 3px;">${chord.fullName} · ${chord.type}</div>
+                <div style="font-size: 0.84rem; color: var(--ink-primary); font-weight: 600; margin-top: 3px;">${chord.fullName}</div>
+                <div style="font-size: 0.76rem; color: var(--ink-muted);">${chord.type}</div>
+                <p class="chord-day-tip">${chord.tip}</p>
               </div>
             </div>
+          </div>
 
-            <div class="chord-day-fret-row" aria-label="Hmat na strunách E A D G H e">
-              ${chord.frets.map((f, i) => `<span class="chord-fret-pill">${stringNames[i]}:${f}</span>`).join('')}
-            </div>
-
-            <p class="chord-day-tip">${chord.tip}</p>
-
-            <div class="chord-day-actions">
-              <button type="button" class="btn btn-accent btn-sm" onclick="App.playChordOfTheDay('${chord.name}')">
-                ${window.Icons ? window.Icons.svg('volume', 14) : ''}
-                <span>Zahrát</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.arpeggiateChordOfTheDay('${chord.name}')">
-                Vybrnkat
-              </button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.practiceChord('${chord.name}')">
-                Procvičit
-              </button>
-            </div>
+          <div class="chord-day-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.playChordOfTheDay('${chord.name}')">
+              ${window.Icons ? window.Icons.svg('volume', 14) : ''}
+              <span>Zahrát akord</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.arpeggiateChordOfTheDay('${chord.name}')">
+              Vybrnkat
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.practiceChord('${chord.name}')">
+              Hmatník →
+            </button>
           </div>
         </div>
       </div>
     `;
+  },
+
+  _renderMiniChordSvg(frets) {
+    const w = 108, h = 116;
+    const x0 = 14, y0 = 24, sw = 16, fh = 21;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">`;
+    // Rosewood board
+    svg += `<rect x="${x0}" y="${y0}" width="${sw * 5}" height="${fh * 4}" rx="2" fill="#4B2E1E" stroke="#241A14" stroke-width="1.4"/>`;
+    // Bone nut
+    svg += `<rect x="${x0 - 1}" y="${y0 - 2}" width="${sw * 5 + 2}" height="4.5" fill="#241A14"/>`;
+    // Frets
+    for (let f = 1; f <= 3; f++) {
+      svg += `<line x1="${x0}" y1="${y0 + f * fh}" x2="${x0 + sw * 5}" y2="${y0 + f * fh}" stroke="#C9A25B" stroke-width="1.2"/>`;
+    }
+    // 6 strings & finger dots
+    frets.forEach((val, idx) => {
+      const sx = x0 + idx * sw;
+      svg += `<line x1="${sx}" y1="${y0}" x2="${sx}" y2="${y0 + fh * 4}" stroke="#E5D3B3" stroke-width="${1.8 - idx * 0.16}"/>`;
+      if (val === '×' || val === 'x') {
+        svg += `<text x="${sx}" y="${y0 - 7}" fill="#C83C34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">×</text>`;
+      } else if (val === '0') {
+        svg += `<circle cx="${sx}" cy="${y0 - 11}" r="4" fill="none" stroke="#2E8B57" stroke-width="1.8"/>`;
+      } else {
+        const fNum = parseInt(val, 10);
+        if (fNum >= 1 && fNum <= 4) {
+          const cy = y0 + (fNum - 0.5) * fh;
+          svg += `<circle cx="${sx}" cy="${cy}" r="6.2" fill="#C94722" stroke="#F6ECD8" stroke-width="1.4"/>`;
+        }
+      }
+    });
+    svg += `</svg>`;
+    return svg;
   },
 
   /**
@@ -967,6 +998,16 @@ window.App = {
    * Render the Serpentine Winding Musician's Story Progression Map
    * Features organic S-curving road with evolving surface terrain from pebbles to Olympus
    */
+  _selectedAdventureStage: null,
+
+  selectAdventureStage(stageId) {
+    this._selectedAdventureStage = Number(stageId);
+    if (window.Sounds && typeof window.Sounds.playClick === 'function') {
+      window.Sounds.playClick();
+    }
+    this.renderStoryMap();
+  },
+
   renderStoryMap() {
     const storyMap = document.getElementById('story-map');
     if (!storyMap) return;
@@ -974,7 +1015,6 @@ window.App = {
     const { xp, completed } = this.getProgressData();
     const isGod = this.isGod();
 
-    // Determine the current active lesson (first uncompleted)
     let currentLessonId = 1;
     for (let i = 1; i <= 48; i++) {
       if (!completed.includes(i)) {
@@ -983,47 +1023,198 @@ window.App = {
       }
     }
 
-    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+    const activeStageFromLesson = Math.min(6, Math.ceil(currentLessonId / 8));
+    if (this._selectedAdventureStage === null) {
+      this._selectedAdventureStage = activeStageFromLesson;
+    }
+    const selectedStageId = this._selectedAdventureStage;
+
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
     const stagePlaces = {
-      1: 'Garážová zkušebna · základy a první akordy',
-      2: 'Otevřená scéna · rytmus a táborové písně',
-      3: 'Hospodský jam · přechody, vybrnkávání a tempo',
-      4: 'Klub · barré akordy a dynamika',
-      5: 'Koncertní sál · pokročilé techniky a stupnice',
-      6: 'Stadion · sólová hra a mistrovský repertoár'
+      1: 'Garážová zkušebna · držení nástroje, ladění a první akordy',
+      2: 'Otevřená scéna · rytmus, táborové písně a akordová progrese',
+      3: 'Hospodský jam · přechody, vybrnkávání, 3/4 valčík a kapodastr',
+      4: 'Noční klub · sedmičkové akordy, blues a pentatonika',
+      5: 'Koncertní sál · barré akordy, Travis picking a kvintový kruh',
+      6: 'Stadion · sólové techniky, bendingy, slide a pódiové finále',
+      7: 'Kytarový Olymp · síň slávy po zvládnutí všech 48 lekcí'
     };
 
-    let html = `
-      <div class="story-map-head">
-        <h2>Etapy výuky</h2>
-        <span class="story-map-sub">6 kapitol · 48 navazujících lekcí od zkušebny po pódium</span>
-      </div>
+    const stageMeta = [1, 2, 3, 4, 5, 6].map(id => {
+      const stage = this.STAGES.find(s => s.id === id);
+      const prevLast = id > 1 ? this.STAGES.find(s => s.id === id - 1).lessons[1] : 0;
+      const unlocked = isGod || id === 1 || xp >= stage.minXp || completed.includes(prevLast);
+      const total = stage.lessons[1] - stage.lessons[0] + 1;
+      const done = isGod
+        ? total
+        : Array.from({ length: total }, (_, i) => stage.lessons[0] + i).filter(lid => completed.includes(lid)).length;
+      return { id, stage, unlocked, done, total, completed: done >= total };
+    });
+
+    const isOlympUnlocked = isGod || completed.length >= 48;
+
+    const pinStyle = (id) => {
+      if (id === 7) {
+        return {
+          fill: isOlympUnlocked ? '#E5A932' : '#544436',
+          ring: selectedStageId === 7 ? '#C94722' : '#241A14',
+          label: isOlympUnlocked ? '★' : '7'
+        };
+      }
+      const m = stageMeta[id - 1];
+      if (m.completed) return { fill: '#2E8B57', ring: selectedStageId === id ? '#C94722' : '#184A2E', label: '✓' };
+      if (m.unlocked) return { fill: '#C94722', ring: selectedStageId === id ? '#E5A932' : '#6E220D', label: String(id) };
+      return { fill: '#544436', ring: selectedStageId === id ? '#E5A932' : '#241A14', label: String(id) };
+    };
+
+    const p1 = pinStyle(1), p2 = pinStyle(2), p3 = pinStyle(3), p4 = pinStyle(4), p5 = pinStyle(5), p6 = pinStyle(6), p7 = pinStyle(7);
+
+    // Illustrated 7-Stage Adventure World Map SVG (warm sunlit parchment & meadow storybook style)
+    const mapSvg = `
+      <svg viewBox="0 0 880 330" class="adventure-world-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustrovaná kytarová mapa etap od Garáže po Olymp">
+        <!-- Sky & distant mountain backdrop -->
+        <rect x="0" y="0" width="880" height="330" fill="#D5E4DF"/>
+        <!-- Sun -->
+        <circle cx="805" cy="48" r="24" fill="#F4C762"/>
+        <!-- Distant mountains -->
+        <polygon points="500,150 615,62 720,150" fill="#A6BFA9"/>
+        <polygon points="650,150 785,36 880,140 880,150" fill="#8FA995"/>
+        <polygon points="758,59 785,36 812,62 795,58 785,66 772,57" fill="#FAF4E6"/>
+        <!-- Rolling meadow hills -->
+        <path d="M0,145 Q170,105 340,148 T690,136 T880,122 L880,330 L0,330 Z" fill="#B8C98F"/>
+        <path d="M0,210 Q230,170 460,218 T880,192 L880,330 L0,330 Z" fill="#A2B877"/>
+        <!-- Winding blue creek & wooden plank bridge -->
+        <path d="M168,142 C188,185 135,230 164,282 C178,305 198,318 212,330" fill="none" stroke="#75ACC0" stroke-width="20" stroke-linecap="round"/>
+        <path d="M168,142 C188,185 135,230 164,282 C178,305 198,318 212,330" fill="none" stroke="#99C7D6" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 14"/>
+        <!-- Pine trees (clusters) -->
+        <g fill="#4D784F" stroke="#2D4A30" stroke-width="1.2">
+          <polygon points="28,170 40,140 52,170"/><polygon points="50,180 61,152 72,180"/>
+          <polygon points="274,170 286,142 298,170"/><polygon points="294,180 305,155 316,180"/>
+          <polygon points="402,162 414,132 426,162"/><polygon points="528,166 540,138 552,166"/>
+          <polygon points="656,196 668,168 680,196"/><polygon points="755,212 768,182 781,212"/>
+        </g>
+
+        <!-- Winding Adventure Trail connecting all 7 stages -->
+        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#80694B" stroke-width="18" stroke-linecap="round"/>
+        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#EEDEB9" stroke-width="12" stroke-linecap="round"/>
+        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#C7AE7E" stroke-width="2" stroke-dasharray="6 8" stroke-linecap="round"/>
+
+        <!-- Bridge over creek -->
+        <rect x="148" y="182" width="28" height="14" rx="2" fill="#9E6E42" stroke="#3B2514" stroke-width="1.6" transform="rotate(-30 162 189)"/>
+
+        <!-- STAGE 1: GARÁŽ -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(1)" role="button" tabindex="0">
+          <rect x="56" y="206" width="54" height="36" rx="2" fill="#C99862" stroke="#241A14" stroke-width="2"/>
+          <polygon points="50,208 83,186 116,208" fill="#B5492B" stroke="#241A14" stroke-width="2"/>
+          <rect x="68" y="218" width="28" height="24" fill="#3B2D24" stroke="#241A14" stroke-width="1.5"/>
+          <circle class="node-ring" cx="108" cy="196" r="13" fill="${p1.fill}" stroke="${p1.ring}" stroke-width="${selectedStageId === 1 ? 3.5 : 2}"/>
+          <text x="108" y="200" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p1.label}</text>
+          <rect x="46" y="250" width="76" height="22" rx="4" fill="${selectedStageId === 1 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="84" y="265" fill="${selectedStageId === 1 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">1. Garáž</text>
+        </g>
+
+        <!-- STAGE 2: OTEVŘENÁ SCÉNA -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(2)" role="button" tabindex="0">
+          <rect x="186" y="138" width="56" height="22" fill="#7D5836" stroke="#241A14" stroke-width="2"/>
+          <line x1="192" y1="138" x2="192" y2="112" stroke="#241A14" stroke-width="2.5"/>
+          <line x1="236" y1="138" x2="236" y2="112" stroke="#241A14" stroke-width="2.5"/>
+          <polygon points="182,114 214,98 246,114" fill="#C94722" stroke="#241A14" stroke-width="2"/>
+          <rect x="198" y="124" width="32" height="14" fill="#2A211B"/>
+          <circle class="node-ring" cx="242" cy="106" r="13" fill="${p2.fill}" stroke="${p2.ring}" stroke-width="${selectedStageId === 2 ? 3.5 : 2}"/>
+          <text x="242" y="110" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p2.label}</text>
+          <rect x="158" y="168" width="114" height="22" rx="4" fill="${selectedStageId === 2 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="215" y="183" fill="${selectedStageId === 2 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">2. Otevřená scéna</text>
+        </g>
+
+        <!-- STAGE 3: HOSPODA -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(3)" role="button" tabindex="0">
+          <rect x="314" y="208" width="58" height="38" fill="#EFE2C6" stroke="#241A14" stroke-width="2"/>
+          <polygon points="308,210 343,184 378,210" fill="#7D4C2D" stroke="#241A14" stroke-width="2"/>
+          <rect x="324" y="220" width="12" height="14" fill="#F4C762" stroke="#241A14" stroke-width="1.4"/>
+          <rect x="346" y="220" width="16" height="26" fill="#6D4428" stroke="#241A14" stroke-width="1.5"/>
+          <circle class="node-ring" cx="372" cy="196" r="13" fill="${p3.fill}" stroke="${p3.ring}" stroke-width="${selectedStageId === 3 ? 3.5 : 2}"/>
+          <text x="372" y="200" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p3.label}</text>
+          <rect x="302" y="254" width="84" height="22" rx="4" fill="${selectedStageId === 3 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="344" y="269" fill="${selectedStageId === 3 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">3. Hospoda</text>
+        </g>
+
+        <!-- STAGE 4: KLUB -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(4)" role="button" tabindex="0">
+          <rect x="440" y="110" width="56" height="42" fill="#8C3E2B" stroke="#241A14" stroke-width="2"/>
+          <rect x="446" y="102" width="44" height="10" fill="#241A14"/>
+          <rect x="454" y="128" width="28" height="24" fill="#E5A932" stroke="#241A14" stroke-width="1.5"/>
+          <circle class="node-ring" cx="494" cy="110" r="13" fill="${p4.fill}" stroke="${p4.ring}" stroke-width="${selectedStageId === 4 ? 3.5 : 2}"/>
+          <text x="494" y="114" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p4.label}</text>
+          <rect x="434" y="160" width="68" height="22" rx="4" fill="${selectedStageId === 4 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="468" y="175" fill="${selectedStageId === 4 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">4. Klub</text>
+        </g>
+
+        <!-- STAGE 5: KONCERTNÍ SÁL -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(5)" role="button" tabindex="0">
+          <rect x="560" y="198" width="64" height="38" fill="#E5D5B5" stroke="#241A14" stroke-width="2"/>
+          <path d="M566,198 Q592,174 618,198 Z" fill="#3B6E5C" stroke="#241A14" stroke-width="2"/>
+          <rect x="572" y="212" width="10" height="24" fill="#4B2E1E"/>
+          <rect x="587" y="212" width="10" height="24" fill="#4B2E1E"/>
+          <rect x="602" y="212" width="10" height="24" fill="#4B2E1E"/>
+          <circle class="node-ring" cx="622" cy="192" r="13" fill="${p5.fill}" stroke="${p5.ring}" stroke-width="${selectedStageId === 5 ? 3.5 : 2}"/>
+          <text x="622" y="196" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p5.label}</text>
+          <rect x="536" y="244" width="112" height="22" rx="4" fill="${selectedStageId === 5 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="592" y="259" fill="${selectedStageId === 5 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">5. Koncertní sál</text>
+        </g>
+
+        <!-- STAGE 6: STADION -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(6)" role="button" tabindex="0">
+          <ellipse cx="712" cy="148" rx="34" ry="18" fill="#D4C29E" stroke="#241A14" stroke-width="2"/>
+          <ellipse cx="712" cy="146" rx="22" ry="10" fill="#5D8C56" stroke="#241A14" stroke-width="1.5"/>
+          <line x1="686" y1="138" x2="682" y2="114" stroke="#241A14" stroke-width="2.5"/>
+          <line x1="738" y1="138" x2="742" y2="114" stroke="#241A14" stroke-width="2.5"/>
+          <rect x="676" y="109" width="12" height="6" fill="#F4C762" stroke="#241A14" stroke-width="1.2"/>
+          <rect x="736" y="109" width="12" height="6" fill="#F4C762" stroke="#241A14" stroke-width="1.2"/>
+          <circle class="node-ring" cx="744" cy="134" r="13" fill="${p6.fill}" stroke="${p6.ring}" stroke-width="${selectedStageId === 6 ? 3.5 : 2}"/>
+          <text x="744" y="138" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p6.label}</text>
+          <rect x="672" y="174" width="80" height="22" rx="4" fill="${selectedStageId === 6 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="712" y="189" fill="${selectedStageId === 6 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">6. Stadion</text>
+        </g>
+
+        <!-- STAGE 7: OLYMP -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(7)" role="button" tabindex="0">
+          <!-- Cloud base -->
+          <ellipse cx="812" cy="88" rx="40" ry="12" fill="#FAF4E6" stroke="#B8AE9A" stroke-width="1.4"/>
+          <rect x="788" y="60" width="48" height="24" fill="#F6ECD8" stroke="#241A14" stroke-width="1.8"/>
+          <polygon points="782,61 812,42 842,61" fill="#E5A932" stroke="#241A14" stroke-width="1.8"/>
+          <line x1="798" y1="62" x2="798" y2="83" stroke="#241A14" stroke-width="2"/>
+          <line x1="812" y1="62" x2="812" y2="83" stroke="#241A14" stroke-width="2"/>
+          <line x1="826" y1="62" x2="826" y2="83" stroke="#241A14" stroke-width="2"/>
+          <circle class="node-ring" cx="844" cy="52" r="12" fill="${p7.fill}" stroke="${p7.ring}" stroke-width="${selectedStageId === 7 ? 3.5 : 2}"/>
+          <text x="844" y="56" fill="#241A14" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p7.label}</text>
+          <rect x="774" y="96" width="76" height="22" rx="4" fill="${selectedStageId === 7 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="812" y="111" fill="${selectedStageId === 7 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">7. Olymp</text>
+        </g>
+      </svg>
     `;
 
-    [1, 2, 3, 4, 5, 6].forEach(stageId => {
-      const stage = this.STAGES.find(s => s.id === stageId);
-      const prevStageLastLesson = stageId > 1 ? this.STAGES.find(s => s.id === stageId - 1).lessons[1] : 0;
-      const isStageUnlocked = isGod || stageId === 1 || xp >= stage.minXp || completed.includes(prevStageLastLesson);
-      const totalInStage = stage.lessons[1] - stage.lessons[0] + 1;
-      const completedInStage = isGod
-        ? totalInStage
-        : Array.from({ length: totalInStage }, (_, i) => stage.lessons[0] + i).filter(id => completed.includes(id)).length;
-
-      html += `
-        <div class="itinerary-stage ${isStageUnlocked ? '' : 'is-locked'}">
-          <div class="itinerary-stage-head">
-            <div class="itinerary-stage-id">
-              <span class="stage-roman">${romans[stageId - 1]}.</span>
-              <div>
-                <div class="stage-title-text">${stage.name}</div>
-                <div class="stage-desc-text">${stagePlaces[stageId]} · Lekce ${stage.lessons[0]}–${stage.lessons[1]}</div>
-              </div>
+    let selectedPanelHtml = '';
+    if (selectedStageId === 7) {
+      selectedPanelHtml = `
+        <div class="adventure-stage-panel">
+          <div class="olymp-monument-card ${isOlympUnlocked ? '' : 'is-locked'}" style="box-shadow: none;">
+            <div>
+              <div class="mono" style="font-size: 0.72rem; color: var(--semantic-gold); margin-bottom: 4px;">ETAPA VII · SÍŇ SLÁVY</div>
+              <h3 class="olymp-title">Kytarový Olymp</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); margin-top: 4px;">
+                Závěrečný vrchol celé kytarové výpravy. Odemkne se po dokončení všech 48 lekcí.
+              </p>
             </div>
-            <span class="stage-progress-pill">${isStageUnlocked ? `${completedInStage} / ${totalInStage}` : 'Zamčeno'}</span>
+            <span class="tag-stamp ${isOlympUnlocked ? 'is-gold' : ''}">
+              ${isOlympUnlocked ? 'Odemčeno · Kytarový mistr' : `${completed.length} / 48 lekcí`}
+            </span>
           </div>
-          <div class="itinerary-track">
+        </div>
       `;
-
+    } else {
+      const m = stageMeta[selectedStageId - 1] || stageMeta[0];
+      const stage = m.stage;
+      let pinsHtml = '';
       for (let lessonId = stage.lessons[0]; lessonId <= stage.lessons[1]; lessonId++) {
         const isCompleted = isGod || completed.includes(lessonId);
         const isCurrent = !isGod && (lessonId === currentLessonId);
@@ -1046,11 +1237,11 @@ window.App = {
         if (window.App && Array.isArray(window.App.SONGS_25)) {
           const s = window.App.SONGS_25.find(song => song.unlockLesson === lessonId || (info.unlockedSongId && song.id === info.unlockedSongId));
           if (s) {
-            songReward = `<span class="pin-reward">Odemkne: ${s.title}</span>`;
+            songReward = `<span class="pin-reward">Píseň: ${s.title}</span>`;
           }
         }
 
-        html += `
+        pinsHtml += `
           <button
             type="button"
             class="${pinClass}"
@@ -1068,29 +1259,57 @@ window.App = {
         `;
       }
 
-      html += `
+      selectedPanelHtml = `
+        <div class="adventure-stage-panel">
+          <div class="adventure-stage-panel-head">
+            <div>
+              <div style="display: flex; align-items: baseline; gap: 10px;">
+                <span class="stage-roman">${romans[stage.id - 1]}.</span>
+                <span class="stage-title-text">${stage.name}</span>
+              </div>
+              <div class="stage-desc-text">${stagePlaces[stage.id]} · Lekce ${stage.lessons[0]}–${stage.lessons[1]}</div>
+            </div>
+            <span class="stage-progress-pill">${m.unlocked ? `${m.done} / ${m.total} splněno` : 'Zamčeno'}</span>
+          </div>
+          <div class="itinerary-track">
+            ${pinsHtml}
           </div>
         </div>
       `;
-    });
+    }
 
-    const isOlympUnlocked = isGod || completed.length >= 48;
-    html += `
-      <div class="olymp-monument-card ${isOlympUnlocked ? '' : 'is-locked'}">
-        <div>
-          <div class="mono" style="font-size: 0.72rem; color: var(--semantic-gold); margin-bottom: 4px;">ETAPA VII · ZÁVĚREČNÝ MILNÍK</div>
-          <h3 class="olymp-title">Kytarový Olymp</h3>
-          <p style="font-size: 0.85rem; color: var(--ink-secondary); margin-top: 4px;">
-            Odemkne se po dokončení všech 48 lekcí osnovy.
-          </p>
+    storyMap.innerHTML = `
+      <div class="story-map-head">
+        <h2>Kytarová mapa etap</h2>
+        <span class="story-map-sub">Klikni na libovolnou zastávku na mapě a otevři její lekce</span>
+      </div>
+
+      <div class="adventure-map-board">
+        <div class="adventure-map-canvas-wrap">
+          ${mapSvg}
         </div>
-        <span class="tag-stamp ${isOlympUnlocked ? 'is-gold' : ''}">
-          ${isOlympUnlocked ? 'Odemčeno · Kytarový mistr' : `${completed.length} / 48 lekcí`}
-        </span>
+        <div class="adventure-stage-tabs" role="tablist" aria-label="Výběr etapy na mapě">
+          ${stageMeta.map(m => `
+            <button
+              type="button"
+              class="adventure-stage-tab ${selectedStageId === m.id ? 'active' : ''} ${m.completed ? 'is-done' : ''}"
+              onclick="App.selectAdventureStage(${m.id})"
+            >
+              <span>${m.id}. ${m.stage.name}</span>
+              <span class="mono" style="opacity: 0.85;">${m.done}/${m.total}</span>
+            </button>
+          `).join('')}
+          <button
+            type="button"
+            class="adventure-stage-tab ${selectedStageId === 7 ? 'active' : ''}"
+            onclick="App.selectAdventureStage(7)"
+          >
+            <span>7. Olymp</span>
+          </button>
+        </div>
+        ${selectedPanelHtml}
       </div>
     `;
-
-    storyMap.innerHTML = html;
   },
 
   onNodeClick(lessonId, isLocked) {
@@ -2159,8 +2378,8 @@ window.App = {
       feedback.className = `quiz-feedback ${isCorrect ? 'is-ok' : 'is-err'}`;
       feedback.style.display = 'block';
       feedback.innerHTML = isCorrect
-        ? `<strong style="color: var(--semantic-ok);">Správně.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`
-        : `<strong style="color: var(--semantic-err);">Nesprávná odpověď.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`;
+        ? `<strong style="color: var(--semantic-ok-text);">Správně.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`
+        : `<strong style="color: var(--semantic-err-text);">Nesprávná odpověď.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`;
       if (window.Sounds) {
         if (isCorrect) window.Sounds.playSuccess();
         else window.Sounds.playError();
@@ -2234,13 +2453,18 @@ window.App = {
       <div class="songs-catalog-list">
         ${filtered.map(s => {
           const isUnlocked = isGod || completed.includes(s.unlockLesson);
+          const sleeveColors = ['#C94722', '#2E8B57', '#B57C19', '#6D3B26', '#1B6E68'];
+          const sleeveBg = isUnlocked ? sleeveColors[(s.id - 1) % sleeveColors.length] : '#3B3026';
           return `
             <div
               class="song-card ${isUnlocked ? 'unlocked' : 'locked'}"
               onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
               style="cursor: pointer;"
             >
-              <span class="song-index">${String(s.id).padStart(2, '0')}</span>
+              <div class="vinyl-thumb" aria-hidden="true">
+                <div class="vinyl-sleeve" style="background-color: ${sleeveBg};">${String(s.id).padStart(2, '0')}</div>
+                <div class="vinyl-disc"></div>
+              </div>
               <div style="min-width: 0;">
                 <div class="song-title">${s.title}</div>
                 <div class="song-artist">${s.artist} · ${s.bpm} BPM · ${s.difficulty}</div>
@@ -2605,10 +2829,10 @@ window.App = {
       const offset = circumference * (1 - result.accuracy / 100);
       gaugeRing.style.strokeDashoffset = String(offset);
 
-      if (result.accuracy >= 90) gaugeRing.style.stroke = '#1E6F4E';
-      else if (result.accuracy >= 75) gaugeRing.style.stroke = '#181614';
-      else if (result.accuracy >= 50) gaugeRing.style.stroke = '#9A5B13';
-      else gaugeRing.style.stroke = '#B82E24';
+      if (result.accuracy >= 90) gaugeRing.style.stroke = '#6ED49B';
+      else if (result.accuracy >= 75) gaugeRing.style.stroke = '#E5A932';
+      else if (result.accuracy >= 50) gaugeRing.style.stroke = '#F28558';
+      else gaugeRing.style.stroke = '#F48882';
     }
 
     const starsEl = document.getElementById('results-stars');
@@ -2689,9 +2913,9 @@ window.App = {
     const breakdownEl = document.getElementById('results-breakdown');
     if (breakdownEl) {
       breakdownEl.innerHTML = `
-        <span style="color: var(--semantic-ok);">Přesné: ${result.perfectCount}</span>
+        <span style="color: var(--semantic-ok-text);">Přesné: ${result.perfectCount}</span>
         <span style="color: var(--ink-secondary); margin-left: 1rem;">Dobré: ${result.goodCount}</span>
-        <span style="color: var(--semantic-err); margin-left: 1rem;">Mimo: ${result.missCount}</span>
+        <span style="color: var(--semantic-err-text); margin-left: 1rem;">Mimo: ${result.missCount}</span>
       `;
     }
 

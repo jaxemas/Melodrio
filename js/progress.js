@@ -830,7 +830,7 @@ window.Progress = {
 
             <div class="settings-row">
               <div>
-                <div style="font-size: 0.9rem; font-weight: 600; color: var(--semantic-err);">Resetovat studijní postup</div>
+                <div style="font-size: 0.9rem; font-weight: 600; color: var(--semantic-err-text);">Resetovat studijní postup</div>
                 <p style="font-size: 0.8rem; margin: 2px 0 0;">Smaže dokončené lekce, XP a odznaky tohoto účtu.</p>
               </div>
               <button type="button" class="btn btn-danger btn-sm" id="btn-reset-progress">

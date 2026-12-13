@@ -242,7 +242,7 @@ window.UI = {
       container.innerHTML = '';
     }
 
-    const colors = ['#C83E2B', '#181614', '#1E6F4E', '#9A5B13', '#8A6518', '#524B42'];
+    const colors = ['#C94722', '#E5A932', '#2E8B57', '#F6ECD8', '#D4941E', '#8C3E2B'];
     const pieceCount = Math.floor(Math.random() * 20) + 36; // 36 to 55 paper slips
 
     for (let i = 0; i < pieceCount; i++) {

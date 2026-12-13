@@ -41,17 +41,17 @@ const Tuner = (() => {
   const HISTORY_RANGE = 50;       // ± centy v grafu
 
   const COLORS = {
-    green: '#1E6F4E',
-    greenSoft: 'rgba(30, 111, 78, 0.45)',
-    greenGlow: 'rgba(30, 111, 78, 0.14)',
-    blue: '#524B42',
-    blueSoft: 'rgba(82, 75, 66, 0.35)',
-    amber: '#9A5B13',
-    red: '#C83E2B',
-    text: '#181614',
-    muted: '#6E655A',
-    panel: '#F5F1E8',
-    panel2: '#FAF8F3'
+    green: '#2E8B57',
+    greenSoft: 'rgba(46, 139, 87, 0.45)',
+    greenGlow: 'rgba(46, 139, 87, 0.14)',
+    blue: '#4A3A2E',
+    blueSoft: 'rgba(74, 58, 46, 0.35)',
+    amber: '#C98A1A',
+    red: '#C94722',
+    text: '#241A14',
+    muted: '#6E5A49',
+    panel: '#F6ECD8',
+    panel2: '#FAF3E3'
   };
 
   // ── DOM / canvas state ─────────────────────────────────────────────
@@ -337,7 +337,7 @@ const Tuner = (() => {
 
       ctx.strokeStyle = local
         ? (isMajor ? COLORS.green : COLORS.greenSoft)
-        : (isMajor ? '#181614' : '#B8AE9A');
+        : (isMajor ? '#241A14' : '#B5A58E');
       ctx.lineWidth = isMajor ? 1.8 : isMedium ? 1.2 : 0.8;
       const outerR = R - 2;
       const innerR = outerR - len;
@@ -350,8 +350,8 @@ const Tuner = (() => {
         const labelR = R - 32;
         const lx = cx + Math.cos(ang) * labelR;
         const ly = cy + Math.sin(ang) * labelR;
-        ctx.fillStyle = local ? COLORS.green : '#524B42';
-        ctx.font = `600 ${Math.round(clamp(R * 0.06, 10, 13))}px "IBM Plex Mono", monospace`;
+        ctx.fillStyle = local ? COLORS.green : '#5C493A';
+        ctx.font = `600 ${Math.round(clamp(R * 0.06, 10, 13))}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(c), lx, ly);
@@ -375,14 +375,14 @@ const Tuner = (() => {
     const pivotR = Math.max(15, R * 0.105);
     ctx.beginPath();
     ctx.arc(cx, cy, pivotR, 0, Math.PI * 2);
-    ctx.fillStyle = inTune ? COLORS.green : '#FAF8F3';
+    ctx.fillStyle = inTune ? COLORS.green : '#F6ECD8';
     ctx.fill();
-    ctx.strokeStyle = inTune ? COLORS.green : '#181614';
+    ctx.strokeStyle = inTune ? COLORS.green : '#241A14';
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
     if (inTune) {
-      ctx.strokeStyle = '#FAF8F3';
+      ctx.strokeStyle = '#F6ECD8';
       ctx.lineWidth = Math.max(2.2, pivotR * 0.16);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -398,21 +398,21 @@ const Tuner = (() => {
     const boxH = Math.max(38, R * 0.22);
     const boxX = cx + R * 0.52;
     const boxY = cy - boxH / 2 - R * 0.10;
-    ctx.fillStyle = '#FAF8F3';
-    roundRect(ctx, boxX, boxY, boxW, boxH, 2);
+    ctx.fillStyle = '#FFFBF4';
+    roundRect(ctx, boxX, boxY, boxW, boxH, 6);
     ctx.fill();
-    ctx.strokeStyle = inTune ? COLORS.green : '#B8AE9A';
-    ctx.lineWidth = 1.2;
-    roundRect(ctx, boxX, boxY, boxW, boxH, 2);
+    ctx.strokeStyle = inTune ? COLORS.green : '#B5A58E';
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, boxX, boxY, boxW, boxH, 6);
     ctx.stroke();
 
     const centsShown = _hasSignal
       ? Math.round(clamp(_cents, -GAUGE_MAX_CENTS, GAUGE_MAX_CENTS))
       : 0;
     const centsText = _hasSignal ? `${centsShown > 0 ? '+' : ''}${centsShown}¢` : '—';
-    ctx.fillStyle = !_hasSignal ? '#6E655A' : inTune ? COLORS.green : '#181614';
+    ctx.fillStyle = !_hasSignal ? '#6E5A4B' : inTune ? COLORS.green : '#241A14';
     const centsFontSize = Math.round(clamp(boxH * (Math.abs(centsShown) >= 100 ? 0.4 : 0.5), 14, 24));
-    ctx.font = `600 ${centsFontSize}px "IBM Plex Mono", monospace`;
+    ctx.font = `600 ${centsFontSize}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(centsText, boxX + boxW / 2, boxY + boxH / 2 + 1);
@@ -422,12 +422,12 @@ const Tuner = (() => {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (!_hasSignal) {
-      ctx.fillStyle = '#6E655A';
-      ctx.font = `500 ${Math.round(clamp(R * 0.065, 11, 15))}px "IBM Plex Mono", monospace`;
+      ctx.fillStyle = '#6E5A4B';
+      ctx.font = `500 ${Math.round(clamp(R * 0.065, 11, 15))}px "JetBrains Mono", monospace`;
       ctx.fillText(_running ? 'POSLOUCHÁM…' : 'MIKROFON VYPNUT', cx, statusY);
     } else {
       ctx.fillStyle = inTune ? COLORS.green : close ? COLORS.amber : COLORS.red;
-      ctx.font = `600 ${Math.round(clamp(R * 0.065, 11, 15))}px "IBM Plex Mono", monospace`;
+      ctx.font = `600 ${Math.round(clamp(R * 0.065, 11, 15))}px "JetBrains Mono", monospace`;
       ctx.fillText(inTune ? 'NALADĚNO' : close ? 'DOLAĎ' : (_cents < 0 ? 'NÍZKO' : 'VYSOKO'), cx, statusY);
     }
   }
@@ -455,7 +455,7 @@ const Tuner = (() => {
     const h = _histH;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.fillStyle = '#FAF8F3';
+    ctx.fillStyle = '#F6ECD8';
     ctx.fillRect(0, 0, w, h);
 
     const plotLeft = 32;
@@ -470,7 +470,7 @@ const Tuner = (() => {
     ctx.lineWidth = 1;
     for (let c = -40; c <= 40; c += 20) {
       const y = snap(mapY(c));
-      ctx.strokeStyle = c === 0 ? '#181614' : '#DDD6C6';
+      ctx.strokeStyle = c === 0 ? '#241A14' : '#D9CCB5';
       ctx.beginPath();
       ctx.moveTo(plotLeft, y);
       ctx.lineTo(plotRight, y);
@@ -484,8 +484,8 @@ const Tuner = (() => {
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#6E655A';
-    ctx.font = '500 9px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#6E5A4B';
+    ctx.font = '500 9px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('+50', 4, mapY(50));
@@ -499,7 +499,7 @@ const Tuner = (() => {
     let started = false;
 
     ctx.save();
-    ctx.strokeStyle = '#C83E2B';
+    ctx.strokeStyle = '#C94722';
     ctx.lineWidth = 1.8;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';

@@ -570,7 +570,7 @@ window.Lessons = {
 
           feedbackBox.className = 'quiz-feedback is-ok';
           feedbackBox.innerHTML = `
-            <strong style="color: var(--semantic-ok);">Správně.</strong>
+            <strong style="color: var(--semantic-ok-text);">Správně.</strong>
             <p style="margin-top: 4px; color: var(--ink-primary);">${q.explanation || 'Pokračuj na další otázku.'}</p>
           `;
           feedbackBox.classList.remove('hidden');
@@ -601,7 +601,7 @@ window.Lessons = {
 
           feedbackBox.className = 'quiz-feedback is-err';
           feedbackBox.innerHTML = `
-            <strong style="color: var(--semantic-err);">Nesprávná odpověď.</strong>
+            <strong style="color: var(--semantic-err-text);">Nesprávná odpověď.</strong>
             <p style="margin-top: 4px; color: var(--ink-primary);">${q.explanation || `Správná odpověď: <strong>${q.options[q.correct]}</strong>.`}</p>
           `;
           feedbackBox.classList.remove('hidden');
@@ -688,7 +688,7 @@ window.Lessons = {
       <div>
         <div class="panel-head">
           <div>
-            <span class="mono" style="font-size: 0.74rem; color: var(--semantic-ok);">LEKCE ${String(lesson.id).padStart(2, '0')} · DOKONČENO</span>
+            <span class="mono" style="font-size: 0.74rem; color: var(--semantic-ok-text);">LEKCE ${String(lesson.id).padStart(2, '0')} · DOKONČENO</span>
             <h2 style="margin-top: 4px;">${isPerfect ? 'Bezchybný výsledek' : 'Lekce dokončena'}</h2>
           </div>
           <span class="tag-stamp is-accent">+${totalEarnedXP} XP</span>
@@ -701,7 +701,7 @@ window.Lessons = {
         ${unlockedSong ? `
           <div class="lesson-song-reward-box" style="margin-bottom: 20px;">
             <div>
-              <div class="mono" style="font-size: 0.72rem; color: var(--accent);">Odemčená skladba</div>
+              <div class="mono" style="font-size: 0.72rem; color: var(--accent-bright);">Odemčená skladba</div>
               <strong style="font-family: var(--font-display); font-size: 1.2rem; display: block; margin-top: 2px;">${unlockedSong.title}</strong>
               <span style="font-size: 0.82rem; color: var(--ink-secondary);">${unlockedSong.artist} · ${unlockedSong.difficulty} · ${(unlockedSong.chords || []).join(' – ')}</span>
             </div>
@@ -721,14 +721,14 @@ window.Lessons = {
             <strong class="mono">+${baseXP} XP</strong>
           </div>
           ${isPerfect ? `
-            <div style="display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: var(--hairline); font-size: 0.88rem; color: var(--semantic-ok);">
+            <div style="display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: var(--hairline); font-size: 0.88rem; color: var(--semantic-ok-text);">
               <span>Bonus za 100 % bez chyby</span>
               <strong class="mono">+${perfectBonus + noMistakesBonus} XP</strong>
             </div>
           ` : ''}
           <div style="display: flex; justify-content: space-between; padding: 12px 14px; font-weight: 600;">
             <span>Celkem získáno</span>
-            <span class="mono" style="color: var(--accent);">+${totalEarnedXP} XP</span>
+            <span class="mono" style="color: var(--accent-bright);">+${totalEarnedXP} XP</span>
           </div>
         </div>
 
