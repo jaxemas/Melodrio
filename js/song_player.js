@@ -300,15 +300,6 @@ const SongPlayer = (() => {
   }
   const snap = snapX;
 
-  // ── Strumming Pattern Synchronization (Integrated directly onto each chord) ──
-  function updateRibbonDOM() {
-    // Kept for backward compatibility - strumming indicators are now placed directly on chords
-  }
-
-  function syncRibbonCursor() {
-    // Kept for backward compatibility
-  }
-
   // ── Main Rendering Function ──────────────────────────────────────────
   function drawFrame() {
     if (!_ctxDraw || !_container) return;
@@ -1042,7 +1033,6 @@ const SongPlayer = (() => {
 
     cacheHudEls();
     updateHTMLHUD();
-    updateRibbonDOM();
 
     if (typeof AudioSynth !== 'undefined') AudioSynth.ensureContext();
 
@@ -1124,7 +1114,6 @@ const SongPlayer = (() => {
     if (_song) {
       // Regenerate note track on the fly
       _noteTrack = generateNoteTrack(_song, patternId);
-      updateRibbonDOM();
     }
   }
 

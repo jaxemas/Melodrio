@@ -18,10 +18,6 @@ window.Lessons = {
     this.renderLessonList();
   },
 
-  getAllLessons() {
-    return this.data;
-  },
-
   getLesson(id) {
     const numId = Number(id);
     return this.data.find(l => l.id === numId);

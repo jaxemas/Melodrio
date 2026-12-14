@@ -1915,10 +1915,6 @@ window.App = {
     }
   },
 
-  godAddStreak() {
-    this.godToggleStreak();
-  },
-
   /**
    * God Mode / Admin Action: Reset progress for testing
    */
@@ -2317,12 +2313,6 @@ window.App = {
     `;
   },
 
-  playTunerString(num, freq, note) {
-    if (typeof Tuner !== 'undefined' && typeof Tuner.playReference === 'function') {
-      Tuner.playReference(freq, note);
-    }
-  },
-
   /**
    * Render Interactive Practice Quiz
    */
@@ -2490,10 +2480,9 @@ window.App = {
     `;
   },
 
-  renderGodSongs(container, query = '', filterDiff = 'all') {
-    this.renderSongsCatalog(container, query, filterDiff);
-  },
-
+  /**
+   * Popup modal for locked songs explaining what lesson unlocks it.
+   */
   showSongUnlockPopup(songId) {
     const song = this.SONGS_25.find(s => s.id === songId);
     if (!song) return;
