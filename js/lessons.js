@@ -53,7 +53,7 @@ window.Lessons = {
       isLessonWorkout: true,
       lessonId: lesson.id,
       measures: totalBars,
-      lyrics: `Tréninkové cvičení k lekci ${lesson.id}: ${lesson.title}.\nProcvičuj akordy: ${chords.join(' – ')}.\nRytmus: ${pattern} • Tempo: ${bpm} BPM.\nVe Fázi 3 se zde spustí mikrofon pro kontrolu čistoty tónů.`
+      lyrics: `Tréninkové cvičení k lekci ${lesson.id}: ${lesson.title}.\nProcvičuj akordy: ${chords.join(' – ')}.\nRytmus: ${pattern} • Tempo: ${bpm} BPM.\nZapni mikrofon přímo v horní liště herní dálnice pro kontrolu akordů, rytmu i směru úderu.`
     };
 
     if (window.App && typeof window.App.launchSongPlayer === 'function') {
@@ -425,8 +425,8 @@ window.Lessons = {
               <p style="color: #cbd5e1; font-size: 0.9rem; margin-bottom: 0.35rem;">
                 Akordy: <strong>${(pw.chords || []).join(' – ')}</strong> &bull; Rytmus: <strong>${pw.strummingPattern || '4/4'}</strong> &bull; Tempo: <strong>${pw.bpm || 80} BPM</strong>
               </p>
-              <p style="color: #f59e0b; font-size: 0.8rem; margin: 0;">
-                💡 <em>Připraveno pro Fázi 3: Zde se zapne mikrofon pro automatickou kontrolu čistoty hry!</em>
+              <p style="color: #34d399; font-size: 0.8rem; margin: 0;">
+                🎤 <em>Živý odposlech připraven: v herní dálnici zapni tlačítko Mikrofon pro kontrolu akordů, času i směru úderu (↓ / ↑).</em>
               </p>
             </div>
             <button class="btn btn-primary" id="btn-step-launch-workout" style="font-weight: 700; border-radius: 8px;">

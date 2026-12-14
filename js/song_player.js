@@ -130,8 +130,10 @@ const SongPlayer = (() => {
 
   const HIT_LINE_X_PERCENT = 0.18; // Hit line at 18% from left
   const NOTE_SPEED_BASE = 240;     // px/sec at 1.0× speed and 120 BPM
-  const PERFECT_WINDOW = 0.09;     // ±90ms
-  const GOOD_WINDOW = 0.22;        // ±220ms
+  const PERFECT_WINDOW = 0.09;     // ±90ms (klávesnice)
+  const GOOD_WINDOW = 0.22;        // ±220ms (klávesnice)
+  const MIC_PERFECT_WINDOW = 0.125; // ±125ms (živá kytara)
+  const MIC_GOOD_WINDOW = 0.28;     // ±280ms (živá kytara)
 
   // ── Engine State ─────────────────────────────────────────────────────
   let _canvas = null;
@@ -166,6 +168,10 @@ const SongPlayer = (() => {
   let _perfectCount = 0;
   let _goodCount = 0;
   let _missCount = 0;
+  let _wrongChordCount = 0;
+  let _wrongDirCount = 0;
+  let _rightDirCount = 0;
+  let _dirEvaluatedCount = 0;
   let _mistakes = [];
   let _feedbackQueue = [];
   let _hitRipples = [];
@@ -175,11 +181,30 @@ const SongPlayer = (() => {
   let _lastRibbonSlotIdx = -1;
   let _onFinish = null;
 
-  // ── Note Track Generation based on Strumming Pattern ─────────────────
+  // ── Phase 3: Live Microphone Listening State ─────────────────────────
+  let _micEnabled = false;
+  let _strictDirection = false;
+  let _unsubMicFrame = null;
+  let _unsubMicOnset = null;
+  let _unsubMicStrum = null;
+  let _unsubMicState = null;
+  let _pendingMicNotes = []; // [{ note, onsetAt, hitSongTime }]
+  let _liveMicState = {
+    rms: 0,
+    heardChord: null,
+    heardNote: null,
+    heardConf: 0,
+    lastDir: null,
+    lastDirAt: 0
+  };
+  let _onMicStateChange = null;
+
+  // ── Note Track Generation based on Strumming or Fingerpicking Pattern ─
   function generateNoteTrack(song, patternId = 'camp') {
+    const isFingerpick = (patternId === 'full' || patternId === 'pima' || patternId === 'pinch');
     const pattern = STRUMMING_PATTERNS[patternId] || STRUMMING_PATTERNS['camp'];
-    _currentPatternId = pattern.id;
-    _beatsPerMeasure = pattern.beatsPerMeasure || 4;
+    _currentPatternId = isFingerpick ? patternId : pattern.id;
+    _beatsPerMeasure = isFingerpick ? 4 : (pattern.beatsPerMeasure || 4);
 
     const chords = song.chords && song.chords.length > 0 ? song.chords : ['Em', 'Am', 'C', 'G'];
     const bpm = song.bpm || 120;
@@ -187,7 +212,50 @@ const SongPlayer = (() => {
     const beatDuration = 60 / bpm;
 
     const track = [];
-    const totalMeasures = Math.max(16, chords.length * 4);
+    const totalMeasures = Math.max(12, song.measures || Math.max(16, chords.length * 4));
+
+    if (isFingerpick) {
+      // Jednostrunné vybrnkávací noty podle vybraného P-I-M-A vzoru
+      for (let m = 0; m < totalMeasures; m++) {
+        const chord = chords[m % chords.length];
+        const fullFrets = getChordFrets(chord); // index 0 = struna 1 (e), index 5 = struna 6 (E)
+        const playableLines = [];
+        for (let line = 5; line >= 0; line--) {
+          if (fullFrets[line] >= 0) playableLines.push(line);
+        }
+        const bassLine = playableLines[0] != null ? playableLines[0] : 5;
+        const innerBassLine = playableLines.length > 3 ? playableLines[1] : bassLine;
+        const sequenceLines = patternId === 'pinch'
+          ? [bassLine, 0, 1, innerBassLine, 2, 1, 0, 2]
+          : [bassLine, innerBassLine, 2, 1, 0, 1, 2, innerBassLine];
+
+        const measureStartTime = m * _beatsPerMeasure * beatDuration;
+        sequenceLines.forEach((lineIdx, sIdx) => {
+          const singleFrets = [-1, -1, -1, -1, -1, -1];
+          const fretVal = fullFrets[lineIdx] >= 0 ? fullFrets[lineIdx] : 0;
+          singleFrets[lineIdx] = fretVal;
+          const stringNum = lineIdx + 1; // 1 = e, 6 = E
+          const dir = lineIdx >= 3 ? 'down' : 'up';
+          track.push({
+            id: `m_${m}_fp_${sIdx}`,
+            time: measureStartTime + (sIdx * 0.5) * beatDuration,
+            measure: m,
+            beat: sIdx * 0.5,
+            chord: chord,
+            direction: dir,
+            arrow: dir === 'down' ? '↓' : '↑',
+            accent: sIdx === 0,
+            frets: singleFrets,
+            singleStringNum: stringNum,
+            singleFret: fretVal,
+            hit: false,
+            judgement: null,
+            matchedDirection: false,
+          });
+        });
+      }
+      return track;
+    }
 
     for (let m = 0; m < totalMeasures; m++) {
       const chord = chords[m % chords.length];
@@ -586,8 +654,69 @@ const SongPlayer = (() => {
       return true;
     });
 
+    // 9b. Live Microphone HUD Badge on Highway (bottom-left)
+    if (_micEnabled) {
+      drawLiveMicOverlay(g, w, h, hitLineX);
+    }
+
     // 10. Sync HTML Header HUD (Score, Combo, Progress, Time)
     updateHTMLHUD();
+  }
+
+  function drawLiveMicOverlay(g, w, h, hitLineX) {
+    const now = performance.now();
+    const boxW = 210;
+    const boxH = 44;
+    const boxX = 16;
+    const boxY = h - boxH - 14;
+
+    g.save();
+    g.fillStyle = 'rgba(15, 23, 42, 0.90)';
+    roundRect(g, boxX, boxY, boxW, boxH, 10);
+    g.fill();
+
+    g.strokeStyle = 'rgba(102, 255, 92, 0.55)';
+    g.lineWidth = 1.5;
+    roundRect(g, boxX, boxY, boxW, boxH, 10);
+    g.stroke();
+
+    // Pulsing green mic dot
+    g.fillStyle = '#66FF5C';
+    g.beginPath();
+    g.arc(boxX + 16, boxY + 16, 4.5, 0, Math.PI * 2);
+    g.fill();
+
+    // Live heard chord / note
+    const heard = _liveMicState.heardChord || _liveMicState.heardNote || 'Poslouchám…';
+    const hasDir = _liveMicState.lastDir && (now - _liveMicState.lastDirAt < 1200);
+    const dirArrow = hasDir ? (_liveMicState.lastDir === 'down' ? ' ↓' : (_liveMicState.lastDir === 'up' ? ' ↑' : '')) : '';
+
+    g.fillStyle = '#94A3B8';
+    g.font = '700 11px "Segoe UI", sans-serif';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillText('SLYŠÍM:', boxX + 27, boxY + 16);
+
+    g.fillStyle = _liveMicState.heardChord ? '#66FF5C' : '#E2E8F0';
+    g.font = '900 14px "Segoe UI", sans-serif';
+    g.fillText(heard + dirArrow, boxX + 78, boxY + 16);
+
+    // Input signal meter bar
+    const meterX = boxX + 12;
+    const meterY = boxY + 31;
+    const meterW = boxW - 24;
+    const meterH = 5;
+    g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    roundRect(g, meterX, meterY, meterW, meterH, 3);
+    g.fill();
+
+    const lvl = Math.max(0, Math.min(1, Math.pow((_liveMicState.rms || 0) * 10, 0.72)));
+    if (lvl > 0.02) {
+      g.fillStyle = lvl > 0.75 ? '#F59E0B' : '#10B981';
+      roundRect(g, meterX, meterY, Math.max(4, meterW * lvl), meterH, 3);
+      g.fill();
+    }
+    g.restore();
   }
 
   // ── Render Individual Chord Card with Directional Arrows ─────────────
@@ -598,7 +727,7 @@ const SongPlayer = (() => {
 
     let alpha = 1.0;
     if (note.hit) alpha = 0.28;
-    else if (note.judgement === 'miss') alpha = 0.35;
+    else if (note.judgement === 'miss' || note.judgement === 'wrong_chord' || note.judgement === 'wrong_dir') alpha = 0.38;
 
     g.save();
     g.globalAlpha = alpha;
@@ -623,7 +752,8 @@ const SongPlayer = (() => {
     let themeColor = isDown ? '#10B981' : '#38BDF8'; // Emerald for Down, Cyan for Up
     if (note.judgement === 'perfect') themeColor = '#10B981';
     else if (note.judgement === 'good') themeColor = '#38BDF8';
-    else if (note.judgement === 'miss') themeColor = '#EF4444';
+    else if (note.judgement === 'wrong_dir') themeColor = '#F59E0B';
+    else if (note.judgement === 'miss' || note.judgement === 'wrong_chord') themeColor = '#EF4444';
 
     // 1. Unified Chord & Strumming Direction Pill (Top)
     // Clean, minimalist: Chord name + Large Arrow (no text labels!)
@@ -876,16 +1006,20 @@ const SongPlayer = (() => {
 
         if (typeof AudioSynth !== 'undefined') {
           AudioSynth.playClick(isAccent);
+          if (_micEnabled && typeof AudioEngine !== 'undefined') {
+            AudioEngine.notifyMetronomeClick();
+          }
         }
       }
     }
 
     // Auto-miss notes that passed the target window
+    const activeGoodWindow = _micEnabled ? MIC_GOOD_WINDOW : GOOD_WINDOW;
     for (const note of _noteTrack) {
-      if (note.hit || note.judgement) continue;
+      if (note.hit || note.judgement || note._pendingMic) continue;
       const dtPass = note.time - _songTime;
 
-      if (dtPass < -GOOD_WINDOW) {
+      if (dtPass < -activeGoodWindow) {
         note.judgement = 'miss';
         _missCount++;
         _combo = 0;
@@ -997,8 +1131,8 @@ const SongPlayer = (() => {
 
     if (_combo > _maxCombo) _maxCombo = _combo;
 
-    // Play synthesized guitar sound
-    if (typeof AudioSynth !== 'undefined') {
+    // Play synthesized guitar sound (jen při klávesnici, aby mikrofon neposlouchal reproduktor)
+    if (!_micEnabled && typeof AudioSynth !== 'undefined') {
       if ((inputType === 'strum' || inputType === 'down' || inputType === 'up') && closest.chord) {
         AudioSynth.playChord(closest.chord, {
           duration: 1.0,
@@ -1011,6 +1145,332 @@ const SongPlayer = (() => {
         AudioSynth.playString(stringNum, Math.max(0, fret));
       }
     }
+  }
+
+  // ── Phase 3: Live Microphone Evaluation (Onset + Chord/Note + Direction) ─
+  function updateMicRefractory() {
+    if (typeof AudioEngine === 'undefined') return;
+    const beatDuration = 60 / Math.max(40, _bpm);
+    const effectiveEighthMs = (beatDuration * 0.5 / Math.max(0.25, _tempo)) * 1000;
+    const refMs = Math.max(85, Math.min(155, Math.round(effectiveEighthMs * 0.45)));
+    AudioEngine.setRefractoryMs(refMs);
+  }
+
+  function handleMicFrame(frame) {
+    if (!_micEnabled) return;
+    _liveMicState.rms = frame.fastRms || frame.rms || 0;
+    if (frame.chord && frame.chord.chord && frame.chord.confidence >= 0.48) {
+      _liveMicState.heardChord = frame.chord.chord;
+      _liveMicState.heardConf = frame.chord.confidence;
+    } else if (_liveMicState.rms < 0.012) {
+      _liveMicState.heardChord = null;
+      _liveMicState.heardConf = 0;
+    }
+    _liveMicState.heardNote = (frame.pitch && frame.pitch.clarity >= 0.72) ? frame.pitch.note : null;
+
+    // Update footer HTML telemetry if present
+    const heardEl = document.getElementById('player-mic-heard');
+    if (heardEl) {
+      const txt = _liveMicState.heardChord || _liveMicState.heardNote || '–';
+      if (heardEl.textContent !== txt) heardEl.textContent = txt;
+    }
+    const meterEl = document.getElementById('player-mic-meter-fill');
+    if (meterEl) {
+      const pct = Math.max(0, Math.min(100, Math.round(Math.pow(_liveMicState.rms * 10, 0.72) * 100)));
+      meterEl.style.width = `${pct}%`;
+    }
+  }
+
+  function handleMicOnset(onset) {
+    if (!_playing || _paused || !_micEnabled) return;
+    if (_songTime < -MIC_GOOD_WINDOW) return;
+
+    const now = performance.now();
+    const lagSec = Math.max(0, (now - onset.compensatedAt) / 1000) * _tempo;
+    const hitSongTime = _songTime - lagSec;
+
+    // Najdi nejbližší neodehranou notu v okně pro živou kytaru
+    let closest = null;
+    let closestDt = Infinity;
+    for (const note of _noteTrack) {
+      if (note.hit || note.judgement || note._pendingMic) continue;
+      const absDt = Math.abs(note.time - hitSongTime);
+      if (absDt <= MIC_GOOD_WINDOW && absDt < closestDt) {
+        closestDt = absDt;
+        closest = note;
+      }
+    }
+
+    if (!closest) return;
+
+    closest._pendingMic = true;
+    _pendingMicNotes.push({
+      note: closest,
+      onsetAt: onset.timestamp,
+      hitSongTime
+    });
+  }
+
+  function handleMicStrum(strum) {
+    if (!_micEnabled || !strum) return;
+
+    // Aktualizuj live indikátor směru úderu v HUD/footeru
+    if (strum.direction === 'down' || strum.direction === 'up') {
+      _liveMicState.lastDir = strum.direction;
+      _liveMicState.lastDirAt = performance.now();
+      const dirEl = document.getElementById('player-mic-dir');
+      if (dirEl) {
+        dirEl.textContent = strum.direction === 'down' ? '↓ Dolů' : '↑ Nahoru';
+        dirEl.className = `player-mic-dir is-${strum.direction}`;
+      }
+    }
+
+    if (!_playing || _paused) return;
+
+    // Najdi spárovanou pending notu podle onsetAt
+    let pendingIdx = _pendingMicNotes.findIndex(p => Math.abs(p.onsetAt - strum.onsetAt) < 35);
+    let pending = pendingIdx >= 0 ? _pendingMicNotes.splice(pendingIdx, 1)[0] : null;
+
+    if (!pending) {
+      // Záložní spárování, pokud onset přišel těsně na okraji
+      const now = performance.now();
+      const lagSec = Math.max(0, (now - strum.compensatedAt) / 1000) * _tempo;
+      const hitSongTime = _songTime - lagSec;
+      let closest = null;
+      let closestDt = Infinity;
+      for (const note of _noteTrack) {
+        if (note.hit || note.judgement || note._pendingMic) continue;
+        const absDt = Math.abs(note.time - hitSongTime);
+        if (absDt <= MIC_GOOD_WINDOW && absDt < closestDt) {
+          closestDt = absDt;
+          closest = note;
+        }
+      }
+      if (!closest) return;
+      pending = { note: closest, onsetAt: strum.onsetAt, hitSongTime };
+    }
+
+    evaluateMicNoteHit(pending.note, pending.hitSongTime, strum);
+  }
+
+  function evaluateSingleStringMicHit(note, strum) {
+    if (typeof AudioEngine === 'undefined') return { matched: true, playedLabel: null };
+    const stringNum = note.singleStringNum; // 1 = e, 6 = E
+    const fret = note.singleFret || 0;
+    const openIdx = 6 - stringNum; // 0 = E2, 5 = E4
+    const targetMidi = AudioEngine.OPEN_STRINGS_MIDI[openIdx] + fret;
+    const targetPc = targetMidi % 12;
+
+    // 1. Monofonní pitch kontrola
+    if (strum.pitch && strum.pitch.clarity >= 0.68) {
+      const midiDiff = Math.abs(strum.pitch.midi - targetMidi);
+      const pcMatch = ((strum.pitch.midi % 12) + 12) % 12 === targetPc;
+      if (midiDiff <= 1 || pcMatch) {
+        return { matched: true, playedLabel: strum.pitch.note };
+      }
+      return { matched: false, playedLabel: strum.pitch.note };
+    }
+
+    // 2. Fallback na spektrální přítomnost cílového tónu (pokud zní dozvuk předchozích strun)
+    if (strum.chordDetection && strum.chordDetection.features && strum.chordDetection.features.chromaDisplay) {
+      const strength = strum.chordDetection.features.chromaDisplay[targetPc] || 0;
+      if (strength >= 0.38) {
+        return { matched: true, playedLabel: AudioEngine.noteLabel(targetMidi, true) };
+      }
+    }
+    return { matched: false, playedLabel: null };
+  }
+
+  function evaluateMicNoteHit(note, hitSongTime, strum) {
+    delete note._pendingMic;
+    if (note.hit || note.judgement) return;
+
+    const { w, h } = getCanvasSize();
+    const hitLineX = Math.round(w * HIT_LINE_X_PERCENT);
+    const signedDt = hitSongTime - note.time;
+    const absDt = Math.abs(signedDt);
+    const isPerfectTiming = absDt <= MIC_PERFECT_WINDOW;
+
+    // 1. Ověření správnosti tónů / akordu
+    const isSingleString = note.singleStringNum != null;
+    let pitchMatched = false;
+    let playedLabel = null;
+
+    if (isSingleString) {
+      const res = evaluateSingleStringMicHit(note, strum);
+      pitchMatched = res.matched;
+      playedLabel = res.playedLabel;
+    } else if (typeof AudioEngine !== 'undefined') {
+      const ver = AudioEngine.verifyExpectedChord(note.chord, strum.chordDetection);
+      pitchMatched = ver.matched;
+      playedLabel = ver.playedChord;
+
+      // Pokud sustain snímek v 88ms byl ještě těsně v náběhu, zkontroluj i nejčerstvější chord z enginu
+      if (!pitchMatched) {
+        const latest = AudioEngine.getLatest();
+        if (latest && latest.chord) {
+          const ver2 = AudioEngine.verifyExpectedChord(note.chord, latest.chord);
+          if (ver2.matched) {
+            pitchMatched = true;
+            playedLabel = ver2.playedChord;
+          }
+        }
+      }
+    }
+
+    // 2. Pokud hráč zahrál špatný akord / tón
+    if (!pitchMatched) {
+      note.hit = true;
+      note.judgement = 'wrong_chord';
+      _missCount++;
+      _wrongChordCount++;
+      _combo = 0;
+      _mistakes.push({
+        chord: note.chord,
+        playedChord: playedLabel,
+        time: note.time,
+        type: 'wrong_chord',
+      });
+
+      const msg = isSingleString
+        ? (playedLabel ? `ŠPATNÝ TÓN (${playedLabel})` : 'NEČISTÝ TÓN')
+        : (playedLabel ? `ŠPATNÝ AKORD (${playedLabel} místo ${note.chord})` : `NEČISTÝ AKORD (${note.chord})`);
+      spawnFeedback(msg, '#EF4444', 19);
+      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#EF4444', spawn: performance.now() / 1000 });
+      return;
+    }
+
+    // 3. Ověření směru úderu (↓ / ↑) u plných akordových úderů
+    const expectedDir = note.direction;
+    const detectedDir = strum.direction;
+    const dirConf = strum.directionConfidence || 0;
+    const hasReliableDir = !isSingleString && (detectedDir === 'down' || detectedDir === 'up') && dirConf >= 0.34;
+    const dirMatched = hasReliableDir && detectedDir === expectedDir;
+    const dirClearlyWrong = !isSingleString && (detectedDir === 'down' || detectedDir === 'up') && detectedDir !== expectedDir && dirConf >= 0.44;
+
+    if (hasReliableDir) {
+      _dirEvaluatedCount++;
+      if (dirMatched) _rightDirCount++;
+      else if (dirClearlyWrong) _wrongDirCount++;
+    }
+
+    note.hit = true;
+    note.matchedDirection = dirMatched;
+
+    if (dirClearlyWrong) {
+      if (_strictDirection) {
+        note.judgement = 'wrong_dir';
+        _missCount++;
+        _combo = 0;
+        _mistakes.push({
+          chord: note.chord,
+          expectedDir,
+          detectedDir,
+          time: note.time,
+          type: 'wrong_dir',
+        });
+        spawnFeedback(`ŠPATNÝ SMĚR! (měl být ${note.arrow})`, '#F59E0B', 20);
+      } else {
+        note.judgement = 'good';
+        _goodCount++;
+        _combo++;
+        _score += 35 * (1 + Math.floor(_combo / 10));
+        spawnFeedback(`POZOR SMĚR! Měl být ${note.arrow}`, '#F59E0B', 19);
+      }
+      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#F59E0B', spawn: performance.now() / 1000 });
+      if (_combo > _maxCombo) _maxCombo = _combo;
+      return;
+    }
+
+    // 4. Správný akord + dobrý čas (+ případně potvrzený správný směr)
+    if (isPerfectTiming) {
+      note.judgement = 'perfect';
+      _perfectCount++;
+      _combo++;
+      const dirBonus = dirMatched ? 50 : 0;
+      _score += (100 + dirBonus) * (1 + Math.floor(_combo / 10));
+      const fbText = dirMatched
+        ? `PERFEKTNÍ SMĚR! ${note.chord} ${note.arrow}`
+        : `PERFEKTNÍ! ${note.chord}`;
+      spawnFeedback(fbText, '#10B981', 23);
+      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#10B981', spawn: performance.now() / 1000 });
+    } else {
+      note.judgement = 'good';
+      _goodCount++;
+      _combo++;
+      const dirBonus = dirMatched ? 25 : 0;
+      _score += (50 + dirBonus) * (1 + Math.floor(_combo / 10));
+      const timingHint = absDt > 0.17 ? (signedDt < 0 ? ' (brzy)' : ' (pozdě)') : '';
+      spawnFeedback(`DOBŘE! ${note.chord}${timingHint}`, '#38BDF8', 20);
+      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#38BDF8', spawn: performance.now() / 1000 });
+    }
+
+    if (_combo > _maxCombo) _maxCombo = _combo;
+  }
+
+  function subscribeMic() {
+    if (typeof AudioEngine === 'undefined') return;
+    unsubscribeMic();
+    _unsubMicFrame = AudioEngine.on('frame', handleMicFrame);
+    _unsubMicOnset = AudioEngine.on('onset', handleMicOnset);
+    _unsubMicStrum = AudioEngine.on('strum', handleMicStrum);
+    _unsubMicState = AudioEngine.on('state', (st) => {
+      if (!st.running && !st.starting) {
+        _micEnabled = false;
+      }
+      if (_onMicStateChange) _onMicStateChange(st);
+    });
+  }
+
+  function unsubscribeMic() {
+    if (_unsubMicFrame) { _unsubMicFrame(); _unsubMicFrame = null; }
+    if (_unsubMicOnset) { _unsubMicOnset(); _unsubMicOnset = null; }
+    if (_unsubMicStrum) { _unsubMicStrum(); _unsubMicStrum = null; }
+    if (_unsubMicState) { _unsubMicState(); _unsubMicState = null; }
+  }
+
+  async function enableMicrophone() {
+    if (typeof AudioEngine === 'undefined') return false;
+    subscribeMic();
+    updateMicRefractory();
+    const ok = await AudioEngine.start('song_player');
+    _micEnabled = !!ok;
+    if (_onMicStateChange) _onMicStateChange({ running: _micEnabled, starting: false });
+    return _micEnabled;
+  }
+
+  function disableMicrophone() {
+    _micEnabled = false;
+    _pendingMicNotes.forEach(p => { if (p.note) delete p.note._pendingMic; });
+    _pendingMicNotes = [];
+    _liveMicState = { rms: 0, heardChord: null, heardNote: null, heardConf: 0, lastDir: null, lastDirAt: 0 };
+    unsubscribeMic();
+    if (typeof AudioEngine !== 'undefined') {
+      AudioEngine.stop('song_player');
+    }
+    if (_onMicStateChange) _onMicStateChange({ running: false, starting: false });
+  }
+
+  async function toggleMicrophone() {
+    if (_micEnabled) {
+      disableMicrophone();
+      return false;
+    }
+    return await enableMicrophone();
+  }
+
+  function setStrictDirection(strict) {
+    _strictDirection = !!strict;
+  }
+
+  function setMicLatency(ms) {
+    if (typeof AudioEngine !== 'undefined') {
+      AudioEngine.setLatencyCompensation(ms);
+    }
+  }
+
+  function setOnMicStateChange(cb) {
+    _onMicStateChange = cb || null;
   }
 
   function spawnFeedback(text, color, size = 20) {
@@ -1042,6 +1502,11 @@ const SongPlayer = (() => {
     _perfectCount = 0;
     _goodCount = 0;
     _missCount = 0;
+    _wrongChordCount = 0;
+    _wrongDirCount = 0;
+    _rightDirCount = 0;
+    _dirEvaluatedCount = 0;
+    _pendingMicNotes = [];
     _mistakes = [];
     _feedbackQueue = [];
     _hitRipples = [];
@@ -1050,6 +1515,8 @@ const SongPlayer = (() => {
     _playing = true;
     _paused = false;
     _onFinish = onFinishCb || null;
+
+    updateMicRefractory();
 
     cacheHudEls();
     updateHTMLHUD();
@@ -1082,6 +1549,9 @@ const SongPlayer = (() => {
     const totalNotes = _noteTrack.length;
     const hitNotes = _perfectCount + _goodCount;
     const accuracy = totalNotes > 0 ? Math.round((hitNotes / totalNotes) * 100) : 0;
+    const directionAccuracy = _dirEvaluatedCount > 0
+      ? Math.round((_rightDirCount / _dirEvaluatedCount) * 100)
+      : null;
 
     const result = {
       song: _song,
@@ -1090,6 +1560,12 @@ const SongPlayer = (() => {
       perfectCount: _perfectCount,
       goodCount: _goodCount,
       missCount: _missCount,
+      wrongChordCount: _wrongChordCount,
+      wrongDirCount: _wrongDirCount,
+      rightDirCount: _rightDirCount,
+      dirEvaluatedCount: _dirEvaluatedCount,
+      directionAccuracy,
+      micEnabled: _micEnabled,
       maxCombo: _maxCombo,
       totalNotes,
       mistakes: [..._mistakes],
@@ -1148,6 +1624,7 @@ const SongPlayer = (() => {
   // ── Tempo & Metronome Controls ───────────────────────────────────────
   function setTempo(t) {
     _tempo = Math.max(0.25, Math.min(2.0, t));
+    updateMicRefractory();
   }
   function getTempo() { return _tempo; }
 
@@ -1223,6 +1700,7 @@ const SongPlayer = (() => {
   // ── Cleanup ──────────────────────────────────────────────────────────
   function destroy() {
     stopSong();
+    disableMicrophone();
     if (_resizeObserver) {
       _resizeObserver.disconnect();
       _resizeObserver = null;
@@ -1257,11 +1735,19 @@ const SongPlayer = (() => {
     getStrummingPattern,
     getStrummingPatterns,
     hitNote,
+    enableMicrophone,
+    disableMicrophone,
+    toggleMicrophone,
+    isMicEnabled: () => _micEnabled,
+    setStrictDirection,
+    setMicLatency,
+    setOnMicStateChange,
     getMistakes,
     clearMistakes,
     destroy,
     isPlaying: () => _playing,
     isPaused: () => _paused,
     getScore: () => _score,
+    _evaluateMicNoteHit: evaluateMicNoteHit,
   };
 })();

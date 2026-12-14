@@ -3675,10 +3675,76 @@ window.App = {
     SongPlayer.resizeCanvas();
     requestAnimationFrame(() => SongPlayer.resizeCanvas());
 
+    // Release Tuner microphone if it was running
+    if (typeof Tuner !== 'undefined' && typeof Tuner.stopMic === 'function') {
+      Tuner.stopMic();
+    }
+
+    // Bind SongPlayer mic state callback
+    if (typeof SongPlayer !== 'undefined' && typeof SongPlayer.setOnMicStateChange === 'function') {
+      SongPlayer.setOnMicStateChange((st) => this.updatePlayerMicUI(st));
+    }
+    this.updatePlayerMicUI({ running: SongPlayer.isMicEnabled ? SongPlayer.isMicEnabled() : false, starting: false });
+
     // Start playback
     SongPlayer.startSong(song, (result) => {
       this.showSongPlayerResults(result);
     });
+  },
+
+  async togglePlayerMic() {
+    if (typeof SongPlayer === 'undefined' || typeof SongPlayer.toggleMicrophone !== 'function') return;
+    const btn = document.getElementById('player-mic-toggle');
+    if (btn) btn.disabled = true;
+    this.updatePlayerMicUI({ running: false, starting: true });
+    try {
+      const active = await SongPlayer.toggleMicrophone();
+      this.updatePlayerMicUI({ running: active, starting: false });
+      if (active && window.UI && typeof window.UI.showToast === 'function') {
+        window.UI.showToast('🎤 Živá kytara zapnuta! Hraj akordy v rytmu a sleduj šipky ↓ / ↑.', 'success');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  updatePlayerMicUI(state = {}) {
+    const btn = document.getElementById('player-mic-toggle');
+    const lbl = document.getElementById('player-mic-label');
+    const keysLegend = document.getElementById('player-keys-legend');
+    const micBar = document.getElementById('player-mic-bar');
+
+    const running = !!state.running;
+    const starting = !!state.starting;
+
+    if (btn) {
+      btn.classList.toggle('is-live', running);
+      btn.classList.toggle('is-loading', starting);
+    }
+    if (lbl) {
+      lbl.textContent = starting ? 'Spouštím…' : (running ? 'Mikrofon: Živě' : 'Mikrofon: Vypnuto');
+    }
+    if (keysLegend) keysLegend.style.display = running ? 'none' : 'flex';
+    if (micBar) micBar.style.display = running ? 'flex' : 'none';
+
+    if (state.error && window.UI && typeof window.UI.showToast === 'function') {
+      window.UI.showToast(state.error, 'error');
+    }
+  },
+
+  setPlayerMicLatency(val) {
+    const ms = parseInt(val, 10) || 0;
+    if (typeof SongPlayer !== 'undefined' && typeof SongPlayer.setMicLatency === 'function') {
+      SongPlayer.setMicLatency(ms);
+    }
+    const lbl = document.getElementById('player-mic-latency-val');
+    if (lbl) lbl.textContent = `${ms} ms`;
+  },
+
+  setPlayerStrictDirection(strict) {
+    if (typeof SongPlayer !== 'undefined' && typeof SongPlayer.setStrictDirection === 'function') {
+      SongPlayer.setStrictDirection(!!strict);
+    }
   },
 
   closeSongPlayer() {
@@ -3847,6 +3913,9 @@ window.App = {
       if (result.maxCombo >= 4) {
         sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Plynulost hry:</strong> Šňůra ${result.maxCombo} úderů v tempu bez přerušení.</div></li>`;
       }
+      if (result.directionAccuracy != null && result.directionAccuracy >= 75) {
+        sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Směr úderů (↓ / ↑):</strong> ${result.directionAccuracy} % správně rozpoznaných úderů (${result.rightDirCount}/${result.dirEvaluatedCount}).</div></li>`;
+      }
       if (!sHtml) {
         sHtml = `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Hudební odvaha:</strong> Dokončil jsi celou skladbu až do konce!</div></li>`;
       }
@@ -3855,6 +3924,12 @@ window.App = {
 
     if (weaknessesEl) {
       let wHtml = '';
+      if (result.wrongChordCount > 0) {
+        wHtml += `<li><span style="color: #f87171; font-weight: 800;">🎸</span> <div><strong>Čistota akordů:</strong> ${result.wrongChordCount}× byl zachycen jiný nebo nečistý akord. Zkontroluj prsty v Atlasu akordů nebo v Ladičce (režim Akordy).</div></li>`;
+      }
+      if (result.wrongDirCount > 0) {
+        wHtml += `<li><span style="color: #fbbf24; font-weight: 800;">↕️</span> <div><strong>Směr pravé ruky:</strong> ${result.wrongDirCount}× úder opačným směrem (↓ / ↑). Hlídej kyvadlový pohyb zápěstí.</div></li>`;
+      }
       if (weakChords.length > 0) {
         wHtml += `<li><span style="color: #fbbf24; font-weight: 800;">⚠️</span> <div><strong>Problémové akordy:</strong> ${weakChords.map(c => `<code>${c.chord}</code> (${c.miss}× zmeškáno, ${c.accuracy} %)`).join(', ')}</div></li>`;
       }
@@ -3884,10 +3959,18 @@ window.App = {
 
     const breakdownEl = document.getElementById('results-breakdown');
     if (breakdownEl) {
+      const dirPart = (result.directionAccuracy != null)
+        ? `<span style="color: #a78bfa; margin-left: 1rem;">Směr ↓/↑: ${result.directionAccuracy} %</span>`
+        : '';
+      const wrongChordPart = (result.wrongChordCount > 0)
+        ? `<span style="color: #fbbf24; margin-left: 1rem;">Špatný akord: ${result.wrongChordCount}</span>`
+        : '';
       breakdownEl.innerHTML = `
         <span style="color: #34d399;">Perfektní: ${result.perfectCount}</span>
         <span style="color: #60a5fa; margin-left: 1rem;">Dobře: ${result.goodCount}</span>
         <span style="color: #f87171; margin-left: 1rem;">Mimo/Zmeškáno: ${result.missCount}</span>
+        ${wrongChordPart}
+        ${dirPart}
       `;
     }
 

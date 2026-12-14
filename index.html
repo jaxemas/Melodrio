@@ -401,6 +401,11 @@
               </div>
             </div>
 
+            <!-- Live Guitar Microphone Toggle (Phase 3) -->
+            <button type="button" class="btn btn-sm btn-ghost player-mic-toggle" id="player-mic-toggle" onclick="App.togglePlayerMic()" title="Zapnout/Vypnout živý odposlech kytary přes mikrofon">
+              <span class="player-mic-dot"></span> <span id="player-mic-label">Mikrofon: Vypnuto</span>
+            </button>
+
             <!-- Metronome Sound Toggle -->
             <button type="button" class="btn btn-sm btn-ghost" id="player-metro-toggle" onclick="App.togglePlayerMetronome()" title="Zapnout/Vypnout metronom">
               ⏱️ <span id="player-metro-label">Metronom</span>
@@ -430,13 +435,34 @@
 
         <!-- Bottom Controls & Key Legend -->
         <div class="song-player-footer">
-          <div class="player-keys-legend">
+          <div class="player-keys-legend" id="player-keys-legend">
             <span class="key-pill"><kbd>Mezerník</kbd> Úder (strum)</span>
             <span class="key-pill"><kbd>↓ / J</kbd> Úder dolů</span>
             <span class="key-pill"><kbd>↑ / K</kbd> Úder nahoru</span>
             <span class="key-pill"><kbd>1</kbd>–<kbd>6</kbd> Struny</span>
             <span class="key-pill"><kbd>P</kbd> Pauza</span>
             <span class="key-pill"><kbd>Esc</kbd> Konec</span>
+          </div>
+
+          <!-- Live Mic Telemetry & Calibration Bar (visible when mic is active) -->
+          <div class="player-mic-bar" id="player-mic-bar" style="display: none;">
+            <div class="player-mic-live-readout">
+              <span class="player-mic-live-label">🎤 Slyším:</span>
+              <span class="player-mic-heard" id="player-mic-heard">–</span>
+              <span class="player-mic-dir" id="player-mic-dir"></span>
+            </div>
+            <div class="player-mic-meter" title="Úroveň signálu mikrofonu">
+              <div class="player-mic-meter-fill" id="player-mic-meter-fill" style="width: 0%;"></div>
+            </div>
+            <label class="player-mic-cal" title="Kompenzace zpoždění mikrofonu">
+              <span>Latence:</span>
+              <input type="range" id="player-mic-latency" min="-100" max="160" step="10" value="50" oninput="App.setPlayerMicLatency(this.value)">
+              <span id="player-mic-latency-val">50 ms</span>
+            </label>
+            <label class="player-mic-strict" title="Pokud je zapnuto, jasně opačný směr úderu přeruší kombo">
+              <input type="checkbox" id="player-mic-strict-dir" onchange="App.setPlayerStrictDirection(this.checked)">
+              <span>Přísný směr ↓/↑</span>
+            </label>
           </div>
 
           <div class="player-actions">
@@ -620,7 +646,8 @@
   <script src="js/lessons_stage6.js"></script>
   <script src="js/lessons_data.js"></script>
   <script src="js/lessons.js"></script>
-    <script src="js/audio_synth.js"></script>
+  <script src="js/audio_synth.js"></script>
+  <script src="js/audio_engine.js"></script>
   <script src="js/song_player.js"></script>
   <script src="js/practice.js"></script>
   <script src="js/tuner.js"></script>

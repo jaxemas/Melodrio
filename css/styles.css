@@ -1846,13 +1846,15 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .song-player-header {
-  padding: 0.55rem 1.5rem;
+  padding: 0.5rem 1rem;
   background: rgba(15, 23, 42, 0.96);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  row-gap: 0.45rem;
+  column-gap: 0.75rem;
   z-index: 10;
   min-height: 54px;
 }
@@ -1860,14 +1862,17 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .player-left-group {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  flex-shrink: 0;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .player-song-title-wrap {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .player-song-title-wrap .player-badge {
@@ -1880,15 +1885,15 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .player-song-title-wrap h2 {
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 900;
   color: #F8FAFC;
   margin: 0;
-  line-height: 1;
+  line-height: 1.1;
 }
 
 .player-song-title-wrap .player-sub {
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   color: #94A3B8;
   border-left: 1px solid rgba(255, 255, 255, 0.15);
   padding-left: 0.5rem;
@@ -1898,9 +1903,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1;
-  min-width: 140px;
-  max-width: 260px;
+  flex: 1 1 130px;
+  min-width: 110px;
+  max-width: 220px;
 }
 
 .player-progress-wrap {
@@ -1937,8 +1942,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .player-right-group {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .player-stat-pill {
@@ -4246,7 +4251,389 @@ input[type="range"]::-webkit-slider-thumb:hover {
   .tuner-bigband { margin: 0 -0.75rem; height: 128px; }
   .tuner-bigband-note { font-size: 5.5rem; }
   .tuner-strings { grid-template-columns: repeat(3, 1fr); }
+  .tuner-chords-grid { grid-template-columns: repeat(3, 1fr); }
   .tuner-history-box { height: 70px; }
   .tuner-banner { padding: 0.7rem 0.85rem; }
   .tuner-banner-sub { display: none; }
+}
+
+/* ==========================================================================
+   PHASE 3: TUNER CHORD RECOGNITION MODE & SONG PLAYER LIVE MIC HUD
+   ========================================================================== */
+.tuner-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.32rem;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tuner-mode-tab {
+  padding: 0.62rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94A3B8;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tuner-mode-tab:hover {
+  color: #E2E8F0;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tuner-mode-tab.is-active {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.35), rgba(16, 185, 129, 0.22));
+  border-color: rgba(129, 140, 248, 0.55);
+  color: #F8FAFC;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.22);
+}
+
+.tuner-top-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tuner-level-meter {
+  width: 78px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tuner-level-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10B981, #66FF5C, #F59E0B);
+  border-radius: 9999px;
+  transition: width 0.06s linear;
+}
+
+.tuner-chord-panel {
+  padding-top: 0.75rem;
+}
+
+.tuner-chord-hero {
+  border-radius: 16px;
+  padding: 1.5rem 1.25rem 1.15rem 1.25rem;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(11, 21, 35, 0.75);
+  transition: border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+}
+
+.tuner-chord-hero.is-detected {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.14), rgba(11, 21, 35, 0.88));
+}
+
+.tuner-chord-hero.is-match {
+  border-color: rgba(102, 255, 92, 0.7);
+  background: linear-gradient(180deg, rgba(102, 255, 92, 0.18), rgba(11, 21, 35, 0.88));
+  box-shadow: 0 0 28px rgba(102, 255, 92, 0.18);
+}
+
+.tuner-chord-hero.is-mismatch {
+  border-color: rgba(240, 82, 82, 0.55);
+  background: linear-gradient(180deg, rgba(240, 82, 82, 0.14), rgba(11, 21, 35, 0.88));
+}
+
+.tuner-chord-main {
+  font-size: clamp(3.6rem, 11vw, 5.2rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #F8FAFC;
+  letter-spacing: -0.02em;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+
+.tuner-chord-hero.is-match .tuner-chord-main {
+  color: #66FF5CF2;
+}
+
+.tuner-chord-conf {
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #94A3B8;
+}
+
+.tuner-chord-meta-row {
+  margin-top: 0.95rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.tuner-chord-candidates {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tuner-cand-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.22rem 0.55rem;
+  border-radius: 9999px;
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94A3B8;
+}
+
+.tuner-cand-pill.is-top {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #E0F2FE;
+}
+
+.tuner-strum-badge {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 0.24rem 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.8);
+  color: #94A3B8;
+}
+
+.tuner-strum-badge.is-down {
+  border-color: rgba(16, 185, 129, 0.6);
+  background: rgba(16, 185, 129, 0.18);
+  color: #34D399;
+}
+
+.tuner-strum-badge.is-up {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(56, 189, 248, 0.18);
+  color: #38BDF8;
+}
+
+.tuner-chroma-section {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  background: #0B1523;
+  border: 1px solid rgba(127, 169, 230, 0.14);
+}
+
+.tuner-chroma-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8FA3BF;
+}
+
+.tuner-chroma-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.68rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.tuner-chroma-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.tuner-chroma-legend .dot-chord { background: #66FF5C; }
+.tuner-chroma-legend .dot-wrong { background: #F05252; }
+
+.tuner-chroma-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 0.35rem;
+  align-items: end;
+}
+
+.tuner-chroma-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.tuner-chroma-bar-wrap {
+  width: 100%;
+  height: 68px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 2px;
+}
+
+.tuner-chroma-fill {
+  width: 100%;
+  border-radius: 4px;
+  background: #7FA9E6;
+  transition: height 0.08s ease-out, background 0.15s ease;
+}
+
+.tuner-chroma-cell.is-chord-tone .tuner-chroma-bar-wrap {
+  border-color: rgba(102, 255, 92, 0.45);
+}
+
+.tuner-chroma-cell.is-chord-tone .tuner-chroma-fill {
+  background: linear-gradient(180deg, #66FF5C, #10B981);
+}
+
+.tuner-chroma-cell.is-wrong-tone .tuner-chroma-fill {
+  background: linear-gradient(180deg, #F87171, #EF4444);
+}
+
+.tuner-chroma-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #8FA3BF;
+}
+
+.tuner-chroma-cell.is-chord-tone .tuner-chroma-label {
+  color: #66FF5C;
+}
+
+.tuner-chroma-cell.is-sounding .tuner-chroma-label {
+  color: #F8FAFC;
+}
+
+.tuner-chords-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.45rem;
+}
+
+.tuner-chord-chip {
+  padding: 0.5rem 0.25rem;
+}
+
+/* Song Player Microphone Controls */
+.player-mic-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 8px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+
+.player-mic-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748B;
+  display: inline-block;
+}
+
+.player-mic-toggle.is-live {
+  background: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(102, 255, 92, 0.65) !important;
+  color: #66FF5CF2 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.28);
+}
+
+.player-mic-toggle.is-live .player-mic-dot {
+  background: #66FF5C;
+  box-shadow: 0 0 8px #66FF5C;
+  animation: tunerMicPulse 1.3s ease-in-out infinite;
+}
+
+.player-mic-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: #CBD5E1;
+}
+
+.player-mic-live-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(102, 255, 92, 0.35);
+}
+
+.player-mic-live-label {
+  color: #94A3B8;
+  font-weight: 700;
+}
+
+.player-mic-heard {
+  font-weight: 900;
+  color: #66FF5C;
+  min-width: 28px;
+  text-align: center;
+}
+
+.player-mic-dir {
+  font-weight: 800;
+  font-size: 0.76rem;
+}
+
+.player-mic-dir.is-down { color: #34D399; }
+.player-mic-dir.is-up { color: #38BDF8; }
+
+.player-mic-meter {
+  width: 72px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.player-mic-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10B981, #66FF5C, #F59E0B);
+  transition: width 0.06s linear;
+}
+
+.player-mic-cal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #94A3B8;
+}
+
+.player-mic-cal input[type="range"] {
+  width: 78px;
+  accent-color: #10B981;
+}
+
+.player-mic-strict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #CBD5E1;
+  cursor: pointer;
 }

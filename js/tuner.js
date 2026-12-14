@@ -1,13 +1,13 @@
 /**
- * Melodrio — Live chromatic tuner
+ * Melodrio — Live Chromatic Tuner & Polyphonic Chord Recognizer
  * ---------------------------------------------------------------
- * Mikrofonní ladička s detekcí výšky tónu v reálném čase.
- * Vizuální styl je inspirovaný mobilními ladičkami (Soundcorset):
- *  - velký obloukový ukazatel v centech (-50 … +50)
- *  - zelené pásmo přesného naladění
- *  - velký název tónu + frekvence v Hz
- *  - historie vyladění (kolísání v centech)
- *  - volitelné zacílení na konkrétní strunu (E-A-D-G-H-E)
+ * Mikrofonní ladička s dvěma režimy napojenými na sdílený AudioEngine:
+ *  1. Ladění strun (1 tón): obloukový ukazatel v centech (-50 … +50),
+ *     zelené pásmo přesného naladění, historie kolísání, zacílení struny (E-A-D-G-H-E),
+ *     ochrana proti oktávovým skokům na hlubokém E2.
+ *  2. Rozpoznávání akordů (více tónů najednou): polyfonní 12tónový chromagram,
+ *     rozpoznání všech akordů knihovny (včetně dur/moll/7/sus/barré), detekce
+ *     basového tónu, cílený test čistoty akordu a detekce směru úderu (↓ / ↑).
  */
 
 const Tuner = (() => {
@@ -24,21 +24,20 @@ const Tuner = (() => {
     { num: 1, name: 'E', octave: 4, midi: 64, freq: 329.63, label: 'E4' }
   ];
 
+  const QUICK_CHORDS = ['Em', 'Am', 'Dm', 'C', 'G', 'D', 'E', 'A', 'F', 'B7', 'Em7', 'Cadd9'];
+
   const IN_TUNE_CENTS = 5;
   const CLOSE_CENTS = 15;
   const GAUGE_MAX_CENTS = 50;
-  const MIN_RMS = 0.015;          // základní práh ticha
-  const MIN_CLARITY = 0.75;       // míra periodicity (0–1) – šum má obvykle mnohem méně
-  const NOISE_FLOOR_FACTOR = 2.2; // signál musí být znatelně nad šumovým dnem
-  const MAX_GATE_RMS = 0.08;      // strop adaptivního prahu
-  const DETECT_INTERVAL = 70;     // ms mezi jednotlivými detekcemi
-  const NOTE_START_FRAMES = 2;    // kolik shodných detekcí potvrdí první tón
-  const NOTE_SWITCH_FRAMES = 4;   // kolik shodných detekcí potvrdí změnu tónu
-  const NOTE_HYSTERESIS_CENTS = 58; // blízko hranice tónu zůstane předchozí tón
-  const FREQ_SMOOTHING = 0.35;    // vyhlazení frekvence mezi detekcemi
-  const SIGNAL_HOLD_MS = 850;     // jak dlouho držet poslední tón po doznění
+  const MIN_CLARITY = 0.72;
+  const NOTE_START_FRAMES = 2;
+  const NOTE_SWITCH_FRAMES = 3;
+  const NOTE_HYSTERESIS_CENTS = 58;
+  const FREQ_SMOOTHING = 0.36;
+  const SIGNAL_HOLD_MS = 850;
+  const CHORD_HOLD_MS = 1400;
   const HISTORY_LEN = 170;
-  const HISTORY_RANGE = 50;       // ± centy v grafu
+  const HISTORY_RANGE = 50;
 
   const COLORS = {
     green: '#66FF5CF2',
@@ -68,39 +67,48 @@ const Tuner = (() => {
   let _histH = 0;
   let _dpr = 1;
 
-  // ── Audio / detection state ────────────────────────────────────────
-  let _audioCtx = null;
-  let _analyser = null;
-  let _stream = null;
-  let _source = null;
-  let _timeBuf = null;
-  let _centered = null;
-  let _nsdfBuf = null;
+  // ── Mode & Engine subscriptions ────────────────────────────────────
+  let _mode = 'note'; // 'note' | 'chord'
+  let _unsubFrame = null;
+  let _unsubStrum = null;
+  let _unsubState = null;
 
   let _running = false;
   let _starting = false;
   let _raf = 0;
   let _lastFrame = 0;
-  let _lastDetect = 0;
   let _lastSignalAt = 0;
-  let _noiseFloor = 0.004;
-  let _frameRms = 0;
   let _freqSmooth = 0;
   let _pendingMidi = null;
   let _pendingFrames = 0;
 
-  let _target = null;             // vybraná struna (nebo null = auto)
+  // Monophonic tuner state
+  let _target = null;
   let _hasSignal = false;
   let _freq = 0;
-  let _cents = 0;                 // centy vůči referenci
-  let _displayCents = 0;          // vyhlazená hodnota pro ručičku
+  let _cents = 0;
+  let _displayCents = 0;
   let _detectedMidi = null;
   let _noteMidi = null;
   let _clarity = 0;
-
+  let _inputRms = 0;
   let _history = [];
-  let _statusText = '';
   let _readoutCache = { note: '', freq: '', cents: '', status: '', band: '' };
+
+  // Polyphonic chord recognition state
+  let _targetChord = null; // null = AUTO, or chord name e.g. 'Em'
+  let _detectedChord = null;
+  let _chordConfidence = 0;
+  let _chordCandidates = [];
+  let _chromaDisplay = new Float32Array(12);
+  let _activePitchClasses = [];
+  let _bassPc = -1;
+  let _lastChordAt = 0;
+  let _chordVoteBuf = []; // temporal majority vote for rock-solid display
+  let _lastStrumDir = null;
+  let _lastStrumConf = 0;
+  let _lastStrumAt = 0;
+  let _chordMatchVerified = false;
 
   let _refOsc = null;
   let _refGain = null;
@@ -127,110 +135,12 @@ const Tuner = (() => {
     return Math.max(min, Math.min(max, v));
   }
 
-  // Zarovnání na fyzické pixely = ostrý text i při pohybu.
   function snap(v) {
     return Math.round(v * _dpr) / _dpr;
   }
 
   function setText(el, text) {
     if (el && el.textContent !== text) el.textContent = text;
-  }
-
-  // ── Pitch detection (normalizovaná autokorelace / NSDF) ────────────
-  /**
-   * Vrací { freq, clarity } nebo null, pokud signál není periodický.
-   * @param {Float32Array} buf časová doména
-   * @param {number} sampleRate
-   */
-  function detectPitch(buf, sampleRate) {
-    const n = buf.length;
-    if (!n) return null;
-
-    // DC offset + RMS
-    let mean = 0;
-    for (let i = 0; i < n; i++) mean += buf[i];
-    mean /= n;
-
-    if (!_centered || _centered.length !== n) _centered = new Float32Array(n);
-    const x = _centered;
-
-    let rms = 0;
-    for (let i = 0; i < n; i++) {
-      const v = buf[i] - mean;
-      x[i] = v;
-      rms += v * v;
-    }
-    rms = Math.sqrt(rms / n);
-    _frameRms = rms;
-    if (rms < MIN_RMS) return null;
-
-    const minFreq = 70;
-    const maxFreq = 1400;
-    const minLag = Math.max(2, Math.floor(sampleRate / maxFreq));
-    const maxLag = Math.min(n - 3, Math.ceil(sampleRate / minFreq));
-    if (maxLag <= minLag) return null;
-
-    // Normalized square difference function
-    if (!_nsdfBuf || _nsdfBuf.length < maxLag + 2) _nsdfBuf = new Float32Array(maxLag + 2);
-    const nsdf = _nsdfBuf;
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let acf = 0;
-      let energy = 0;
-      const limit = n - lag;
-      for (let i = 0; i < limit; i++) {
-        const a = x[i];
-        const b = x[i + lag];
-        acf += a * b;
-        energy += a * a + b * b;
-      }
-      nsdf[lag] = energy > 1e-12 ? (2 * acf) / energy : 0;
-    }
-
-    // Globální maximum (skutečná perioda dává nejvyšší hodnotu)
-    let maxVal = 0;
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      if (nsdf[lag] > maxVal) maxVal = nsdf[lag];
-    }
-    if (maxVal < MIN_CLARITY) return null;
-
-    // Nejdřívější lokální maximum blízké globálnímu → zamezení oktávovým chybám
-    const cutoff = maxVal * 0.9;
-    let bestLag = -1;
-    for (let lag = minLag + 1; lag < maxLag; lag++) {
-      if (nsdf[lag] >= cutoff && nsdf[lag] >= nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1]) {
-        bestLag = lag;
-        break;
-      }
-    }
-    if (bestLag < 0) return null;
-
-    // Parabolická interpolace vrcholu
-    const y1 = nsdf[bestLag - 1];
-    const y2 = nsdf[bestLag];
-    const y3 = nsdf[bestLag + 1];
-    const denom = y1 - 2 * y2 + y3;
-    const shift = Math.abs(denom) > 1e-9 ? 0.5 * (y1 - y3) / denom : 0;
-    const period = bestLag + clamp(shift, -0.7, 0.7);
-    const freq = sampleRate / period;
-
-    if (!isFinite(freq) || freq < minFreq || freq > maxFreq) return null;
-    return { freq, clarity: y2, rms };
-  }
-
-  // Adaptivní šumové dno: učí se z tichých/neperiodických snímků, aby ladička
-  // nebrala slabý šum jako tón. Když hraje potvrzený tón, práh se nezvyšuje.
-  function updateNoiseFloor(rms, confident) {
-    if (!isFinite(rms) || rms <= 0) return;
-    if (confident) {
-      if (rms < _noiseFloor) _noiseFloor += (rms - _noiseFloor) * 0.05;
-    } else {
-      _noiseFloor += (rms - _noiseFloor) * 0.06;
-    }
-    _noiseFloor = clamp(_noiseFloor, 0.0015, 0.04);
-  }
-
-  function signalGateRms() {
-    return Math.min(MAX_GATE_RMS, Math.max(MIN_RMS, _noiseFloor * NOISE_FLOOR_FACTOR));
   }
 
   function resetDetectionState() {
@@ -241,12 +151,148 @@ const Tuner = (() => {
     _detectedMidi = null;
     _noteMidi = _target ? _target.midi : null;
     _clarity = 0;
-    _noiseFloor = 0.004;
-    _frameRms = 0;
+    _inputRms = 0;
     _freqSmooth = 0;
     _pendingMidi = null;
     _pendingFrames = 0;
     _history = [];
+
+    _detectedChord = null;
+    _chordConfidence = 0;
+    _chordCandidates = [];
+    _chromaDisplay = new Float32Array(12);
+    _activePitchClasses = [];
+    _bassPc = -1;
+    _lastChordAt = 0;
+    _chordVoteBuf = [];
+    _lastStrumDir = null;
+    _lastStrumConf = 0;
+    _lastStrumAt = 0;
+    _chordMatchVerified = false;
+  }
+
+  // ── Engine Frame & Strum Handlers ──────────────────────────────────
+  function handleEngineState(state) {
+    _running = !!state.running;
+    _starting = !!state.starting;
+    if (state.error) {
+      setStatusError(state.error);
+    }
+    updateMicUI();
+    if (!_running && !_starting) {
+      resetDetectionState();
+      _readoutCache = { note: '', freq: '', cents: '', status: '', band: '' };
+      updateReadouts(true);
+      updateChordUI();
+      drawGauge();
+      drawHistory();
+    } else if (_running) {
+      _lastFrame = 0;
+      _lastSignalAt = performance.now();
+      if (!_raf) _raf = requestAnimationFrame(loop);
+    }
+  }
+
+  function handleEngineFrame(frame) {
+    if (!_running) return;
+    const now = frame.timestamp || performance.now();
+    _inputRms = frame.fastRms || frame.rms || 0;
+
+    // 1. Monophonic pitch update
+    const p = frame.pitch;
+    if (p && p.clarity >= MIN_CLARITY) {
+      _lastSignalAt = now;
+      applyDetection(p, now);
+    } else {
+      _pendingMidi = null;
+      _pendingFrames = 0;
+      if (now - _lastSignalAt > SIGNAL_HOLD_MS) {
+        _hasSignal = false;
+        _freqSmooth = 0;
+      }
+    }
+
+    // 2. Polyphonic chord update
+    const c = frame.chord;
+    if (c && c.features) {
+      // Smooth chroma display bars for responsive but non-flickering animation
+      const src = c.features.chromaDisplay;
+      for (let i = 0; i < 12; i++) {
+        const targetVal = src ? (src[i] || 0) : 0;
+        _chromaDisplay[i] = _chromaDisplay[i] * 0.45 + targetVal * 0.55;
+      }
+      _activePitchClasses = c.features.activePitchClasses || [];
+      _bassPc = c.features.bassPc != null ? c.features.bassPc : -1;
+
+      if (c.chord && c.confidence >= 0.48) {
+        _lastChordAt = now;
+        _chordVoteBuf.push({ chord: c.chord, conf: c.confidence, at: now });
+        // Keep last 4 readings (~200 ms)
+        while (_chordVoteBuf.length > 4) _chordVoteBuf.shift();
+
+        // Weighted majority vote across recent frames
+        const tally = {};
+        let bestName = c.chord;
+        let bestWeight = -1;
+        for (const v of _chordVoteBuf) {
+          if (now - v.at > 450) continue;
+          tally[v.chord] = (tally[v.chord] || 0) + v.conf;
+          if (tally[v.chord] > bestWeight) {
+            bestWeight = tally[v.chord];
+            bestName = v.chord;
+          }
+        }
+
+        _detectedChord = bestName;
+        _chordConfidence = c.confidence;
+        _chordCandidates = c.candidates || [];
+
+        if (_targetChord && typeof AudioEngine !== 'undefined') {
+          const ver = AudioEngine.verifyExpectedChord(_targetChord, c);
+          _chordMatchVerified = ver.matched;
+        } else {
+          _chordMatchVerified = false;
+        }
+      } else if (now - _lastChordAt > CHORD_HOLD_MS) {
+        _detectedChord = null;
+        _chordConfidence = 0;
+        _chordCandidates = [];
+        _chordVoteBuf = [];
+        _chordMatchVerified = false;
+      }
+    }
+  }
+
+  function handleEngineStrum(strum) {
+    if (!_running || !strum) return;
+    _lastStrumAt = strum.evaluatedAt || performance.now();
+    _lastStrumDir = strum.direction || 'unknown';
+    _lastStrumConf = strum.directionConfidence || 0;
+
+    // Pokud úder vrátil jasný akord v čistém sustainu, okamžitě jej promítni
+    if (strum.chord && strum.chordConfidence >= 0.50) {
+      _detectedChord = strum.chord;
+      _chordConfidence = strum.chordConfidence;
+      _chordCandidates = (strum.chordDetection && strum.chordDetection.candidates) || _chordCandidates;
+      _lastChordAt = _lastStrumAt;
+      if (_targetChord && typeof AudioEngine !== 'undefined' && strum.chordDetection) {
+        _chordMatchVerified = AudioEngine.verifyExpectedChord(_targetChord, strum.chordDetection).matched;
+      }
+    }
+  }
+
+  function subscribeEngine() {
+    if (typeof AudioEngine === 'undefined') return;
+    unsubscribeEngine();
+    _unsubFrame = AudioEngine.on('frame', handleEngineFrame);
+    _unsubStrum = AudioEngine.on('strum', handleEngineStrum);
+    _unsubState = AudioEngine.on('state', handleEngineState);
+  }
+
+  function unsubscribeEngine() {
+    if (_unsubFrame) { _unsubFrame(); _unsubFrame = null; }
+    if (_unsubStrum) { _unsubStrum(); _unsubStrum = null; }
+    if (_unsubState) { _unsubState(); _unsubState = null; }
   }
 
   // ── Rendering: gauge ───────────────────────────────────────────────
@@ -255,45 +301,50 @@ const Tuner = (() => {
 
     if (_gauge && _gauge.parentElement) {
       const r = _gauge.parentElement.getBoundingClientRect();
-      _gaugeW = Math.max(200, Math.round(r.width));
-      _gaugeH = Math.max(180, Math.round(r.height));
-      const bw = Math.max(1, Math.round(_gaugeW * _dpr));
-      const bh = Math.max(1, Math.round(_gaugeH * _dpr));
-      if (_gauge.width !== bw || _gauge.height !== bh) {
-        _gauge.width = bw;
-        _gauge.height = bh;
+      if (r.width > 10 && r.height > 10) {
+        _gaugeW = Math.max(200, Math.round(r.width));
+        _gaugeH = Math.max(180, Math.round(r.height));
+        const bw = Math.max(1, Math.round(_gaugeW * _dpr));
+        const bh = Math.max(1, Math.round(_gaugeH * _dpr));
+        if (_gauge.width !== bw || _gauge.height !== bh) {
+          _gauge.width = bw;
+          _gauge.height = bh;
+        }
+        _gCtx = _gauge.getContext('2d');
+        _gCtx.setTransform(bw / _gaugeW, 0, 0, bh / _gaugeH, 0, 0);
       }
-      _gCtx = _gauge.getContext('2d');
-      _gCtx.setTransform(bw / _gaugeW, 0, 0, bh / _gaugeH, 0, 0);
     }
 
     if (_historyCanvas && _historyCanvas.parentElement) {
       const r = _historyCanvas.parentElement.getBoundingClientRect();
-      _histW = Math.max(160, Math.round(r.width));
-      _histH = Math.max(48, Math.round(_historyCanvas.getBoundingClientRect().height || 76));
-      const bw = Math.max(1, Math.round(_histW * _dpr));
-      const bh = Math.max(1, Math.round(_histH * _dpr));
-      if (_historyCanvas.width !== bw || _historyCanvas.height !== bh) {
-        _historyCanvas.width = bw;
-        _historyCanvas.height = bh;
+      if (r.width > 10) {
+        _histW = Math.max(160, Math.round(r.width));
+        _histH = Math.max(48, Math.round(_historyCanvas.getBoundingClientRect().height || 76));
+        const bw = Math.max(1, Math.round(_histW * _dpr));
+        const bh = Math.max(1, Math.round(_histH * _dpr));
+        if (_historyCanvas.width !== bw || _historyCanvas.height !== bh) {
+          _historyCanvas.width = bw;
+          _historyCanvas.height = bh;
+        }
+        _hCtx = _historyCanvas.getContext('2d');
+        _hCtx.setTransform(bw / _histW, 0, 0, bh / _histH, 0, 0);
       }
-      _hCtx = _historyCanvas.getContext('2d');
-      _hCtx.setTransform(bw / _histW, 0, 0, bh / _histH, 0, 0);
     }
   }
 
   function drawGauge() {
-    if (!_gCtx) return;
+    if (!_gCtx || _mode !== 'note') return;
     const ctx = _gCtx;
     const w = _gaugeW;
     const h = _gaugeH;
+    if (w <= 0 || h <= 0) return;
 
     ctx.clearRect(0, 0, w, h);
 
     const cx = w / 2;
     const cy = h * 0.74;
     const R = Math.min(w * 0.43, h * 0.62);
-    const span = Math.PI * 0.78; // 140°
+    const span = Math.PI * 0.78;
     const angleFor = (c) => -Math.PI / 2 + (clamp(c, -GAUGE_MAX_CENTS, GAUGE_MAX_CENTS) / GAUGE_MAX_CENTS) * (span / 2);
 
     const inTune = _hasSignal && Math.abs(_cents) <= IN_TUNE_CENTS;
@@ -302,7 +353,6 @@ const Tuner = (() => {
       ? 'rgba(143, 163, 191, 0.55)'
       : inTune ? COLORS.green : close ? COLORS.amber : COLORS.red;
 
-    // Základní oblouk
     ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
     ctx.lineWidth = 3;
@@ -310,7 +360,6 @@ const Tuner = (() => {
     ctx.arc(cx, cy, R, angleFor(-GAUGE_MAX_CENTS), angleFor(GAUGE_MAX_CENTS));
     ctx.stroke();
 
-    // Zelený klín v pásmu ±10 centů
     const wedge = ctx.createRadialGradient(cx, cy, R * 0.18, cx, cy, R);
     wedge.addColorStop(0, 'rgba(102, 255, 92, 0)');
     wedge.addColorStop(1, 'rgba(102, 255, 92, 0.12)');
@@ -321,7 +370,6 @@ const Tuner = (() => {
     ctx.closePath();
     ctx.fill();
 
-    // Zvýrazněný zelený oblouk v pásmu ±10 centů
     ctx.save();
     ctx.strokeStyle = COLORS.green;
     ctx.lineWidth = 6;
@@ -333,7 +381,6 @@ const Tuner = (() => {
     ctx.stroke();
     ctx.restore();
 
-    // Dílky + popisky
     for (let c = -GAUGE_MAX_CENTS; c <= GAUGE_MAX_CENTS; c++) {
       const ang = angleFor(c);
       const isMajor = c % 10 === 0;
@@ -368,7 +415,6 @@ const Tuner = (() => {
       }
     }
 
-    // Ručička
     const needleAngle = angleFor(_displayCents);
     const innerR = Math.max(18, R * 0.12);
     const outerR = R - 6;
@@ -384,7 +430,6 @@ const Tuner = (() => {
     ctx.stroke();
     ctx.restore();
 
-    // Středový terč
     const pivotR = Math.max(17, R * 0.115);
     ctx.beginPath();
     ctx.arc(cx, cy, pivotR, 0, Math.PI * 2);
@@ -395,7 +440,6 @@ const Tuner = (() => {
     ctx.stroke();
 
     if (inTune) {
-      // Fajfka v terči
       ctx.strokeStyle = '#1A2408';
       ctx.lineWidth = Math.max(2.5, pivotR * 0.16);
       ctx.lineCap = 'round';
@@ -407,7 +451,6 @@ const Tuner = (() => {
       ctx.stroke();
     }
 
-    // Cents box (vpravo od terče)
     const boxW = Math.max(70, R * 0.34);
     const boxH = Math.max(42, R * 0.24);
     const boxX = cx + R * 0.52;
@@ -431,7 +474,6 @@ const Tuner = (() => {
     ctx.textBaseline = 'middle';
     ctx.fillText(centsText, boxX + boxW / 2, boxY + boxH / 2 + 1);
 
-    // Stavový text uvnitř oblouku
     const statusY = cy - R * 0.30;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -463,12 +505,13 @@ const Tuner = (() => {
   }
 
   function drawHistory() {
-    if (!_hCtx) return;
+    if (!_hCtx || _mode !== 'note') return;
     const ctx = _hCtx;
     const w = _histW;
     const h = _histH;
-    ctx.clearRect(0, 0, w, h);
+    if (w <= 0 || h <= 0) return;
 
+    ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#0B1523';
     ctx.fillRect(0, 0, w, h);
 
@@ -478,11 +521,9 @@ const Tuner = (() => {
     const midY = h / 2;
     const mapY = (c) => midY - (clamp(c, -HISTORY_RANGE, HISTORY_RANGE) / HISTORY_RANGE) * (h / 2 - 12);
 
-    // Pásmo ±10 centů
     ctx.fillStyle = 'rgba(102, 255, 92, 0.10)';
     ctx.fillRect(plotLeft, mapY(10), plotW, mapY(-10) - mapY(10));
 
-    // Mřížka
     ctx.lineWidth = 1;
     for (let c = -40; c <= 40; c += 20) {
       const y = snap(mapY(c));
@@ -500,7 +541,6 @@ const Tuner = (() => {
       ctx.stroke();
     }
 
-    // Popisky centů vlevo
     ctx.fillStyle = 'rgba(143, 163, 191, 0.65)';
     ctx.font = '700 9px Inter, "Segoe UI", sans-serif';
     ctx.textAlign = 'left';
@@ -557,6 +597,13 @@ const Tuner = (() => {
 
   function updateReadouts(force = false) {
     const els = _els;
+
+    // Input level meter (společný pro oba režimy)
+    if (els.levelFill) {
+      const pct = _running ? clamp(Math.round(Math.pow(_inputRms * 10, 0.72) * 100), 0, 100) : 0;
+      els.levelFill.style.width = `${pct}%`;
+    }
+
     if (!els.noteName) return;
 
     const displayMidi = _noteMidi != null ? _noteMidi : (_target ? _target.midi : null);
@@ -583,7 +630,6 @@ const Tuner = (() => {
       setText(els.status, status);
     }
 
-    // Velký pruh s názvem tónu
     let band = 'idle';
     if (_hasSignal) {
       const abs = Math.abs(_cents);
@@ -597,12 +643,10 @@ const Tuner = (() => {
       }
     }
 
-    // Aktivní cíl / zvýraznění struny
     const activeString = _target ? _target.num : (() => {
       if (!_hasSignal || _noteMidi == null) return null;
       const match = STRINGS.find(s => s.midi === _noteMidi);
       if (match) return match.num;
-      // vezmi strunu se stejnou třídou tónu (např. E2 vs E4)
       const pitchClass = ((_noteMidi % 12) + 12) % 12;
       const sameClass = STRINGS.find(s => ((s.midi % 12) + 12) % 12 === pitchClass);
       return sameClass ? sameClass.num : null;
@@ -619,11 +663,6 @@ const Tuner = (() => {
       if (btn.classList.contains('is-tuned') !== tuned) btn.classList.toggle('is-tuned', tuned);
     });
 
-    if (force || centsShownText() !== _readoutCache.cents) {
-      _readoutCache.cents = centsShownText();
-      setText(els.centsLabel, _readoutCache.cents);
-    }
-
     if (els.targetLabel) {
       const targetText = _target
         ? `Cíl: ${_target.label} • ${_target.freq.toFixed(2)} Hz`
@@ -632,102 +671,144 @@ const Tuner = (() => {
     }
   }
 
-  function centsShownText() {
-    if (!_hasSignal) return '';
-    const c = Math.round(_cents);
-    return `${c > 0 ? '+' : ''}${c}¢`;
+  // ── Polyphonic Chord Mode UI Update ────────────────────────────────
+  function updateChordUI() {
+    const els = _els;
+    if (!els.chordName) return;
+
+    const now = performance.now();
+    const hasChord = !!_detectedChord && (now - _lastChordAt <= CHORD_HOLD_MS);
+    const activeChordName = hasChord ? _detectedChord : '–';
+    const confPct = hasChord ? Math.round(_chordConfidence * 100) : 0;
+
+    setText(els.chordName, activeChordName);
+
+    if (els.chordConf) {
+      setText(els.chordConf, hasChord ? `Shoda ${confPct} %` : (_running ? 'Zahraj libovolný akord na kytaře…' : 'Spusť mikrofon pro rozpoznání akordů'));
+    }
+
+    if (els.chordHero) {
+      els.chordHero.classList.remove('is-idle', 'is-match', 'is-detected', 'is-mismatch');
+      if (!hasChord) {
+        els.chordHero.classList.add('is-idle');
+      } else if (_targetChord) {
+        els.chordHero.classList.add(_chordMatchVerified ? 'is-match' : 'is-mismatch');
+      } else {
+        els.chordHero.classList.add('is-detected');
+      }
+    }
+
+    if (els.chordStatus) {
+      if (!_running) {
+        setText(els.chordStatus, 'Spusť mikrofon a brnkni akord (všechny znějící struny najednou)');
+      } else if (!hasChord) {
+        setText(els.chordStatus, _targetChord ? `Poslouchám cílový akord ${_targetChord}…` : 'Poslouchám souzvuk více strun…');
+      } else if (_targetChord) {
+        setText(
+          els.chordStatus,
+          _chordMatchVerified
+            ? `✅ Skvěle! Akord ${_targetChord} zní čistě.`
+            : `Hraješ ${_detectedChord} – cílový akord je ${_targetChord}`
+        );
+      } else {
+        const bassTxt = _bassPc >= 0 ? ` • Bas: ${NOTE_NAMES[_bassPc]}` : '';
+        setText(els.chordStatus, `Rozpoznán akord ${_detectedChord} (${confPct} %)${bassTxt}`);
+      }
+    }
+
+    // Aktivní tóny (třídy tónů) + 12tónový chromagram
+    const targetInfo = (_targetChord && typeof AudioEngine !== 'undefined')
+      ? AudioEngine.getChordInfo(_targetChord)
+      : (hasChord && typeof AudioEngine !== 'undefined' ? AudioEngine.getChordInfo(_detectedChord) : null);
+
+    for (let pc = 0; pc < 12; pc++) {
+      const bar = document.getElementById(`tuner-chroma-fill-${pc}`);
+      const cell = document.getElementById(`tuner-chroma-cell-${pc}`);
+      const val = _running ? clamp(_chromaDisplay[pc], 0, 1) : 0;
+      if (bar) {
+        bar.style.height = `${Math.round(val * 100)}%`;
+      }
+      if (cell) {
+        const isInChord = !!(targetInfo && targetInfo.pcSet && targetInfo.pcSet.has(pc));
+        const isSounding = val >= 0.28;
+        cell.classList.toggle('is-chord-tone', isInChord);
+        cell.classList.toggle('is-sounding', isSounding);
+        cell.classList.toggle('is-wrong-tone', isSounding && !!targetInfo && !isInChord);
+      }
+    }
+
+    // Top 3 kandidáti
+    if (els.chordCandidates) {
+      if (hasChord && _chordCandidates.length > 0) {
+        const html = _chordCandidates.slice(0, 3).map((cand, idx) => `
+          <span class="tuner-cand-pill ${idx === 0 ? 'is-top' : ''}">
+            <strong>${cand.name}</strong> ${Math.round(cand.score * 100)}%
+          </span>
+        `).join('');
+        if (els.chordCandidates.innerHTML !== html) els.chordCandidates.innerHTML = html;
+      } else if (els.chordCandidates.innerHTML !== '') {
+        els.chordCandidates.innerHTML = '';
+      }
+    }
+
+    // Indikátor směru posledního úderu (↓ / ↑)
+    if (els.strumBadge) {
+      const recentStrum = _lastStrumDir && (now - _lastStrumAt < 2500);
+      if (!recentStrum) {
+        setText(els.strumBadge, 'Směr úderu: —');
+        els.strumBadge.className = 'tuner-strum-badge is-idle';
+      } else if (_lastStrumDir === 'down') {
+        setText(els.strumBadge, `↓ Úder DOLŮ (${Math.round(_lastStrumConf * 100)}%)`);
+        els.strumBadge.className = 'tuner-strum-badge is-down';
+      } else if (_lastStrumDir === 'up') {
+        setText(els.strumBadge, `↑ Úder NAHORU (${Math.round(_lastStrumConf * 100)}%)`);
+        els.strumBadge.className = 'tuner-strum-badge is-up';
+      } else {
+        setText(els.strumBadge, '• Směr neurčitý');
+        els.strumBadge.className = 'tuner-strum-badge is-idle';
+      }
+    }
+
+    // Zvýraznění tlačítek rychlých akordů
+    QUICK_CHORDS.forEach(ch => {
+      const btn = document.getElementById(`tuner-chord-btn-${ch.replace(/[^a-zA-Z0-9]/g, '_')}`);
+      if (!btn) return;
+      const isTarget = _targetChord === ch;
+      const isDetected = hasChord && _detectedChord === ch;
+      btn.classList.toggle('is-target', isTarget);
+      btn.classList.toggle('is-active', isDetected);
+      btn.classList.toggle('is-tuned', isTarget && _chordMatchVerified);
+    });
   }
 
-  // ── Audio lifecycle ────────────────────────────────────────────────
+  // ── Audio lifecycle (delegates to shared AudioEngine) ──────────────
   async function startMic() {
     if (_running || _starting) return;
-    _starting = true;
-    updateMicUI();
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      _starting = false;
-      setStatusError('Tvůj prohlížeč nepodporuje přístup k mikrofonu.');
-      updateMicUI();
+    if (typeof AudioEngine === 'undefined') {
+      setStatusError('AudioEngine není načten. Obnov stránku (F5).');
       return;
     }
-
-    try {
-      _stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-          channelCount: 1
-        }
-      });
-
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) throw new Error('Web Audio API není dostupné.');
-      _audioCtx = new AudioCtx();
-      if (_audioCtx.state === 'suspended') await _audioCtx.resume();
-
-      _analyser = _audioCtx.createAnalyser();
-      _analyser.fftSize = 2048;
-      _analyser.smoothingTimeConstant = 0;
-      _source = _audioCtx.createMediaStreamSource(_stream);
-      _source.connect(_analyser);
-
-      _timeBuf = new Float32Array(_analyser.fftSize);
-      _centered = new Float32Array(_analyser.fftSize);
-
-      _running = true;
-      _starting = false;
-      resetDetectionState();
-      _lastFrame = 0;
-      _lastDetect = 0;
-      _lastSignalAt = performance.now();
-      _readoutCache = { note: '', freq: '', cents: '', status: '', band: '' };
-
-      updateMicUI();
-      updateReadouts(true);
-      _raf = requestAnimationFrame(loop);
-    } catch (err) {
-      _starting = false;
-      _running = false;
-      const msg = err && err.name === 'NotAllowedError'
-        ? 'Přístup k mikrofonu byl zamítnut. Povol ho v nastavení prohlížeče.'
-        : 'Mikrofon se nepodařilo spustit. Zkontroluj, že není používán jinou aplikací.';
-      setStatusError(msg);
-      updateMicUI();
-      cleanupAudio();
-    }
+    subscribeEngine();
+    await AudioEngine.start('tuner');
   }
 
   function stopMic() {
-    if (!_running && !_starting) return;
+    if (_raf) {
+      cancelAnimationFrame(_raf);
+      _raf = 0;
+    }
+    if (typeof AudioEngine !== 'undefined') {
+      AudioEngine.stop('tuner');
+    }
     _running = false;
     _starting = false;
-    if (_raf) cancelAnimationFrame(_raf);
-    _raf = 0;
-    cleanupAudio();
     resetDetectionState();
     _readoutCache = { note: '', freq: '', cents: '', status: '', band: '' };
     updateMicUI();
     updateReadouts(true);
+    updateChordUI();
     drawGauge();
     drawHistory();
-  }
-
-  function cleanupAudio() {
-    if (_source) {
-      try { _source.disconnect(); } catch (e) { /* ignore */ }
-      _source = null;
-    }
-    if (_stream) {
-      try { _stream.getTracks().forEach(t => t.stop()); } catch (e) { /* ignore */ }
-      _stream = null;
-    }
-    if (_audioCtx) {
-      try { _audioCtx.close(); } catch (e) { /* ignore */ }
-      _audioCtx = null;
-    }
-    _analyser = null;
-    _timeBuf = null;
   }
 
   async function toggleMic() {
@@ -739,11 +820,18 @@ const Tuner = (() => {
   }
 
   function setStatusError(msg) {
-    if (_els.status) _els.status.textContent = msg;
+    if (_els.status) {
+      _els.status.textContent = msg;
+      _els.status.classList.add('is-error');
+    }
+    if (_els.chordStatus) {
+      _els.chordStatus.textContent = msg;
+      _els.chordStatus.classList.add('is-error');
+    }
     _readoutCache.status = msg;
-    if (_els.status) _els.status.classList.add('is-error');
     setTimeout(() => {
       if (_els.status) _els.status.classList.remove('is-error');
+      if (_els.chordStatus) _els.chordStatus.classList.remove('is-error');
     }, 6000);
   }
 
@@ -762,42 +850,28 @@ const Tuner = (() => {
     }
   }
 
-  // ── Main loop ──────────────────────────────────────────────────────
+  // ── Main animation loop ────────────────────────────────────────────
   function loop(ts) {
-    if (!_running || !_analyser) return;
+    if (!_running) {
+      _raf = 0;
+      return;
+    }
 
     const dt = _lastFrame ? clamp((ts - _lastFrame) / 1000, 0.001, 0.06) : 0.016;
     _lastFrame = ts;
 
-    if (ts - _lastDetect >= DETECT_INTERVAL) {
-      _lastDetect = ts;
-      _analyser.getFloatTimeDomainData(_timeBuf);
-      const result = detectPitch(_timeBuf, _audioCtx.sampleRate);
-      const confident = !!result && result.clarity >= MIN_CLARITY && result.rms >= signalGateRms();
-
-      updateNoiseFloor(_frameRms, confident);
-
-      if (confident) {
-        _lastSignalAt = ts;
-        applyDetection(result, ts);
-      } else {
-        _pendingMidi = null;
-        _pendingFrames = 0;
-        if (ts - _lastSignalAt > SIGNAL_HOLD_MS) {
-          _hasSignal = false;
-          _freqSmooth = 0;
-        }
-      }
+    if (_mode === 'note') {
+      const targetCents = _hasSignal ? _cents : 0;
+      const k = 1 - Math.exp(-dt / 0.12);
+      _displayCents += (targetCents - _displayCents) * k;
+      if (Math.abs(_displayCents) < 0.05) _displayCents = 0;
+      drawGauge();
+      drawHistory();
+      updateReadouts();
+    } else {
+      updateReadouts();
+      updateChordUI();
     }
-
-    const targetCents = _hasSignal ? _cents : 0;
-    const k = 1 - Math.exp(-dt / 0.12);
-    _displayCents += (targetCents - _displayCents) * k;
-    if (Math.abs(_displayCents) < 0.05) _displayCents = 0;
-
-    drawGauge();
-    drawHistory();
-    updateReadouts();
 
     _raf = requestAnimationFrame(loop);
   }
@@ -806,15 +880,11 @@ const Tuner = (() => {
     const midiFloat = 69 + 12 * Math.log2(result.freq / A4);
     let nearestMidi = Math.round(midiFloat);
 
-    // Hysterze kolem hranice půltónu: malé kolísání pitch detection
-    // nepřepíná název tónu tam a zpět.
     if (_noteMidi != null) {
       const centsFromCurrent = Math.abs(1200 * Math.log2(result.freq / midiToFreq(_noteMidi)));
       if (centsFromCurrent <= NOTE_HYSTERESIS_CENTS) nearestMidi = _noteMidi;
     }
 
-    // Stabilita tónu: krátké šumové/parazitní detekce se zobrazí až po
-    // několika shodných snímcích. Změna tónu je tak plynulejší.
     if (!force) {
       if (nearestMidi === _noteMidi) {
         _pendingMidi = null;
@@ -841,7 +911,6 @@ const Tuner = (() => {
     _pendingMidi = null;
     _pendingFrames = 0;
 
-    // Referenční tón: vybraná struna, jinak nejbližší chromatický tón
     const refFreq = _target ? _target.freq : midiToFreq(nearestMidi);
     const cents = clamp(1200 * Math.log2(_freqSmooth / refFreq), -600, 600);
 
@@ -859,8 +928,8 @@ const Tuner = (() => {
     if (_history.length > HISTORY_LEN) _history.shift();
   }
 
-  // ── Reference tone ─────────────────────────────────────────────────
-  function playReference(freq, note) {
+  // ── Reference tone & chord playback ────────────────────────────────
+  function playReference(freq) {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -892,6 +961,30 @@ const Tuner = (() => {
   }
 
   // ── Public UI actions ──────────────────────────────────────────────
+  function setMode(newMode) {
+    if (newMode !== 'note' && newMode !== 'chord') return;
+    if (_mode === newMode) return;
+    _mode = newMode;
+
+    if (_els.modeNoteBtn) _els.modeNoteBtn.classList.toggle('is-active', _mode === 'note');
+    if (_els.modeChordBtn) _els.modeChordBtn.classList.toggle('is-active', _mode === 'chord');
+    if (_els.notePanel) _els.notePanel.style.display = _mode === 'note' ? '' : 'none';
+    if (_els.chordPanel) _els.chordPanel.style.display = _mode === 'chord' ? '' : 'none';
+    if (_els.stringsWrap) _els.stringsWrap.style.display = _mode === 'note' ? '' : 'none';
+    if (_els.chordsWrap) _els.chordsWrap.style.display = _mode === 'chord' ? '' : 'none';
+
+    if (_mode === 'note') {
+      requestAnimationFrame(() => {
+        resizeCanvases();
+        drawGauge();
+        drawHistory();
+        updateReadouts(true);
+      });
+    } else {
+      updateChordUI();
+    }
+  }
+
   function selectString(num) {
     const st = STRINGS.find(s => s.num === num);
     if (!st) return;
@@ -909,7 +1002,7 @@ const Tuner = (() => {
     updateReadouts(true);
     drawGauge();
     drawHistory();
-    if (_target) playReference(st.freq, st.name);
+    if (_target) playReference(st.freq);
     if (_els.autoBtn) _els.autoBtn.classList.toggle('is-target', !_target);
   }
 
@@ -935,11 +1028,33 @@ const Tuner = (() => {
     if (_els.autoBtn) _els.autoBtn.classList.add('is-target');
   }
 
+  function selectTargetChord(chordName) {
+    _targetChord = (_targetChord === chordName) ? null : chordName;
+    if (_els.chordAutoBtn) _els.chordAutoBtn.classList.toggle('is-target', !_targetChord);
+    if (_targetChord && typeof AudioSynth !== 'undefined') {
+      AudioSynth.playChord(_targetChord, { duration: 1.2, velocity: 0.45 });
+    }
+    updateChordUI();
+  }
+
+  function setChordAuto() {
+    _targetChord = null;
+    if (_els.chordAutoBtn) _els.chordAutoBtn.classList.add('is-target');
+    updateChordUI();
+  }
+
   function playSelected() {
+    if (_mode === 'chord') {
+      const ch = _targetChord || _detectedChord || 'Em';
+      if (typeof AudioSynth !== 'undefined') {
+        AudioSynth.playChord(ch, { duration: 1.4, velocity: 0.5 });
+      }
+      return;
+    }
     if (_target) {
-      playReference(_target.freq, _target.name);
+      playReference(_target.freq);
     } else if (_noteMidi != null) {
-      playReference(midiToFreq(_noteMidi), noteName(_noteMidi));
+      playReference(midiToFreq(_noteMidi));
     }
   }
 
@@ -947,9 +1062,11 @@ const Tuner = (() => {
   function render(container) {
     if (!container) return;
     if (_running || _starting) stopMic();
+    unsubscribeEngine();
     window.removeEventListener('resize', onWindowResize);
     _container = container;
     _target = null;
+    _targetChord = null;
     resetDetectionState();
 
     container.innerHTML = `
@@ -957,50 +1074,106 @@ const Tuner = (() => {
         <!-- Banner -->
         <div class="tuner-banner">
           <div class="tuner-banner-text">
-            <span class="tuner-banner-badge">🎛️ LIVE LADIČKA</span>
-            <span class="tuner-banner-sub">Zahraj na strunu a uvidíš přesnou frekvenci i odchylku v centech</span>
+            <span class="tuner-banner-badge">🎛️ LIVE LADIČKA & AKORDY</span>
+            <span class="tuner-banner-sub">Ladění jednotlivých strun i polyfonní rozpoznávání akordů a směru úderu</span>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="tuner-mode-tabs" role="tablist" aria-label="Režim ladičky">
+          <button type="button" class="tuner-mode-tab ${_mode === 'note' ? 'is-active' : ''}" id="tuner-mode-note" onclick="Tuner.setMode('note')">
+            🎯 Ladění strun (1 tón)
+          </button>
+          <button type="button" class="tuner-mode-tab ${_mode === 'chord' ? 'is-active' : ''}" id="tuner-mode-chord" onclick="Tuner.setMode('chord')">
+            🎸 Rozpoznávání akordů (více tónů)
+          </button>
         </div>
 
         <!-- Main tuner card -->
         <div class="tuner-card">
           <div class="tuner-card-top">
-            <span class="tuner-ref">A4 = 440 Hz</span>
+            <div class="tuner-top-left">
+              <span class="tuner-ref">A4 = 440 Hz</span>
+              <div class="tuner-level-meter" title="Vstupní úroveň mikrofonu">
+                <div class="tuner-level-fill" id="tuner-level-fill" style="width: 0%;"></div>
+              </div>
+            </div>
             <button class="tuner-mic-btn" id="tuner-mic-btn" onclick="Tuner.toggleMic()" title="Zapnout nebo vypnout mikrofon">
               <span class="tuner-mic-dot is-off"></span> Spustit mikrofon
             </button>
           </div>
 
-          <div class="tuner-note-readout">
-            <div class="tuner-note-label">
-              <span id="tuner-note-name">–</span><span class="tuner-note-oct" id="tuner-note-oct"></span>
+          <!-- MODE 1: SINGLE NOTE TUNER -->
+          <div id="tuner-note-panel" style="${_mode === 'note' ? '' : 'display:none;'}">
+            <div class="tuner-note-readout">
+              <div class="tuner-note-label">
+                <span id="tuner-note-name">–</span><span class="tuner-note-oct" id="tuner-note-oct"></span>
+              </div>
+              <div class="tuner-freq-label" id="tuner-freq-label">— Hz</div>
             </div>
-            <div class="tuner-freq-label" id="tuner-freq-label">— Hz</div>
+
+            <div class="tuner-gauge-box">
+              <canvas id="tuner-gauge-canvas" aria-label="Ukazatel ladění"></canvas>
+            </div>
+
+            <div class="tuner-bigband is-idle" id="tuner-bigband">
+              <span class="tuner-bigband-note" id="tuner-big-note">–</span>
+            </div>
+
+            <div class="tuner-history-box">
+              <canvas id="tuner-history-canvas" aria-label="Historie ladění"></canvas>
+            </div>
+
+            <div class="tuner-status-row">
+              <span class="tuner-status" id="tuner-status">Spusť mikrofon a začni ladit</span>
+              <span class="tuner-target" id="tuner-target-label">Automatická detekce tónu</span>
+            </div>
           </div>
 
-          <div class="tuner-gauge-box">
-            <canvas id="tuner-gauge-canvas" aria-label="Ukazatel ladění"></canvas>
-          </div>
+          <!-- MODE 2: POLYPHONIC CHORD RECOGNITION -->
+          <div id="tuner-chord-panel" class="tuner-chord-panel" style="${_mode === 'chord' ? '' : 'display:none;'}">
+            <div class="tuner-chord-hero is-idle" id="tuner-chord-hero">
+              <div class="tuner-chord-main" id="tuner-chord-name">–</div>
+              <div class="tuner-chord-conf" id="tuner-chord-conf">Spusť mikrofon pro rozpoznání akordů</div>
+              <div class="tuner-chord-meta-row">
+                <div class="tuner-chord-candidates" id="tuner-chord-candidates"></div>
+                <span class="tuner-strum-badge is-idle" id="tuner-strum-badge">Směr úderu: —</span>
+              </div>
+            </div>
 
-          <div class="tuner-bigband is-idle" id="tuner-bigband">
-            <span class="tuner-bigband-note" id="tuner-big-note">–</span>
-          </div>
+            <!-- Live 12-tone Chromagram -->
+            <div class="tuner-chroma-section">
+              <div class="tuner-chroma-head">
+                <span>Živé spektrum tónů (Chromagram)</span>
+                <span class="tuner-chroma-legend">
+                  <i class="dot-chord"></i> tóny akordu
+                  <i class="dot-wrong"></i> cizí tón
+                </span>
+              </div>
+              <div class="tuner-chroma-grid">
+                ${NOTE_NAMES.map((n, pc) => `
+                  <div class="tuner-chroma-cell" id="tuner-chroma-cell-${pc}">
+                    <div class="tuner-chroma-bar-wrap">
+                      <div class="tuner-chroma-fill" id="tuner-chroma-fill-${pc}" style="height: 0%;"></div>
+                    </div>
+                    <span class="tuner-chroma-label">${n}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
 
-          <div class="tuner-history-box">
-            <canvas id="tuner-history-canvas" aria-label="Historie ladění"></canvas>
-          </div>
-
-          <div class="tuner-status-row">
-            <span class="tuner-status" id="tuner-status">Spusť mikrofon a začni ladit</span>
-            <span class="tuner-target" id="tuner-target-label">Automatická detekce tónu</span>
+            <div class="tuner-status-row">
+              <span class="tuner-status" id="tuner-chord-status">Spusť mikrofon a brnkni akord</span>
+              <span class="tuner-target">Polyfonní analýza (8192-FFT)</span>
+            </div>
           </div>
         </div>
 
-        <!-- String targets -->
-        <div class="tuner-strings-wrap">
+        <!-- String targets (Note Mode) -->
+        <div class="tuner-strings-wrap" id="tuner-strings-wrap" style="${_mode === 'note' ? '' : 'display:none;'}">
           <div class="tuner-strings-head">
-            <span>Zacílít strunu</span>
+            <span>Zacílit strunu</span>
             <button class="tuner-auto-btn is-target" id="tuner-auto-btn" onclick="Tuner.setAuto()">AUTO</button>
           </div>
           <div class="tuner-strings">
@@ -1016,11 +1189,37 @@ const Tuner = (() => {
             <button class="tuner-ref-btn" onclick="Tuner.playSelected()">▶ Přehrát referenční tón</button>
           </div>
         </div>
+
+        <!-- Chord targets (Chord Mode) -->
+        <div class="tuner-strings-wrap" id="tuner-chords-wrap" style="${_mode === 'chord' ? '' : 'display:none;'}">
+          <div class="tuner-strings-head">
+            <span>Ověřit konkrétní akord (nebo AUTO pro libovolný)</span>
+            <button class="tuner-auto-btn is-target" id="tuner-chord-auto-btn" onclick="Tuner.setChordAuto()">AUTO</button>
+          </div>
+          <div class="tuner-chords-grid">
+            ${QUICK_CHORDS.map(ch => `
+              <button class="tuner-string-btn tuner-chord-chip" id="tuner-chord-btn-${ch.replace(/[^a-zA-Z0-9]/g, '_')}" onclick="Tuner.selectTargetChord('${ch}')" title="Zacílit a poslechnout akord ${ch}">
+                <span class="tuner-string-note">${ch}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="tuner-help">
+            <span>🎸 Zahraj celý akord najednou dolů (↓) nebo nahoru (↑) – uvidíš shodu tónů i směr úderu.</span>
+            <button class="tuner-ref-btn" onclick="Tuner.playSelected()">▶ Přehrát akord</button>
+          </div>
+        </div>
       </div>
     `;
 
     _els = {
       micBtn: document.getElementById('tuner-mic-btn'),
+      levelFill: document.getElementById('tuner-level-fill'),
+      modeNoteBtn: document.getElementById('tuner-mode-note'),
+      modeChordBtn: document.getElementById('tuner-mode-chord'),
+      notePanel: document.getElementById('tuner-note-panel'),
+      chordPanel: document.getElementById('tuner-chord-panel'),
+      stringsWrap: document.getElementById('tuner-strings-wrap'),
+      chordsWrap: document.getElementById('tuner-chords-wrap'),
       noteName: document.getElementById('tuner-note-name'),
       noteOct: document.getElementById('tuner-note-oct'),
       freq: document.getElementById('tuner-freq-label'),
@@ -1028,8 +1227,14 @@ const Tuner = (() => {
       band: document.getElementById('tuner-bigband'),
       status: document.getElementById('tuner-status'),
       targetLabel: document.getElementById('tuner-target-label'),
-      centsLabel: null,
-      autoBtn: document.getElementById('tuner-auto-btn')
+      autoBtn: document.getElementById('tuner-auto-btn'),
+      chordAutoBtn: document.getElementById('tuner-chord-auto-btn'),
+      chordHero: document.getElementById('tuner-chord-hero'),
+      chordName: document.getElementById('tuner-chord-name'),
+      chordConf: document.getElementById('tuner-chord-conf'),
+      chordCandidates: document.getElementById('tuner-chord-candidates'),
+      strumBadge: document.getElementById('tuner-strum-badge'),
+      chordStatus: document.getElementById('tuner-chord-status')
     };
 
     _gauge = document.getElementById('tuner-gauge-canvas');
@@ -1039,6 +1244,7 @@ const Tuner = (() => {
     resizeCanvases();
     updateMicUI();
     updateReadouts(true);
+    updateChordUI();
     drawGauge();
     drawHistory();
 
@@ -1062,6 +1268,7 @@ const Tuner = (() => {
 
   function destroy() {
     stopMic();
+    unsubscribeEngine();
     if (_resizeObserver) {
       _resizeObserver.disconnect();
       _resizeObserver = null;
@@ -1083,15 +1290,17 @@ const Tuner = (() => {
     _container = null;
   }
 
-  // ── Debug helper (ruční test detektoru bez mikrofonu) ─────────────
+  // ── Debug helpers ──────────────────────────────────────────────────
   function testPitch(freq, sampleRate = 48000) {
-    const n = 2048;
+    if (typeof AudioEngine === 'undefined') return null;
+    const n = 2560;
     const buf = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       buf[i] = 0.5 * Math.sin(2 * Math.PI * freq * i / sampleRate)
-        + 0.15 * Math.sin(4 * Math.PI * freq * i / sampleRate);
+        + 0.2 * Math.sin(4 * Math.PI * freq * i / sampleRate)
+        + 0.1 * Math.sin(6 * Math.PI * freq * i / sampleRate);
     }
-    return detectPitch(buf, sampleRate);
+    return AudioEngine.detectMonophonicPitch(buf, sampleRate);
   }
 
   function simulate(freq) {
@@ -1104,26 +1313,8 @@ const Tuner = (() => {
   }
 
   function debugAudio() {
-    if (!_analyser || !_timeBuf) {
-      return { running: _running, ctxState: _audioCtx ? _audioCtx.state : null, analyser: false };
-    }
-    _analyser.getFloatTimeDomainData(_timeBuf);
-    let rms = 0;
-    let peak = 0;
-    for (let i = 0; i < _timeBuf.length; i++) {
-      const v = _timeBuf[i];
-      rms += v * v;
-      if (Math.abs(v) > peak) peak = Math.abs(v);
-    }
-    rms = Math.sqrt(rms / _timeBuf.length);
-    return {
-      running: _running,
-      ctxState: _audioCtx ? _audioCtx.state : null,
-      sampleRate: _audioCtx ? _audioCtx.sampleRate : null,
-      rms,
-      peak,
-      detection: detectPitch(_timeBuf, _audioCtx.sampleRate)
-    };
+    if (typeof AudioEngine === 'undefined') return { running: false };
+    return AudioEngine.getLatest();
   }
 
   return {
@@ -1132,18 +1323,25 @@ const Tuner = (() => {
     toggleMic,
     startMic,
     stopMic,
+    setMode,
     selectString,
     setAuto,
+    selectTargetChord,
+    setChordAuto,
     playSelected,
     playReference,
     isListening: () => _running,
     getState: () => ({
       running: _running,
+      mode: _mode,
       freq: _freq,
       cents: _cents,
       note: _noteMidi != null ? noteLabel(_noteMidi) : null,
       target: _target ? _target.label : null,
-      clarity: _clarity
+      clarity: _clarity,
+      detectedChord: _detectedChord,
+      chordConfidence: _chordConfidence,
+      lastStrumDir: _lastStrumDir
     }),
     _testPitch: testPitch,
     _simulate: simulate,
