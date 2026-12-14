@@ -179,9 +179,53 @@ window.App = {
     if (sidebarUser) {
       sidebarUser.style.cursor = 'pointer';
       sidebarUser.onclick = () => {
+        this.closeMobileDrawer();
         window.location.hash = '#/profile';
       };
     }
+
+    // Mobile drawer toggle & backdrop
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const sidebarCloseBtn = document.getElementById('sidebar-close-btn');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    if (mobileMenuBtn) {
+      mobileMenuBtn.onclick = () => this.toggleMobileDrawer();
+    }
+    if (sidebarCloseBtn) {
+      sidebarCloseBtn.onclick = () => this.closeMobileDrawer();
+    }
+    if (backdrop) {
+      backdrop.onclick = () => this.closeMobileDrawer();
+    }
+    if (!this._drawerKeyBound) {
+      this._drawerKeyBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') this.closeMobileDrawer();
+      });
+    }
+  },
+
+  toggleMobileDrawer() {
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+    if (sidebar.classList.contains('open')) {
+      this.closeMobileDrawer();
+    } else {
+      sidebar.classList.add('open');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (backdrop) backdrop.classList.add('open');
+      const btn = document.getElementById('mobile-menu-btn');
+      if (btn) btn.setAttribute('aria-expanded', 'true');
+    }
+  },
+
+  closeMobileDrawer() {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.remove('open');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    if (backdrop) backdrop.classList.remove('open');
+    const btn = document.getElementById('mobile-menu-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
   },
 
   /**
@@ -258,6 +302,20 @@ window.App = {
    * @param {string} currentNav
    */
   updateActiveSidebar(currentNav) {
+    this.closeMobileDrawer();
+    const viewLabels = {
+      dashboard: 'Přehled',
+      lessons: 'Lekce',
+      songs: 'Písničky',
+      practice: 'Trénink',
+      tuner: 'Ladička',
+      metronome: 'Metronom',
+      profile: 'Profil'
+    };
+    const mobileTitle = document.getElementById('mobile-view-title');
+    if (mobileTitle) {
+      mobileTitle.textContent = viewLabels[currentNav] || 'Melodrio';
+    }
     const items = document.querySelectorAll('.sidebar-item');
     items.forEach(item => {
       const view = item.getAttribute('data-view');
@@ -458,330 +516,100 @@ window.App = {
 
   renderDashboard() {
     const isGod = this.isGod();
-    const user = (window.Auth && window.Auth.getUser()) || { name: 'Kytarista', avatar: '&#x1F3B8;' };
+    const user = (window.Auth && window.Auth.getUser()) || { name: 'Kytarista', avatar: '🎸' };
     const { xp, streak, completed } = this.getProgressData();
     const rankInfo = this.getRankInfo(xp);
+    const completedCount = completed.length;
 
-    // 1. Render #dashboard-header
+    // 1. Render #dashboard-header (Friendly Adventure Greeting)
     const headerContainer = document.getElementById('dashboard-header');
     if (headerContainer) {
       headerContainer.innerHTML = `
-        <div class="card dashboard-welcome-card" style="
-          background: linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(59, 130, 246, 0.15) 100%);
-          border: 1px solid rgba(139, 92, 246, 0.3);
-          border-radius: 18px;
-          padding: 2rem;
-          position: relative;
-          overflow: hidden;
-          box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
-          backdrop-filter: blur(16px);
-        ">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1.5rem;">
-            <div>
-              <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
-                <span style="font-size: 2.2rem; filter: drop-shadow(0 2px 8px rgba(0,0,0,0.3));">${this.getSafeAvatar(user, isGod)}</span>
-                <h1 style="margin: 0; font-size: 2rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em;">
-                  Ahoj, ${user.name}!
-                </h1>
-                <span class="rank-badge" style="
-                  background: rgba(139, 92, 246, 0.25);
-                  border: 1px solid rgba(139, 92, 246, 0.5);
-                  color: #c4b5fd;
-                  padding: 0.25rem 0.85rem;
-                  border-radius: 9999px;
-                  font-size: 0.85rem;
-                  font-weight: 700;
-                  display: inline-flex;
-                  align-items: center;
-                  gap: 0.35rem;
-                ">
-                  ${rankInfo.icon} ${rankInfo.rankName}
-                </span>
-              </div>
-              <p style="margin: 0; color: #94a3b8; font-size: 1.05rem;">
-                Tv&aacute; kytarov&aacute; cesta: <strong style="color: #cbd5e1;">${rankInfo.stageName}</strong>. Ka&#x17E;d&yacute; den o krok bl&iacute;&#x17E;e p&oacute;diu!
-              </p>
-            </div>
-
-            <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-              <button class="btn btn-secondary" onclick="App.replayStory()" title="P&#345;ehr&aacute;t &uacute;vodn&iacute; p&#345;&iacute;b&#283;h" style="
-                display: inline-flex;
-                align-items: center;
-                gap: 0.5rem;
-                padding: 0.75rem 1.1rem;
-                font-weight: 700;
-                border-radius: 12px;
-              ">
-                <span>&#x1F4D6;</span>
-                <span>P&#345;&iacute;b&#283;h</span>
-              </button>
-              <button class="btn btn-primary" onclick="App.continueCurrentLesson()" style="
-                display: inline-flex;
-                align-items: center;
-                gap: 0.5rem;
-                padding: 0.75rem 1.4rem;
-                font-weight: 700;
-                border-radius: 12px;
-                box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);
-              ">
-                <span>Pokra&#x10D;ovat ve v&yacute;uce</span>
-                <span style="font-size: 1.2rem;">&#x25B6;</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- XP Progress Bar -->
-          <div style="margin-top: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.45rem;">
-              <span style="color: #cbd5e1;">&Uacute;rove&#x148;: ${rankInfo.rankName} (${rankInfo.stageName})</span>
-              <span style="color: #a78bfa;">${rankInfo.currentXp} / ${rankInfo.nextXp} XP (${rankInfo.percent}%)</span>
-            </div>
-            <div class="xp-bar" style="
-              width: 100%;
-              height: 12px;
-              background: rgba(15, 23, 42, 0.6);
-              border-radius: 9999px;
-              overflow: hidden;
-              border: 1px solid rgba(255, 255, 255, 0.08);
-            ">
-              <div class="xp-bar-fill" style="
-                width: ${rankInfo.percent}%;
-                height: 100%;
-                background: linear-gradient(90deg, #8B5CF6 0%, #3B82F6 100%);
-                border-radius: 9999px;
-                transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-                box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
-              "></div>
-            </div>
-          </div>
+        <div class="dash-greeting-block">
+          <h1 class="dash-greeting-title">Ahoj, ${user.name}!</h1>
+          <p class="dash-greeting-sub">
+            Aktuální štace: <strong style="color: var(--ink-primary);">${rankInfo.stageName}</strong> · Hodnost: <strong style="color: var(--semantic-gold);">${rankInfo.rankName}</strong>
+          </p>
+        </div>
+        <div class="dash-header-actions">
+          <button type="button" class="btn btn-secondary" onclick="App.replayStory()" title="Přehrát pixelový prolog">
+            ${window.Icons ? window.Icons.svg('book', 15) : ''}
+            <span>Prolog</span>
+          </button>
+          <button type="button" class="btn btn-primary" onclick="App.continueCurrentLesson()">
+            <span>Pokračovat v lekci</span>
+            <span aria-hidden="true">→</span>
+          </button>
         </div>
       `;
     }
 
-    // 2. Render #dashboard-stats (4 direct columns filling the width evenly)
+    // 2. Render #dashboard-stats (Warm Studio Adventure Resource Strip)
     const statsContainer = document.getElementById('dashboard-stats');
     if (statsContainer) {
-      const completedCount = completed.length;
       statsContainer.innerHTML = `
-        <!-- Stat 1: Total XP -->
-        <div class="card stat-card" style="
-          background: rgba(30, 41, 59, 0.65);
-          border: 1px solid rgba(245, 158, 11, 0.25);
-          border-radius: 14px;
-          padding: 1.15rem 1.25rem;
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          backdrop-filter: blur(12px);
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-        ">
-          <div style="
-            width: 48px; height: 48px;
-            border-radius: 12px;
-            background: rgba(245, 158, 11, 0.15);
-            border: 1px solid rgba(245, 158, 11, 0.3);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.5rem;
-            flex-shrink: 0;
-          ">&#x2B50;</div>
-          <div>
-            <div style="font-size: 0.82rem; color: #94a3b8; font-weight: 500;">Celkem XP</div>
-            <div style="font-size: 1.4rem; font-weight: 800; color: #f8fafc;">${xp} XP</div>
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Zkušenosti</span>
+          <span class="telemetry-value is-gold">${xp} XP</span>
+          <div class="telemetry-bar">
+            <div class="telemetry-bar-fill" style="width: ${rankInfo.percent}%;"></div>
           </div>
+          <span class="telemetry-sub">${rankInfo.currentXp} / ${rankInfo.nextXp} XP (${rankInfo.percent} %)</span>
         </div>
-
-        <!-- Stat 2: Level / Rank -->
-        <div class="card stat-card" style="
-          background: rgba(30, 41, 59, 0.65);
-          border: 1px solid rgba(139, 92, 246, 0.25);
-          border-radius: 14px;
-          padding: 1.15rem 1.25rem;
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          backdrop-filter: blur(12px);
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-        ">
-          <div style="
-            width: 48px; height: 48px;
-            border-radius: 12px;
-            background: rgba(139, 92, 246, 0.15);
-            border: 1px solid rgba(139, 92, 246, 0.3);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.5rem;
-            flex-shrink: 0;
-          ">&#x1F3C6;</div>
-          <div>
-            <div style="font-size: 0.82rem; color: #94a3b8; font-weight: 500;">Aktu&aacute;ln&iacute; hodnost</div>
-            <div style="font-size: 1.4rem; font-weight: 800; color: #f8fafc;">${rankInfo.rankName}</div>
-          </div>
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Hodnost</span>
+          <span class="telemetry-value">${rankInfo.rankName}</span>
+          <span class="telemetry-sub">${rankInfo.stageName}</span>
         </div>
-
-        <!-- Stat 3: Streak -->
-        <div class="card stat-card" style="
-          background: rgba(30, 41, 59, 0.65);
-          border: 1px solid rgba(239, 68, 68, 0.25);
-          border-radius: 14px;
-          padding: 1.15rem 1.25rem;
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          backdrop-filter: blur(12px);
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-        ">
-          <div style="
-            width: 48px; height: 48px;
-            border-radius: 12px;
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.5rem;
-            flex-shrink: 0;
-          ">&#x1F525;</div>
-          <div>
-            <div style="font-size: 0.82rem; color: #94a3b8; font-weight: 500;">Denn&iacute; s&eacute;rie</div>
-            <div style="font-size: 1.4rem; font-weight: 800; color: #f8fafc;">
-              ${this.formatStreak(streak)}
-            </div>
-          </div>
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Denní série</span>
+          <span class="telemetry-value">${isGod ? '∞ dní' : this.formatStreak(streak)}</span>
+          <span class="telemetry-sub">${streak >= 1 || isGod ? 'Dnes splněno' : 'Zahraj 1 cvičení dnes'}</span>
         </div>
-
-        <!-- Stat 4: Completed Lessons -->
-        <div class="card stat-card" style="
-          background: rgba(30, 41, 59, 0.65);
-          border: 1px solid rgba(16, 185, 129, 0.25);
-          border-radius: 14px;
-          padding: 1.15rem 1.25rem;
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          backdrop-filter: blur(12px);
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-        ">
-          <div style="
-            width: 48px; height: 48px;
-            border-radius: 12px;
-            background: rgba(16, 185, 129, 0.15);
-            border: 1px solid rgba(16, 185, 129, 0.3);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.5rem;
-            flex-shrink: 0;
-          ">&#x1F3B8;</div>
-          <div>
-            <div style="font-size: 0.82rem; color: #94a3b8; font-weight: 500;">Dokon&#x10D;en&eacute; lekce</div>
-            <div style="font-size: 1.4rem; font-weight: 800; color: #f8fafc;">${completedCount} / 48</div>
-          </div>
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Splněné lekce</span>
+          <span class="telemetry-value">${completedCount} / 48</span>
+          <span class="telemetry-sub">${Math.round((completedCount / 48) * 100)} % celé cesty</span>
         </div>
       `;
     }
 
-    // 2b. Render #dashboard-god-panel (Full-width admin panel if God mode)
+    // 2b. Render #dashboard-god-panel (Archival brass admin console)
     const godPanelContainer = document.getElementById('dashboard-god-panel');
     if (godPanelContainer) {
       if (this.isGod()) {
         godPanelContainer.innerHTML = `
-          <div class="card god-control-panel" style="
-            background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
-            border: 2px solid rgba(245, 158, 11, 0.5);
-            border-radius: 16px;
-            padding: 1.5rem;
-            margin: 0 0 1.75rem 0;
-            box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.2);
-          ">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
-              <div style="display: flex; align-items: center; gap: 0.75rem;">
-                <span style="font-size: 2rem;">&#x26A1;&#x1F451;</span>
-                <div>
-                  <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #fbbf24;">
-                    Administr&aacute;torsk&aacute; konzole (Re&#x17E;im B&#x16F;h)
-                  </h3>
-                  <p style="margin: 0.15rem 0 0 0; font-size: 0.85rem; color: #cbd5e1;">
-                    M&aacute;&scaron; plnou kontrolu nad v&scaron;emi 48 lekcemi, statistikami, odznaky a moduly aplikace.
-                  </p>
-                </div>
+          <div class="god-panel">
+            <div class="god-panel-head">
+              <div>
+                <h3 class="god-panel-title">Správcovská konzole</h3>
+                <p style="font-size: 0.82rem; color: var(--ink-secondary); margin-top: 2px;">
+                  Plný přístup ke všem 48 lekcím, 25 skladbám, 16 odznakům a testovacím stavům.
+                </p>
               </div>
-              <span class="badge" style="
-                background: rgba(245, 158, 11, 0.25);
-                border: 1px solid #f59e0b;
-                color: #fbbf24;
-                font-weight: 800;
-                padding: 0.35rem 0.85rem;
-                border-radius: 9999px;
-                font-size: 0.8rem;
-                letter-spacing: 0.05em;
-              ">
-                ROOT ACCESS &bull; GOD MODE
-              </span>
+              <span class="god-panel-tag">SPRÁVCE · GOD MODE</span>
             </div>
 
-            <!-- Quick Action Buttons -->
-            <div style="
-              display: grid;
-              grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-              gap: 0.75rem;
-              margin-bottom: 1.25rem;
-            ">
-              <button class="btn btn-secondary btn-sm" onclick="App.godUnlockAllLessons()" style="border-color: rgba(245, 158, 11, 0.5); color: #fde68a;">
-                &#x1F513; Odemknout v&scaron;ech 48 lekc&iacute;
-              </button>
-              <button class="btn btn-secondary btn-sm" onclick="App.godCompleteAllLessons()" style="border-color: rgba(16, 185, 129, 0.5); color: #a7f3d0;">
-                &#x2705; Dokon&#x10D;it v&scaron;ech 48 lekc&iacute;
-              </button>
-              <button class="btn btn-secondary btn-sm" onclick="App.godSetMaxXP()" style="border-color: rgba(139, 92, 246, 0.5); color: #ddd6fe;">
-                &#x2B50; Nastavit 12 500 XP (Olymp)
-              </button>
-              <button class="btn btn-secondary btn-sm" onclick="App.godUnlockBadges()" style="border-color: rgba(59, 130, 246, 0.5); color: #bfdbfe;">
-                &#x1F3C6; Odemknout v&scaron;ech 16 odznak&#x16F;
-              </button>
-              <button class="btn btn-secondary btn-sm" onclick="App.godToggleStreak()" style="border-color: rgba(239, 68, 68, 0.5); color: #fca5a5;">
-                &#x1F525; P&#x159;epnout streak (0 &#x2194; 1 den)
-              </button>
-              <button class="btn btn-secondary btn-sm" onclick="App.godResetProgress()" style="border-color: rgba(148, 163, 184, 0.4); color: #cbd5e1;">
-                &#x1F504; Resetovat postup (pro testy)
-              </button>
-              <button class="btn btn-secondary btn-sm" onclick="App.testGodAscension()" style="border-color: rgba(253, 224, 71, 0.7); color: #fef08a; background: rgba(245, 158, 11, 0.18);">
-                &#x2728; Otestovat God animaci
-              </button>
+            <div class="god-panel-controls" style="margin-bottom: 12px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godUnlockAllLessons()">Odemknout 48 lekcí</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godCompleteAllLessons()">Dokončit 48 lekcí</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godSetMaxXP()">Nastavit 12 500 XP</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godUnlockBadges()">Odemknout 16 odznaků</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godToggleStreak()">Přepnout sérii (0/1)</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godResetProgress()">Resetovat postup</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.testGodAscension()">Přehrát God animaci</button>
             </div>
 
-            <!-- Jump to lesson row -->
-            <div style="
-              padding-top: 1rem;
-              border-top: 1px solid rgba(255, 255, 255, 0.1);
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              flex-wrap: wrap;
-              gap: 1rem;
-            ">
-              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-                <span style="font-size: 0.85rem; font-weight: 700; color: #94a3b8;">&#x1F680; Rychl&yacute; skok:</span>
-                <select id="god-lesson-jump-select" style="
-                  background: rgba(15, 23, 42, 0.85);
-                  border: 1px solid rgba(255, 255, 255, 0.2);
-                  color: #f8fafc;
-                  padding: 0.35rem 0.65rem;
-                  border-radius: 8px;
-                  font-size: 0.85rem;
-                ">
-                  ${Array.from({ length: 48 }, (_, i) => i + 1).map(id => {
-                    const lesson = window.Lessons && window.Lessons.getLesson(id);
-                    const title = lesson ? lesson.title : `Lekce ${id}`;
-                    return `<option value="${id}">Lekce ${id}: ${title}</option>`;
-                  }).join('')}
-                </select>
-                <button class="btn btn-primary btn-sm" onclick="App.godJumpSelectedLesson()">
-                  P&#x159;ej&iacute;t do lekce &rarr;
-                </button>
-              </div>
-
-              <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                <span style="font-size: 0.85rem; font-weight: 700; color: #94a3b8;">&#x1F6E0;&#xFE0F; Moduly:</span>
-                <button class="btn btn-ghost btn-sm" onclick="window.location.hash='#/metronome'" style="font-size: 0.8rem;">&#x23F1;&#xFE0F; Metronom</button>
-                <button class="btn btn-ghost btn-sm" onclick="window.location.hash='#/tuner'" style="font-size: 0.8rem;">&#x1F527; Ladi&#x10D;ka</button>
-                <button class="btn btn-ghost btn-sm" onclick="window.location.hash='#/practice'" style="font-size: 0.8rem;">&#x1F3AF; Cvi&#x10D;en&iacute;</button>
-                <button class="btn btn-ghost btn-sm" onclick="window.location.hash='#/songs'" style="font-size: 0.8rem;">&#x1F3B5; P&iacute;sni&#x10D;ky</button>
-              </div>
+            <div class="god-panel-controls" style="padding-top: 10px; border-top: 1px solid rgba(138, 101, 24, 0.22);">
+              <label for="god-lesson-jump-select" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-secondary);">Skok na lekci:</label>
+              <select id="god-lesson-jump-select" class="god-select">
+                ${Array.from({ length: 48 }, (_, i) => i + 1).map(id => {
+                  const lesson = window.Lessons && window.Lessons.getLesson(id);
+                  const title = lesson ? lesson.title : `Lekce ${id}`;
+                  return `<option value="${id}">${String(id).padStart(2, '0')} · ${title}</option>`;
+                }).join('')}
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" onclick="App.godJumpSelectedLesson()">Otevřít lekci →</button>
             </div>
           </div>
         `;
@@ -790,228 +618,181 @@ window.App = {
       }
     }
 
-    // 2c. Render #dashboard-mission-hub (Active Missions & Interactive Chord of the Day)
     this.renderMissionHub();
-
-    // 3. Render #story-map (Serpentine Winding Road)
     this.renderStoryMap();
     this.renderDashboardSidebar();
   },
 
-  /**
-   * Render central interactive hub: Daily Guitar Missions and Interactive Chord of the Day.
-   */
   renderMissionHub() {
     const hub = document.getElementById('dashboard-mission-hub');
     if (!hub) return;
 
-    const { xp, streak, completed } = this.getProgressData();
+    const { completed } = this.getProgressData();
     const isGod = this.isGod();
 
-    // Mission status checks
     const m1Done = isGod || completed.length > 0;
     const m2Done = isGod || (window.Practice && typeof window.Practice.getStats === 'function' && window.Practice.getStats().totalSwitches >= 5);
     const m3Done = isGod || (this._lastSongResult && this._lastSongResult.score > 0);
+    const doneCount = [m1Done, m2Done, m3Done].filter(Boolean).length;
 
-    // Chords pool for Chord of the Day
     const chordsPool = [
       {
         name: 'C',
         fullName: 'C dur',
-        type: 'Z&aacute;kladn&iacute; durov&yacute; akord',
-        difficulty: 'Snadn&yacute;',
-        tip: 'Dr&#x17E; prsty kolmo k pra&#x17E;c&#x16F;m, aby spodn&iacute; otev&#x159;en&eacute; struny zn&#x11B;ly &#x10D;ist&#x11B; a zvoniv&#x11B;.',
-        frets: ['&times;', '3', '2', '0', '1', '0']
+        type: 'Základní durový akord',
+        difficulty: 'Snadný',
+        tip: 'Drž prsty kolmo k pražcům, aby spodní otevřené struny zněly čistě.',
+        frets: ['×', '3', '2', '0', '1', '0']
       },
       {
         name: 'G',
         fullName: 'G dur',
-        type: 'Kr&aacute;lovsk&yacute; t&aacute;borov&yacute; akord',
-        difficulty: 'Snadn&yacute;',
-        tip: 'Pln&yacute;, mohutn&yacute; zvuk v&scaron;ech 6 strun. Skv&#x11B;l&yacute; z&aacute;klad pro stovky &#x10D;esk&yacute;ch i sv&#x11B;tov&yacute;ch p&iacute;sn&iacute;.',
+        type: 'Otevřený durový akord',
+        difficulty: 'Snadný',
+        tip: 'Plný zvuk všech šesti strun — základ pro stovky českých i světových písní.',
         frets: ['3', '2', '0', '0', '0', '3']
       },
       {
         name: 'D',
         fullName: 'D dur',
-        type: 'Z&aacute;&#x159;iv&yacute; durov&yacute; akord',
-        difficulty: 'Snadn&yacute;',
-        tip: 'Hraj spodn&iacute; 4 struny (od struny D). &Scaron;estou a p&aacute;tou strunu palcem lehce utlum.',
-        frets: ['&times;', '&times;', '0', '2', '3', '2']
+        type: 'Otevřený durový akord',
+        difficulty: 'Snadný',
+        tip: 'Hraj spodní čtyři struny od struny D; šestou a pátou strunu nech ztlumené.',
+        frets: ['×', '×', '0', '2', '3', '2']
       },
       {
         name: 'Am',
         fullName: 'A moll',
-        type: 'Klasick&yacute; t&aacute;borov&yacute; z&aacute;klad',
-        difficulty: 'Snadn&yacute;',
-        tip: 'Jemn&yacute; melancholick&yacute; t&oacute;n. Hraj od 5. struny A, tlust&eacute; E netlum.',
-        frets: ['&times;', '0', '2', '2', '1', '0']
+        type: 'Základní mollový akord',
+        difficulty: 'Snadný',
+        tip: 'Hraj od páté struny A. Prsty těsně u pražce drží čistý tón bez drnčení.',
+        frets: ['×', '0', '2', '2', '1', '0']
       },
       {
         name: 'Em',
         fullName: 'E moll',
-        type: 'Prvn&iacute; akord ka&#x17E;d&eacute;ho kytaristy',
-        difficulty: 'Velmi snadn&yacute;',
-        tip: 'Pouze dva prsty na 2. pra&#x17E;ci. V&scaron;echny struny zn&iacute; voln&#x11B; a &#x10D;ist&#x11B; bez drn&#x10D;en&iacute;.',
+        type: 'První otevřený akord',
+        difficulty: 'Velmi snadný',
+        tip: 'Dva prsty na druhém pražci. Všechny ostatní struny zní volně.',
         frets: ['0', '2', '2', '0', '0', '0']
       }
     ];
 
     const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / (1000 * 60 * 60 * 24));
     const chord = chordsPool[dayOfYear % chordsPool.length];
+    const stringNames = ['E', 'A', 'D', 'G', 'H', 'e'];
 
     hub.innerHTML = `
       <div class="mission-hub-grid">
-        <!-- Card 1: DneĹˇnĂ­ kytarovĂ© mise -->
         <div class="mission-card">
-          <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-              <div style="display: flex; align-items: center; gap: 0.6rem;">
-                <span style="font-size: 1.5rem;">&#x1F3AF;</span>
-                <div>
-                  <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #f8fafc;">
-                    Dne&scaron;n&iacute; kytarov&eacute; mise
-                  </h3>
-                  <div style="font-size: 0.75rem; color: #94a3b8;">Pl&#x148; denn&iacute; &uacute;koly, z&iacute;sk&aacute;vej bonusov&eacute; XP a udr&#x17E;uj formu!</div>
-                </div>
-              </div>
-              <span style="
-                font-size: 0.75rem;
-                font-weight: 700;
-                color: #a78bfa;
-                background: rgba(139, 92, 246, 0.15);
-                border: 1px solid rgba(139, 92, 246, 0.35);
-                padding: 0.2rem 0.65rem;
-                border-radius: 9999px;
-              ">
-                ${[m1Done, m2Done, m3Done].filter(Boolean).length} / 3 spln&#x11B;no
-              </span>
-            </div>
-
-            <div class="mission-list">
-              <!-- Mission 1 -->
-              <div class="mission-item ${m1Done ? 'is-done' : ''}" onclick="App.continueCurrentLesson()" style="cursor: pointer;" title="P&#x159;ej&iacute;t do aktu&aacute;ln&iacute; lekce">
-                <div class="mission-check">${m1Done ? '&#x2713;' : ''}</div>
-                <div class="mission-info">
-                  <div class="mission-title">1. Pokro&#x10D; na kytarov&eacute; cest&#x11B;</div>
-                  <div class="mission-sub">Otev&#x159;i a dokon&#x10D; nebo zopakuj dne&scaron;n&iacute; lekci</div>
-                </div>
-                <span class="mission-xp-badge">+50 XP</span>
-              </div>
-
-              <!-- Mission 2 -->
-              <div class="mission-item ${m2Done ? 'is-done' : ''}" onclick="window.location.hash='#/practice'" style="cursor: pointer;" title="Spustit tr&eacute;nink p&#x159;echod&#x16F; akord&#x16F;">
-                <div class="mission-check">${m2Done ? '&#x2713;' : ''}</div>
-                <div class="mission-info">
-                  <div class="mission-title">2. Rozcvi&#x10D;ka v tr&eacute;ninku akord&#x16F;</div>
-                  <div class="mission-sub">Procvi&#x10D; 5 p&#x159;echod&#x16F; akord&#x16F; v modulu Tr&eacute;nink</div>
-                </div>
-                <span class="mission-xp-badge">+25 XP</span>
-              </div>
-
-              <!-- Mission 3 -->
-              <div class="mission-item ${m3Done ? 'is-done' : ''}" onclick="window.location.hash='#/songs'" style="cursor: pointer;" title="Zahr&aacute;t p&iacute;se&#x148; v d&aacute;lnici">
-                <div class="mission-check">${m3Done ? '&#x2713;' : ''}</div>
-                <div class="mission-info">
-                  <div class="mission-title">3. Zahr&aacute;t p&iacute;se&#x148; v kytarov&eacute; d&aacute;lnici</div>
-                  <div class="mission-sub">Dokon&#x10D; jakoukoliv odem&#x10D;enou p&iacute;se&#x148; v d&aacute;lnici</div>
-                </div>
-                <span class="mission-xp-badge">+35 XP</span>
-              </div>
-            </div>
+          <div class="panel-head">
+            <h3>Dnešní cvičení</h3>
+            <span class="panel-meta">${doneCount} / 3 splněno</span>
           </div>
 
-          <div style="display: flex; gap: 0.6rem; margin-top: 0.5rem;">
-            <button class="btn btn-primary btn-sm" onclick="App.continueCurrentLesson()" style="flex: 1; font-weight: 700; border-radius: 10px;">
-              Pokra&#x10D;ovat v lekci &#x25B6;
-            </button>
-            <button class="btn btn-secondary btn-sm" onclick="window.location.hash='#/practice'" style="border-radius: 10px; font-weight: 700;">
-              &#x26A1; Tr&eacute;nink
-            </button>
+          <div class="mission-list">
+            <div class="mission-item ${m1Done ? 'is-done' : ''}" onclick="App.continueCurrentLesson()" style="cursor: pointer;">
+              <div class="mission-item-left">
+                <span class="mission-check">${m1Done ? '✓' : '1'}</span>
+                <div>
+                  <div class="mission-title">Dokončit nebo zopakovat lekci</div>
+                  <div style="font-size: 0.78rem; color: var(--ink-muted);">Otevři aktuální kapitolu osnovy</div>
+                </div>
+              </div>
+              <span class="mission-xp">+50 XP</span>
+            </div>
+
+            <div class="mission-item ${m2Done ? 'is-done' : ''}" onclick="window.location.hash='#/practice'" style="cursor: pointer;">
+              <div class="mission-item-left">
+                <span class="mission-check">${m2Done ? '✓' : '2'}</span>
+                <div>
+                  <div class="mission-title">5 přechodů mezi akordy</div>
+                  <div style="font-size: 0.78rem; color: var(--ink-muted);">Rozcvička pravé a levé ruky v Tréninku</div>
+                </div>
+              </div>
+              <span class="mission-xp">+25 XP</span>
+            </div>
+
+            <div class="mission-item ${m3Done ? 'is-done' : ''}" onclick="window.location.hash='#/songs'" style="cursor: pointer;">
+              <div class="mission-item-left">
+                <span class="mission-check">${m3Done ? '✓' : '3'}</span>
+                <div>
+                  <div class="mission-title">Zahrát skladbu na herní dráze</div>
+                  <div style="font-size: 0.78rem; color: var(--ink-muted);">Vyber libovolnou odemčenou píseň</div>
+                </div>
+              </div>
+              <span class="mission-xp">+35 XP</span>
+            </div>
           </div>
         </div>
 
-        <!-- Card 2: Akord dne & ZvukovĂ˝ pĹ™ehrĂˇvaÄŤ -->
         <div class="chord-of-day-card">
           <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-              <div style="display: flex; align-items: center; gap: 0.6rem;">
-                <span style="font-size: 1.5rem;">&#x1F3B8;</span>
-                <div>
-                  <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #f8fafc;">
-                    Akord dne: <span style="color: #fbbf24;">${chord.fullName}</span>
-                  </h3>
-                  <div style="font-size: 0.75rem; color: #94a3b8;">${chord.type} &bull; ${chord.difficulty}</div>
-                </div>
-              </div>
-              <span style="
-                font-size: 0.75rem;
-                font-weight: 800;
-                color: #fbbf24;
-                background: rgba(245, 158, 11, 0.15);
-                border: 1px solid rgba(245, 158, 11, 0.35);
-                padding: 0.2rem 0.65rem;
-                border-radius: 9999px;
-              ">
-                Zvuk aktivn&iacute; &#x1F50A;
-              </span>
+            <div class="panel-head">
+              <h3>Akord dne</h3>
+              <span class="panel-meta">${chord.difficulty}</span>
             </div>
 
-            <div class="chord-fret-preview">
-              <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
-                <div style="font-size: 0.75rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 0.4rem;">
-                  &#x1F4A1; <strong>Tip pro &#x10D;ist&yacute; t&oacute;n:</strong> ${chord.tip}
-                </div>
-                <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: #94a3b8; font-family: monospace;">
-                  <span>Struny (E A D G H e):</span>
-                  <strong style="color: #fde68a;">[ ${chord.frets.join(' ')} ]</strong>
-                </div>
+            <div class="chord-day-layout">
+              <div class="chord-mini-diagram" aria-label="Mini hmatník ${chord.fullName}">
+                ${this._renderMiniChordSvg(chord.frets)}
               </div>
-
-              <!-- Big Chord Emblem -->
-              <div style="
-                width: 72px; height: 72px;
-                border-radius: 16px;
-                background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%);
-                border: 2px solid rgba(245, 158, 11, 0.5);
-                display: flex; flex-direction: column; align-items: center; justify-content: center;
-                box-shadow: 0 0 16px rgba(245, 158, 11, 0.25);
-                flex-shrink: 0;
-              ">
-                <span style="font-size: 1.6rem; font-weight: 900; color: #fbbf24; line-height: 1;">${chord.name}</span>
-                <span style="font-size: 0.65rem; font-weight: 700; color: #cbd5e1; margin-top: 2px;">akord</span>
+              <div style="min-width: 0;">
+                <div class="chord-day-name">${chord.name}</div>
+                <div style="font-size: 0.84rem; color: var(--ink-primary); font-weight: 600; margin-top: 3px;">${chord.fullName}</div>
+                <div style="font-size: 0.76rem; color: var(--ink-muted);">${chord.type}</div>
+                <p class="chord-day-tip">${chord.tip}</p>
               </div>
             </div>
           </div>
 
-          <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-primary btn-sm" onclick="App.playChordOfTheDay('${chord.name}')" style="
-              flex: 1; min-width: 130px; font-weight: 700; border-radius: 10px;
-              background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-              border-color: #fbbf24;
-              display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
-            ">
-              <span>&#x1F50A;</span>
-              <span>Zahr&aacute;t akord</span>
+          <div class="chord-day-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.playChordOfTheDay('${chord.name}')">
+              ${window.Icons ? window.Icons.svg('volume', 14) : ''}
+              <span>Zahrát akord</span>
             </button>
-            <button class="btn btn-secondary btn-sm" onclick="App.arpeggiateChordOfTheDay('${chord.name}')" style="
-              flex: 1; min-width: 110px; font-weight: 700; border-radius: 10px;
-              display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
-            ">
-              <span>&#x1F3B6;</span>
-              <span>Vybrnkat</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.arpeggiateChordOfTheDay('${chord.name}')">
+              Vybrnkat
             </button>
-            <button class="btn btn-ghost btn-sm" onclick="App.practiceChord('${chord.name}')" style="
-              border-radius: 10px; font-weight: 700; border: 1px solid rgba(255,255,255,0.12);
-              display: inline-flex; align-items: center; gap: 0.35rem;
-            ">
-              <span>&#x1F3AF;</span>
-              <span>Hmatn&iacute;k</span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.practiceChord('${chord.name}')">
+              Hmatník →
             </button>
           </div>
         </div>
       </div>
     `;
+  },
+
+  _renderMiniChordSvg(frets) {
+    const w = 108, h = 116;
+    const x0 = 14, y0 = 24, sw = 16, fh = 21;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" style="width: 100%; height: auto; display: block;" xmlns="http://www.w3.org/2000/svg">`;
+    // Rosewood board
+    svg += `<rect x="${x0}" y="${y0}" width="${sw * 5}" height="${fh * 4}" rx="2" fill="#4B2E1E" stroke="#241A14" stroke-width="1.4"/>`;
+    // Bone nut
+    svg += `<rect x="${x0 - 1}" y="${y0 - 2}" width="${sw * 5 + 2}" height="4.5" fill="#241A14"/>`;
+    // Frets
+    for (let f = 1; f <= 3; f++) {
+      svg += `<line x1="${x0}" y1="${y0 + f * fh}" x2="${x0 + sw * 5}" y2="${y0 + f * fh}" stroke="#C9A25B" stroke-width="1.2"/>`;
+    }
+    // 6 strings & finger dots
+    frets.forEach((val, idx) => {
+      const sx = x0 + idx * sw;
+      svg += `<line x1="${sx}" y1="${y0}" x2="${sx}" y2="${y0 + fh * 4}" stroke="#E5D3B3" stroke-width="${1.8 - idx * 0.16}"/>`;
+      if (val === '×' || val === 'x') {
+        svg += `<text x="${sx}" y="${y0 - 7}" fill="#C83C34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">×</text>`;
+      } else if (val === '0') {
+        svg += `<circle cx="${sx}" cy="${y0 - 11}" r="4" fill="none" stroke="#2E8B57" stroke-width="1.8"/>`;
+      } else {
+        const fNum = parseInt(val, 10);
+        if (fNum >= 1 && fNum <= 4) {
+          const cy = y0 + (fNum - 0.5) * fh;
+          svg += `<circle cx="${sx}" cy="${cy}" r="6.2" fill="#C94722" stroke="#F6ECD8" stroke-width="1.4"/>`;
+        }
+      }
+    });
+    svg += `</svg>`;
+    return svg;
   },
 
   /**
@@ -1133,162 +914,68 @@ window.App = {
     const tip = this.guitarTips[this.currentTipIndex % this.guitarTips.length];
 
     sidebar.innerHTML = `
-      <!-- Companion Card 1: Dnešní cíl & Denní série -->
-      <div class="dashboard-companion-card animate-slideInUp">
-        <div class="companion-card-header">
-          <div class="companion-card-title">
-            <span>🔥</span>
-            <span>Dnešní série & Cíl</span>
-          </div>
-          <span class="companion-card-badge ${isStreakActive ? 'streak-done' : ''}">
-            ${isStreakActive ? '✅ Splněno' : '⏳ K dokončení'}
-          </span>
+      <div class="dashboard-companion-card">
+        <div class="companion-head">
+          <span class="companion-title">Odznak na dosah</span>
+          <a href="#/profile" class="btn-link" style="font-size: 0.78rem;">Všechny →</a>
         </div>
-        <div class="companion-card-body">
-          <div style="display: flex; align-items: baseline; justify-content: space-between;">
-            <span style="font-size: 1.3rem; font-weight: 800; color: ${isStreakActive ? '#f59e0b' : '#f8fafc'};">
-              ${isGod ? '∞ dní' : this.formatStreak(streakCount)}
-            </span>
-            <span style="font-size: 0.72rem; color: #94a3b8; font-weight: 600;">
-              ${isStreakActive ? 'Dnes aktivní' : '1 cvičení denně'}
-            </span>
+        ${nextBadge ? `
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+            <strong style="font-size: 0.9rem; color: var(--ink-primary);">${nextBadge.name}</strong>
+            <span class="mono" style="font-size: 0.75rem; color: var(--accent);">${badgeProgress.percent} %</span>
           </div>
-          <button class="btn ${isStreakActive ? 'btn-ghost' : 'btn-primary'} btn-sm" onclick="App.continueCurrentLesson()" style="
-            width: 100%;
-            padding: 0.35rem 0.6rem;
-            font-size: 0.78rem;
-            font-weight: 700;
-            border-radius: 8px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.35rem;
-          ">
-            <span>${isStreakActive ? 'Další lekce' : 'Spustit dnešní lekci'}</span>
-            <span>▶</span>
-          </button>
-        </div>
+          <div class="xp-bar mini" style="margin-bottom: 8px;">
+            <div class="xp-bar-fill" style="width: ${badgeProgress.percent}%;"></div>
+          </div>
+          <p class="companion-copy" style="font-size: 0.8rem;">${badgeProgress.hint}</p>
+        ` : `
+          <p class="companion-copy">Všechny odznaky v osnově jsou odemčeny.</p>
+        `}
       </div>
 
-      <!-- Companion Card 2: Odznak na dosah -->
-      <div class="dashboard-companion-card animate-slideInUp">
-        <div class="companion-card-header">
-          <div class="companion-card-title">
-            <span>🎯</span>
-            <span>Odznak na dosah</span>
-          </div>
-          <a href="#/profile" style="font-size: 0.68rem; color: #a78bfa; font-weight: 600; text-decoration: none;">Profil →</a>
+      <div class="dashboard-companion-card">
+        <div class="companion-head">
+          <span class="companion-title">Poznámka k technice</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="App.nextGuitarTip()" style="padding: 3px 8px;">Další</button>
         </div>
-        <div class="companion-card-body">
-          ${nextBadge ? `
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <div style="
-                width: 34px; height: 34px;
-                border-radius: 8px;
-                background: rgba(139, 92, 246, 0.15);
-                border: 1px solid rgba(139, 92, 246, 0.3);
-                display: flex; align-items: center; justify-content: center;
-                font-size: 1.2rem;
-                flex-shrink: 0;
-              ">${nextBadge.icon}</div>
-              <div style="min-width: 0; flex: 1;">
-                <div style="font-size: 0.82rem; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                  ${nextBadge.name}
-                </div>
-                <div style="font-size: 0.68rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                  ${nextBadge.description}
-                </div>
-              </div>
-              <span style="font-size: 0.72rem; font-weight: 700; color: #a78bfa;">${badgeProgress.percent}%</span>
-            </div>
-            <div class="badge-progress-bar" style="height: 5px; margin-top: 2px;">
-              <div class="badge-progress-bar-fill" style="width: ${badgeProgress.percent}%;"></div>
-            </div>
-            <div style="font-size: 0.68rem; color: #cbd5e1; font-weight: 600;">
-              🎯 ${badgeProgress.hint}
-            </div>
-          ` : `
-            <div style="text-align: center; padding: 0.2rem 0; font-size: 0.78rem; color: #f8fafc; font-weight: 700;">
-              🏆 Všechny odznaky odemčeny!
-            </div>
-          `}
-        </div>
+        <div style="font-weight: 600; font-size: 0.88rem; color: var(--ink-primary); margin-bottom: 4px;">${tip.title}</div>
+        <p class="companion-copy" style="font-size: 0.83rem;">${tip.text}</p>
       </div>
 
-      <!-- Companion Card 3: Kytarový tip dne -->
-      <div class="dashboard-companion-card animate-slideInUp">
-        <div class="companion-card-header">
-          <div class="companion-card-title">
-            <span>💡</span>
-            <span>Tip dne</span>
-          </div>
-          <button class="btn btn-ghost" onclick="App.nextGuitarTip()" title="Další tip" style="
-            padding: 1px 6px;
-            font-size: 0.68rem;
-            color: #a78bfa;
-            border-radius: 6px;
-            border: 1px solid rgba(139, 92, 246, 0.25);
-          ">Další ↻</button>
-        </div>
-        <div class="companion-card-body">
-          <div style="font-size: 0.78rem; font-weight: 700; color: #f8fafc;">
-            ${tip.title}
-          </div>
-          <p style="font-size: 0.72rem; color: #94a3b8; margin: 0; line-height: 1.35;">
-            ${tip.text}
-          </p>
-        </div>
-      </div>
-
-      <!-- Companion Card 4: Rychlé nástroje -->
-      <div class="dashboard-companion-card animate-slideInUp">
-        <div class="companion-card-header">
-          <div class="companion-card-title">
-            <span>⚡</span>
-            <span>Rychlé nástroje</span>
-          </div>
-          <span class="companion-card-badge">Praxe</span>
+      <div class="dashboard-companion-card">
+        <div class="companion-head">
+          <span class="companion-title">Nástroje</span>
+          <span class="companion-meta">Praxe</span>
         </div>
         <div class="companion-mini-tools-grid">
           <a href="#/songs" class="companion-tool-btn">
-            <span class="companion-tool-icon">🎵</span>
+            ${window.Icons ? window.Icons.svg('songs', 15) : ''}
             <span>Písničky</span>
           </a>
+          <a href="#/practice" class="companion-tool-btn">
+            ${window.Icons ? window.Icons.svg('practice', 15) : ''}
+            <span>Akordy</span>
+          </a>
           <a href="#/tuner" class="companion-tool-btn">
-            <span class="companion-tool-icon">🎛️</span>
+            ${window.Icons ? window.Icons.svg('tuner', 15) : ''}
             <span>Ladička</span>
           </a>
           <a href="#/metronome" class="companion-tool-btn">
-            <span class="companion-tool-icon">⏱️</span>
+            ${window.Icons ? window.Icons.svg('metronome', 15) : ''}
             <span>Metronom</span>
           </a>
         </div>
       </div>
 
       ${isGod ? `
-      <!-- Companion Card 5: God Quick Tools -->
-      <div class="dashboard-companion-card animate-slideInUp" style="
-        border-color: rgba(245, 158, 11, 0.4);
-        background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(245, 158, 11, 0.1) 100%);
-      ">
-        <div class="companion-card-header" style="border-bottom-color: rgba(245, 158, 11, 0.2);">
-          <div class="companion-card-title" style="color: #fde68a;">
-            <span>👑</span>
-            <span>God Mode</span>
-          </div>
-          <span class="companion-card-badge" style="background: rgba(245, 158, 11, 0.2); color: #fde68a; border-color: rgba(245, 158, 11, 0.4);">
-            Root
-          </span>
+      <div class="dashboard-companion-card">
+        <div class="companion-head">
+          <span class="companion-title">Rychlý správce</span>
+          <span class="companion-meta" style="color: var(--semantic-gold);">GOD</span>
         </div>
-        <div class="companion-card-body" style="gap: 0.35rem;">
-          <div style="display: flex; gap: 0.35rem;">
-            <button class="btn btn-sm btn-ghost" onclick="App.godSetMaxXP()" style="flex: 1; padding: 2px 4px; font-size: 0.68rem; border-color: rgba(245, 158, 11, 0.3); color: #fde68a;">
-              Max XP ⭐
-            </button>
-            <button class="btn btn-sm btn-ghost" onclick="App.godToggleStreak()" style="flex: 1; padding: 2px 4px; font-size: 0.68rem; border-color: rgba(239, 68, 68, 0.3); color: #fca5a5;">
-              Série 🔥
-            </button>
-          </div>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" style="flex: 1;" onclick="App.godSetMaxXP()">Max XP</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="flex: 1;" onclick="App.godToggleStreak()">Série</button>
         </div>
       </div>
       ` : ''}
@@ -1306,498 +993,21 @@ window.App = {
     window.location.hash = `#/lesson/${currentId}`;
   },
 
-  /**
-   * Render the visual progression journey map.
-   * Full timeline for Stages 1 & 2; locked headers for Stages 3-6.
-   */
-  /**
-   * Generate winding SVG road ribbon with evolving surfaces and scenery props
-   * @param {number} stageId
-   * @param {object} env
-   * @returns {string} SVG HTML string
-   */
-  getStageWindingSvg(stageId, env) {
-    const bezierPath = "M 400 0 C 400 45, 170 45, 170 90 C 170 175, 630 175, 630 260 C 630 345, 170 345, 170 430 C 170 515, 630 515, 630 600 C 630 685, 175 685, 175 770 C 175 855, 625 855, 625 940 C 625 1025, 185 1025, 185 1110 C 185 1195, 400 1195, 400 1260 L 400 1360";
-
-    let defs = '';
-    let backdropArt = '';
-    let scenerySvg = '';
-
-    if (stageId === 1) {
-      // Stage 1: GarĂˇĹľovĂˇ zkuĹˇebna & praĹˇnĂˇ pÄ›Ĺˇina s kamĂ­nky
-      defs = `
-        <linearGradient id="road-grad-1" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#6e441d"/>
-          <stop offset="50%" stop-color="#7c4e23"/>
-          <stop offset="100%" stop-color="#5a3514"/>
-        </linearGradient>
-        <radialGradient id="garage-lamp-1" cx="50%" cy="0%" r="80%">
-          <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
-          <stop offset="60%" stop-color="#b45309" stop-opacity="0.05"/>
-          <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
-        </radialGradient>
-      `;
-      backdropArt = `
-        <polygon points="400,0 200,320 600,320" fill="url(#garage-lamp-1)"/>
-        <circle cx="400" cy="8" r="7" fill="#fbbf24" opacity="0.9"/>
-        <line x1="400" y1="0" x2="400" y2="8" stroke="#78350f" stroke-width="2"/>
-        <g opacity="0.12" stroke="#d97706" stroke-width="1">
-          <line x1="20" y1="120" x2="780" y2="120"/>
-          <line x1="20" y1="280" x2="780" y2="280"/>
-          <line x1="20" y1="460" x2="780" y2="460"/>
-          <line x1="20" y1="640" x2="780" y2="640"/>
-          <line x1="20" y1="820" x2="780" y2="820"/>
-          <line x1="20" y1="1000" x2="780" y2="1000"/>
-          <line x1="20" y1="1180" x2="780" y2="1180"/>
-        </g>
-        <!-- Garage Poster 1 -->
-        <g opacity="0.75">
-          <rect x="25" y="190" width="85" height="110" rx="6" fill="#1e1814" stroke="#854d0e" stroke-width="1.5"/>
-          <rect x="30" y="195" width="75" height="40" fill="#78350f" rx="3"/>
-          <text x="67" y="222" font-size="11" font-weight="900" fill="#fde68a" text-anchor="middle">GARAGE</text>
-          <text x="67" y="252" font-size="9" font-weight="700" fill="#cbd5e1" text-anchor="middle">ROCK JAM</text>
-          <text x="67" y="278" font-size="20" text-anchor="middle">&#x1F3B8;</text>
-        </g>
-        <!-- Large Marshall Stack Amplifier Cabinet -->
-        <g opacity="0.85">
-          <rect x="675" y="360" width="100" height="150" rx="8" fill="#14110e" stroke="#78350f" stroke-width="2"/>
-          <rect x="682" y="368" width="86" height="60" rx="4" fill="#241c14" stroke="#45260c"/>
-          <rect x="682" y="438" width="86" height="64" rx="4" fill="#241c14" stroke="#45260c"/>
-          <circle cx="725" cy="398" r="20" fill="#16120e" stroke="#523924"/>
-          <circle cx="725" cy="470" r="22" fill="#16120e" stroke="#523924"/>
-          <text x="725" y="366" font-size="9" font-weight="800" fill="#fbbf24" text-anchor="middle">VALVE AMP</text>
-          <circle cx="755" cy="374" r="3" fill="#ef4444"/>
-        </g>
-        <!-- Pegboard Tool Rack -->
-        <g opacity="0.7">
-          <rect x="25" y="540" width="85" height="120" rx="6" fill="#1b1713" stroke="#523924" stroke-width="1.5"/>
-          <text x="45" y="580" font-size="22">&#x1F527;</text>
-          <text x="70" y="580" font-size="22">&#x1FA9B;</text>
-          <text x="45" y="625" font-size="20">&#x2699;&#xFE0F;</text>
-          <text x="70" y="625" font-size="22">&#x1F9F0;</text>
-          <text x="67" y="650" font-size="8" font-weight="700" fill="#94a3b8" text-anchor="middle">TOOL RACK</text>
-        </g>
-        <!-- Garage Band Poster 2 -->
-        <g opacity="0.75">
-          <rect x="685" y="720" width="85" height="110" rx="6" fill="#1a1510" stroke="#b45309" stroke-width="1.5"/>
-          <text x="727" y="755" font-size="10" font-weight="900" fill="#f59e0b" text-anchor="middle">FIRST GIG</text>
-          <text x="727" y="775" font-size="9" fill="#e2e8f0" text-anchor="middle">LIVE 2026</text>
-          <text x="727" y="808" font-size="22" text-anchor="middle">&#x1F918;</text>
-        </g>
-        <!-- Guitar Wall Hangers -->
-        <g opacity="0.7">
-          <rect x="25" y="910" width="85" height="120" rx="6" fill="#17130f" stroke="#78350f" stroke-width="1.5"/>
-          <text x="67" y="960" font-size="28" text-anchor="middle">&#x1F3B8;</text>
-          <text x="67" y="995" font-size="9" font-weight="700" fill="#fde68a" text-anchor="middle">SPARE AXE</text>
-        </g>
-      `;
-      scenerySvg = `
-        <text x="135" y="110" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="695" y="275" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="130" y="450" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="690" y="620" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="135" y="790" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="690" y="960" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="145" y="1130" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="350" y="1290" font-size="24" opacity="0.85">&#x1FA98;</text>
-        <text x="110" y="230" font-size="20" opacity="0.75">&#x1F33E;</text>
-        <text x="690" y="440" font-size="20" opacity="0.75">&#x1F33E;</text>
-        <text x="110" y="610" font-size="20" opacity="0.75">&#x1F33E;</text>
-        <text x="690" y="800" font-size="20" opacity="0.75">&#x1F33E;</text>
-        <text x="110" y="980" font-size="20" opacity="0.75">&#x1F33E;</text>
-        <text x="705" y="1150" font-size="20" opacity="0.75">&#x1F33E;</text>
-        <text x="115" y="370" font-size="20" opacity="0.8">&#x1FAB5;</text>
-        <text x="695" y="550" font-size="20" opacity="0.8">&#x1FAB5;</text>
-        <text x="115" y="880" font-size="20" opacity="0.8">&#x1FAB5;</text>
-        <circle cx="150" cy="190" r="5" fill="#8c5d2e" opacity="0.65"/>
-        <circle cx="660" cy="350" r="4.5" fill="#a87140" opacity="0.65"/>
-        <circle cx="155" cy="520" r="5" fill="#8c5d2e" opacity="0.65"/>
-        <circle cx="655" cy="700" r="4" fill="#a87140" opacity="0.65"/>
-        <circle cx="160" cy="870" r="5.5" fill="#8c5d2e" opacity="0.65"/>
-        <circle cx="650" cy="1040" r="4.5" fill="#a87140" opacity="0.65"/>
-        <circle cx="360" cy="1220" r="5" fill="#8c5d2e" opacity="0.65"/>
-      `;
-    } else if (stageId === 2) {
-      // Stage 2: Park & PĹ™Ă­rodnĂ­ scĂ©na
-      defs = `
-        <linearGradient id="road-grad-2" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#334155"/>
-          <stop offset="50%" stop-color="#475569"/>
-          <stop offset="100%" stop-color="#1e293b"/>
-        </linearGradient>
-        <radialGradient id="park-moon-2" cx="80%" cy="10%" r="50%">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>
-          <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
-        </radialGradient>
-      `;
-      backdropArt = `
-        <rect x="0" y="0" width="800" height="1360" fill="url(#park-moon-2)"/>
-        <path d="M 0 350 Q 220 280, 420 340 T 800 300 L 800 1360 L 0 1360 Z" fill="#062e18" opacity="0.22"/>
-        <path d="M 0 680 Q 250 610, 450 670 T 800 640 L 800 1360 L 0 1360 Z" fill="#041f10" opacity="0.26"/>
-        <path d="M 0 1020 Q 200 960, 440 1010 T 800 970 L 800 1360 L 0 1360 Z" fill="#03160b" opacity="0.3"/>
-        <g opacity="0.8">
-          <path d="M 20 40 Q 400 100, 780 40" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1.5" stroke-dasharray="3,3"/>
-          <polygon points="120,53 135,78 150,55" fill="#f59e0b"/>
-          <polygon points="200,62 215,88 230,65" fill="#38bdf8"/>
-          <polygon points="280,68 295,95 310,71" fill="#ec4899"/>
-          <polygon points="360,70 375,98 390,73" fill="#10b981"/>
-          <polygon points="440,70 455,98 470,73" fill="#f59e0b"/>
-          <polygon points="520,68 535,95 550,71" fill="#38bdf8"/>
-          <polygon points="600,62 615,88 630,65" fill="#a855f7"/>
-          <polygon points="680,53 695,78 710,55" fill="#10b981"/>
-        </g>
-        <g opacity="0.75">
-          <path d="M 680 490 Q 730 420, 780 490 Z" fill="#2d1b0d" stroke="#854d0e" stroke-width="2"/>
-          <rect x="690" y="490" width="80" height="40" fill="#1b120a" stroke="#854d0e" stroke-width="1.5"/>
-          <text x="730" y="475" font-size="16" text-anchor="middle">&#x1F3A4;&#x1F3B8;</text>
-          <text x="730" y="515" font-size="9" font-weight="700" fill="#fde68a" text-anchor="middle">PARK STAGE</text>
-        </g>
-        <g opacity="0.5">
-          <polygon points="50,180 20,250 80,250" fill="#0d3b1f"/>
-          <polygon points="50,220 15,300 85,300" fill="#092815"/>
-          <rect x="46" y="300" width="8" height="25" fill="#3b2512"/>
-          <polygon points="55,750 25,820 85,820" fill="#0d3b1f"/>
-          <polygon points="55,790 20,870 90,870" fill="#092815"/>
-          <rect x="51" y="870" width="8" height="25" fill="#3b2512"/>
-          <polygon points="745,820 715,890 775,890" fill="#0d3b1f"/>
-          <polygon points="745,860 710,940 780,940" fill="#092815"/>
-          <rect x="741" y="940" width="8" height="25" fill="#3b2512"/>
-        </g>
-      `;
-      scenerySvg = `
-        <text x="135" y="110" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="695" y="280" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="135" y="450" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="695" y="620" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="140" y="790" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="690" y="960" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="145" y="1130" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="350" y="1285" font-size="24" opacity="0.9">&#x1F3EE;</text>
-        <text x="110" y="240" font-size="20" opacity="0.85">&#x1F33C;</text>
-        <text x="690" y="400" font-size="20" opacity="0.85">&#x1F33C;</text>
-        <text x="110" y="600" font-size="20" opacity="0.85">&#x1F33F;</text>
-        <text x="690" y="780" font-size="20" opacity="0.85">&#x1F33F;</text>
-        <text x="110" y="950" font-size="20" opacity="0.85">&#x1F33C;</text>
-        <text x="700" y="1130" font-size="20" opacity="0.85">&#x1F33F;</text>
-        <text x="150" y="360" font-size="16" opacity="0.9">&#x2728;</text>
-        <text x="650" y="710" font-size="16" opacity="0.9">&#x2728;</text>
-        <text x="150" y="870" font-size="16" opacity="0.9">&#x2728;</text>
-      `;
-    } else if (stageId === 3) {
-      // Stage 3: Hospoda & StarĂ© mÄ›sto
-      defs = `
-        <linearGradient id="road-grad-3" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#1e293b"/>
-          <stop offset="50%" stop-color="#2d3b52"/>
-          <stop offset="100%" stop-color="#192333"/>
-        </linearGradient>
-      `;
-      backdropArt = `
-        <g opacity="0.16" stroke="#eab308" stroke-width="1.5">
-          <line x1="20" y1="180" x2="780" y2="180"/>
-          <line x1="20" y1="440" x2="780" y2="440"/>
-          <line x1="20" y1="720" x2="780" y2="720"/>
-          <line x1="20" y1="990" x2="780" y2="990"/>
-          <line x1="20" y1="1240" x2="780" y2="1240"/>
-        </g>
-        <g opacity="0.85">
-          <line x1="20" y1="180" x2="110" y2="180" stroke="#94a3b8" stroke-width="3"/>
-          <line x1="45" y1="180" x2="45" y2="200" stroke="#94a3b8" stroke-width="1.5"/>
-          <line x1="95" y1="180" x2="95" y2="200" stroke="#94a3b8" stroke-width="1.5"/>
-          <rect x="35" y="200" width="75" height="55" rx="6" fill="#1e1b15" stroke="#eab308" stroke-width="2"/>
-          <text x="72" y="222" font-size="9" font-weight="900" fill="#fef08a" text-anchor="middle">HOSTINEC</text>
-          <text x="72" y="244" font-size="16" text-anchor="middle">&#x1F37A;&#x1F3B8;</text>
-        </g>
-        <g opacity="0.8">
-          <ellipse cx="735" cy="400" rx="36" ry="20" fill="#2d1b0d" stroke="#854d0e" stroke-width="2"/>
-          <line x1="705" y1="400" x2="765" y2="400" stroke="#854d0e" stroke-width="1.5"/>
-          <ellipse cx="735" cy="445" rx="36" ry="20" fill="#2d1b0d" stroke="#854d0e" stroke-width="2"/>
-          <line x1="705" y1="445" x2="765" y2="445" stroke="#854d0e" stroke-width="1.5"/>
-          <text x="735" y="428" font-size="16" text-anchor="middle">&#x1F37A;</text>
-        </g>
-        <g opacity="0.8">
-          <rect x="25" y="560" width="85" height="110" rx="6" fill="#0f172a" stroke="#ca8a04" stroke-width="2"/>
-          <text x="67" y="588" font-size="9" font-weight="900" fill="#fde047" text-anchor="middle">DNES HRAJE:</text>
-          <text x="67" y="608" font-size="8" font-weight="700" fill="#fef9c3" text-anchor="middle">FOLK &amp; BLUES</text>
-          <text x="67" y="626" font-size="8" fill="#94a3b8" text-anchor="middle">JAM SESSION</text>
-          <text x="67" y="652" font-size="18" text-anchor="middle">&#x1F3BB;&#x1F3B8;</text>
-        </g>
-        <g opacity="0.75">
-          <rect x="685" y="740" width="85" height="110" rx="42" fill="rgba(234, 179, 8, 0.12)" stroke="#ca8a04" stroke-width="2.5"/>
-          <line x1="727" y1="740" x2="727" y2="850" stroke="#ca8a04" stroke-width="1.5"/>
-          <line x1="685" y1="795" x2="770" y2="795" stroke="#ca8a04" stroke-width="1.5"/>
-          <circle cx="727" cy="795" r="14" fill="none" stroke="#ca8a04" stroke-width="1.5"/>
-        </g>
-        <g opacity="0.7">
-          <rect x="25" y="930" width="80" height="110" rx="40" fill="#131b29" stroke="#64748b" stroke-width="2"/>
-          <text x="65" y="990" font-size="24" text-anchor="middle">&#x1F377;</text>
-          <text x="65" y="1022" font-size="8" font-weight="700" fill="#fef08a" text-anchor="middle">SKL&Iacute;PEK</text>
-        </g>
-      `;
-      scenerySvg = `
-        <text x="135" y="110" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="695" y="280" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="135" y="450" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="695" y="620" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="140" y="790" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="690" y="960" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="145" y="1130" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="350" y="1285" font-size="24" opacity="0.95">&#x1F4A1;</text>
-        <text x="110" y="240" font-size="22" opacity="0.9">&#x1F37A;</text>
-        <text x="690" y="390" font-size="22" opacity="0.9">&#x1F37A;</text>
-        <text x="110" y="620" font-size="22" opacity="0.9">&#x1F377;</text>
-        <text x="690" y="770" font-size="22" opacity="0.9">&#x1F377;</text>
-        <text x="110" y="950" font-size="22" opacity="0.9">&#x1F3B8;</text>
-        <text x="700" y="1130" font-size="22" opacity="0.9">&#x1F37A;</text>
-      `;
-    } else if (stageId === 4) {
-      // Stage 4: RockovĂ˝ klub
-      defs = `
-        <linearGradient id="road-grad-4" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#0b0f19"/>
-          <stop offset="50%" stop-color="#151b2b"/>
-          <stop offset="100%" stop-color="#080b12"/>
-        </linearGradient>
-        <filter id="neon-glow-4">
-          <feGaussianBlur stdDeviation="5" result="coloredBlur"/>
-          <feMerge>
-            <feMergeNode in="coloredBlur"/>
-            <feMergeNode in="SourceGraphic"/>
-          </feMerge>
-        </filter>
-        <linearGradient id="purple-spot-4" x1="0%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stop-color="#c084fc" stop-opacity="0.25"/>
-          <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="cyan-spot-4" x1="100%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25"/>
-          <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
-        </linearGradient>
-      `;
-      backdropArt = `
-        <polygon points="120,0 20,450 300,450" fill="url(#purple-spot-4)"/>
-        <polygon points="680,0 500,480 780,480" fill="url(#cyan-spot-4)"/>
-        <g opacity="0.85">
-          <rect x="25" y="190" width="88" height="60" rx="8" fill="#130b20" stroke="#ec4899" stroke-width="2" filter="url(#neon-glow-4)"/>
-          <text x="69" y="218" font-size="11" font-weight="900" fill="#f472b6" text-anchor="middle">&#x26A1; CLUB 99 &#x26A1;</text>
-          <text x="69" y="238" font-size="8" font-weight="700" fill="#cbd5e1" text-anchor="middle">ROCK VENUE</text>
-        </g>
-        <g opacity="0.75" transform="translate(685, 360)">
-          <rect x="0" y="50" width="8" height="40" rx="2" fill="#38bdf8"/>
-          <rect x="12" y="30" width="8" height="60" rx="2" fill="#a855f7"/>
-          <rect x="24" y="10" width="8" height="80" rx="2" fill="#ec4899"/>
-          <rect x="36" y="25" width="8" height="65" rx="2" fill="#f43f5e"/>
-          <rect x="48" y="40" width="8" height="50" rx="2" fill="#fbbf24"/>
-          <rect x="60" y="20" width="8" height="70" rx="2" fill="#38bdf8"/>
-          <rect x="72" y="45" width="8" height="45" rx="2" fill="#a855f7"/>
-        </g>
-        <g opacity="0.85">
-          <rect x="25" y="550" width="88" height="75" rx="8" fill="#0f172a" stroke="#06b6d4" stroke-width="2" filter="url(#neon-glow-4)"/>
-          <text x="69" y="578" font-size="10" font-weight="900" fill="#22d3ee" text-anchor="middle">ON STAGE</text>
-          <text x="69" y="608" font-size="20" text-anchor="middle">&#x1F3B8;&#x26A1;</text>
-        </g>
-        <g opacity="0.75" transform="translate(685, 740)">
-          <rect x="0" y="25" width="8" height="65" rx="2" fill="#ec4899"/>
-          <rect x="12" y="10" width="8" height="80" rx="2" fill="#38bdf8"/>
-          <rect x="24" y="35" width="8" height="55" rx="2" fill="#a855f7"/>
-          <rect x="36" y="50" width="8" height="40" rx="2" fill="#fbbf24"/>
-          <rect x="48" y="15" width="8" height="75" rx="2" fill="#22c55e"/>
-          <rect x="60" y="40" width="8" height="50" rx="2" fill="#f43f5e"/>
-          <rect x="72" y="20" width="8" height="70" rx="2" fill="#38bdf8"/>
-        </g>
-        <g opacity="0.8">
-          <rect x="25" y="930" width="85" height="85" rx="8" fill="#141124" stroke="#a855f7" stroke-width="2"/>
-          <circle cx="67" cy="972" r="30" fill="#090714" stroke="#4c1d95" stroke-width="2"/>
-          <circle cx="67" cy="972" r="10" fill="#ec4899"/>
-          <circle cx="67" cy="972" r="3" fill="#ffffff"/>
-        </g>
-      `;
-      scenerySvg = `
-        <text x="135" y="110" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="695" y="280" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="135" y="450" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="695" y="620" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="140" y="790" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="690" y="960" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="145" y="1130" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="350" y="1285" font-size="24" opacity="0.9">&#x1F4FB;</text>
-        <text x="110" y="240" font-size="22" opacity="0.9">&#x26A1;</text>
-        <text x="690" y="390" font-size="22" opacity="0.9">&#x26A1;</text>
-        <text x="110" y="620" font-size="22" opacity="0.9">&#x1F526;</text>
-        <text x="690" y="770" font-size="22" opacity="0.9">&#x26A1;</text>
-        <text x="110" y="950" font-size="22" opacity="0.9">&#x1F3A4;</text>
-        <text x="700" y="1130" font-size="22" opacity="0.9">&#x26A1;</text>
-      `;
-    } else if (stageId === 5) {
-      // Stage 5: Megastadion pro 80 000 divĂˇkĹŻ
-      defs = `
-        <linearGradient id="road-grad-5" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#0f172a"/>
-          <stop offset="50%" stop-color="#1e1b4b"/>
-          <stop offset="100%" stop-color="#090d16"/>
-        </linearGradient>
-      `;
-      backdropArt = `
-        <line x1="30" y1="20" x2="400" y2="500" stroke="#f8fafc" stroke-width="2" opacity="0.25"/>
-        <line x1="30" y1="20" x2="600" y2="700" stroke="#38bdf8" stroke-width="2" opacity="0.25"/>
-        <line x1="770" y1="20" x2="400" y2="500" stroke="#f43f5e" stroke-width="2" opacity="0.25"/>
-        <line x1="770" y1="20" x2="200" y2="700" stroke="#f8fafc" stroke-width="2" opacity="0.25"/>
-        <g opacity="0.8">
-          <rect x="25" y="160" width="30" height="90" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
-          <circle cx="32" cy="170" r="4" fill="#ffffff"/><circle cx="48" cy="170" r="4" fill="#ffffff"/>
-          <circle cx="32" cy="185" r="4" fill="#ffffff"/><circle cx="48" cy="185" r="4" fill="#ffffff"/>
-          <circle cx="32" cy="200" r="4" fill="#ffffff"/><circle cx="48" cy="200" r="4" fill="#ffffff"/>
-        </g>
-        <g opacity="0.8">
-          <rect x="745" y="160" width="30" height="90" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
-          <circle cx="752" cy="170" r="4" fill="#ffffff"/><circle cx="768" cy="170" r="4" fill="#ffffff"/>
-          <circle cx="752" cy="185" r="4" fill="#ffffff"/><circle cx="768" cy="185" r="4" fill="#ffffff"/>
-          <circle cx="752" cy="200" r="4" fill="#ffffff"/><circle cx="768" cy="200" r="4" fill="#ffffff"/>
-        </g>
-        <g opacity="0.45" fill="#f8fafc">
-          <circle cx="35" cy="320" r="1.5"/><circle cx="55" cy="335" r="2"/><circle cx="75" cy="315" r="1.5"/><circle cx="95" cy="340" r="2.5"/>
-          <circle cx="705" cy="320" r="1.5"/><circle cx="725" cy="335" r="2"/><circle cx="745" cy="315" r="2.5"/><circle cx="765" cy="340" r="1.5"/>
-          <circle cx="35" cy="520" r="2"/><circle cx="55" cy="540" r="1.5"/><circle cx="80" cy="515" r="2.5"/><circle cx="95" cy="535" r="1.5"/>
-          <circle cx="705" cy="520" r="2"/><circle cx="730" cy="540" r="2.5"/><circle cx="750" cy="515" r="1.5"/><circle cx="770" cy="535" r="2"/>
-          <circle cx="35" cy="720" r="1.5"/><circle cx="60" cy="735" r="2.5"/><circle cx="85" cy="715" r="2"/><circle cx="100" cy="740" r="1.5"/>
-          <circle cx="700" cy="720" r="2.5"/><circle cx="725" cy="735" r="1.5"/><circle cx="745" cy="715" r="2"/><circle cx="765" cy="740" r="2.5"/>
-          <circle cx="40" cy="920" r="2"/><circle cx="65" cy="940" r="1.5"/><circle cx="85" cy="915" r="2.5"/><circle cx="105" cy="935" r="1.5"/>
-          <circle cx="695" cy="920" r="1.5"/><circle cx="720" cy="940" r="2"/><circle cx="745" cy="915" r="2.5"/><circle cx="770" cy="935" r="1.5"/>
-        </g>
-        <g opacity="0.8">
-          <rect x="25" y="570" width="88" height="90" rx="8" fill="#1e1022" stroke="#f43f5e" stroke-width="2"/>
-          <text x="69" y="605" font-size="10" font-weight="900" fill="#fda4af" text-anchor="middle">STADIUM</text>
-          <text x="69" y="622" font-size="8" font-weight="700" fill="#38bdf8" text-anchor="middle">80 000 FANS</text>
-          <text x="69" y="648" font-size="18" text-anchor="middle">&#x1F3DF;&#xFE0F;</text>
-        </g>
-      `;
-      scenerySvg = `
-        <text x="135" y="110" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="695" y="280" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="135" y="450" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="695" y="620" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="140" y="790" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="690" y="960" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="145" y="1130" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="350" y="1285" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="110" y="240" font-size="24" opacity="0.95">&#x1F386;</text>
-        <text x="690" y="390" font-size="24" opacity="0.95">&#x1F387;</text>
-        <text x="110" y="620" font-size="24" opacity="0.95">&#x1F386;</text>
-        <text x="690" y="770" font-size="24" opacity="0.95">&#x1F389;</text>
-        <text x="110" y="950" font-size="24" opacity="0.95">&#x1F387;</text>
-        <text x="700" y="1130" font-size="24" opacity="0.95">&#x1F386;</text>
-      `;
-    } else if (stageId === 6) {
-      // Stage 6: MytickĂ˝ kytarovĂ˝ Olymp
-      defs = `
-        <linearGradient id="road-grad-6" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#f59e0b"/>
-          <stop offset="35%" stop-color="#fef08a"/>
-          <stop offset="70%" stop-color="#ec4899"/>
-          <stop offset="100%" stop-color="#8b5cf6"/>
-        </linearGradient>
-        <filter id="celestial-glow-6">
-          <feGaussianBlur stdDeviation="6" result="coloredBlur"/>
-          <feMerge>
-            <feMergeNode in="coloredBlur"/>
-            <feMergeNode in="SourceGraphic"/>
-          </feMerge>
-        </filter>
-        <linearGradient id="aurora-grad-6" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/>
-          <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.3"/>
-          <stop offset="100%" stop-color="#c084fc" stop-opacity="0.35"/>
-        </linearGradient>
-      `;
-      backdropArt = `
-        <path d="M 0 120 Q 200 40, 400 100 T 800 60 L 800 240 Q 600 280, 400 220 T 0 250 Z" fill="url(#aurora-grad-6)" opacity="0.4" filter="url(#celestial-glow-6)"/>
-        <path d="M 0 550 L 180 320 L 320 480 L 520 280 L 680 440 L 800 360 L 800 1360 L 0 1360 Z" fill="#140e2b" opacity="0.35"/>
-        <polygon points="180,320 155,360 205,360" fill="#fde68a" opacity="0.5"/>
-        <polygon points="520,280 485,335 555,335" fill="#fde68a" opacity="0.6"/>
-        <g opacity="0.75">
-          <rect x="25" y="440" width="22" height="180" rx="3" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.5"/>
-          <line x1="32" y1="440" x2="32" y2="620" stroke="#94a3b8" stroke-width="1"/>
-          <line x1="39" y1="440" x2="39" y2="620" stroke="#94a3b8" stroke-width="1"/>
-          <rect x="20" y="432" width="32" height="10" rx="2" fill="#fbbf24"/>
-          <rect x="20" y="618" width="32" height="10" rx="2" fill="#fbbf24"/>
-          <rect x="75" y="460" width="22" height="180" rx="3" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.5"/>
-          <line x1="82" y1="460" x2="82" y2="640" stroke="#94a3b8" stroke-width="1"/>
-          <line x1="89" y1="460" x2="89" y2="640" stroke="#94a3b8" stroke-width="1"/>
-          <rect x="70" y="452" width="32" height="10" rx="2" fill="#fbbf24"/>
-          <rect x="70" y="638" width="32" height="10" rx="2" fill="#fbbf24"/>
-        </g>
-        <g opacity="0.75">
-          <rect x="700" y="700" width="22" height="180" rx="3" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.5"/>
-          <line x1="707" y1="700" x2="707" y2="880" stroke="#94a3b8" stroke-width="1"/>
-          <line x1="714" y1="700" x2="714" y2="880" stroke="#94a3b8" stroke-width="1"/>
-          <rect x="695" y="692" width="32" height="10" rx="2" fill="#fbbf24"/>
-          <rect x="695" y="878" width="32" height="10" rx="2" fill="#fbbf24"/>
-          <rect x="750" y="720" width="22" height="180" rx="3" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.5"/>
-          <line x1="757" y1="720" x2="757" y2="900" stroke="#94a3b8" stroke-width="1"/>
-          <line x1="764" y1="720" x2="764" y2="900" stroke="#94a3b8" stroke-width="1"/>
-          <rect x="745" y="712" width="32" height="10" rx="2" fill="#fbbf24"/>
-          <rect x="745" y="898" width="32" height="10" rx="2" fill="#fbbf24"/>
-        </g>
-        <g opacity="0.85">
-          <rect x="25" y="940" width="85" height="100" rx="10" fill="#1f1435" stroke="#fbbf24" stroke-width="2"/>
-          <text x="67" y="990" font-size="32" text-anchor="middle">&#x1FA98;</text>
-          <text x="67" y="1022" font-size="9" font-weight="900" fill="#fde68a" text-anchor="middle">OLYMPUS</text>
-        </g>
-      `;
-      scenerySvg = `
-        <text x="135" y="110" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="695" y="280" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="135" y="450" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="695" y="620" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="140" y="790" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="690" y="960" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="145" y="1130" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="350" y="1285" font-size="28" opacity="0.95">&#x2601;&#xFE0F;&#x2728;</text>
-        <text x="110" y="240" font-size="26" opacity="0.95">&#x1F31F;</text>
-        <text x="690" y="390" font-size="24" opacity="0.95">&#x1FA90;</text>
-        <text x="110" y="620" font-size="24" opacity="0.95">&#x1F451;</text>
-        <text x="690" y="770" font-size="24" opacity="0.95">&#x2728;</text>
-        <text x="110" y="950" font-size="24" opacity="0.95">&#x1FA90;</text>
-        <text x="700" y="1130" font-size="26" opacity="0.95">&#x1F31F;</text>
-      `;
-    }
-
-    return `
-      <svg class="stage-winding-svg" viewBox="0 0 800 1360" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          ${defs}
-        </defs>
-
-        <!-- Thematic Stage Backdrop Artwork -->
-        ${backdropArt}
-
-        <!-- Ground Terrain Shadow Base -->
-        <path d="${bezierPath}"
-              fill="none" stroke="rgba(0,0,0,0.6)" stroke-width="74" stroke-linecap="round" stroke-linejoin="round" />
-
-        <!-- Road Curbs / Shoulder Edges -->
-        <path d="${bezierPath}"
-              fill="none" stroke="${env.edgeStroke}" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"
-              ${stageId === 4 ? 'filter="url(#neon-glow-4)"' : (stageId === 6 ? 'filter="url(#celestial-glow-6)"' : '')} />
-
-        <!-- Road Surface Ribbon -->
-        <path d="${bezierPath}"
-              fill="none" stroke="${env.roadStroke}" stroke-width="50" stroke-linecap="round" stroke-linejoin="round" />
-
-        <!-- Center Dashed Line / Seam -->
-        <path d="${bezierPath}"
-              fill="none" stroke="${env.centerDashed}" stroke-width="3" stroke-dasharray="${env.dashArray}" stroke-linecap="round" />
-
-        <!-- Scenery Props along the curves -->
-        ${scenerySvg}
-      </svg>
-    `;
-  },
 
   /**
    * Render the Serpentine Winding Musician's Story Progression Map
    * Features organic S-curving road with evolving surface terrain from pebbles to Olympus
    */
+  _selectedAdventureStage: null,
+
+  selectAdventureStage(stageId) {
+    this._selectedAdventureStage = Number(stageId);
+    if (window.Sounds && typeof window.Sounds.playClick === 'function') {
+      window.Sounds.playClick();
+    }
+    this.renderStoryMap();
+  },
+
   renderStoryMap() {
     const storyMap = document.getElementById('story-map');
     if (!storyMap) return;
@@ -1805,7 +1015,6 @@ window.App = {
     const { xp, completed } = this.getProgressData();
     const isGod = this.isGod();
 
-    // Determine the current active lesson (first uncompleted)
     let currentLessonId = 1;
     for (let i = 1; i <= 48; i++) {
       if (!completed.includes(i)) {
@@ -1814,291 +1023,295 @@ window.App = {
       }
     }
 
-    // Environments & Terrains configuration per stage
-    const stageEnvironments = {
-      1: {
-        scene: 'Gar&aacute;&#x17E;ov&aacute; zku&scaron;ebna',
-        terrain: 'Pra&scaron;n&aacute; p&#x11B;&scaron;ina &amp; kam&iacute;nky',
-        terrainBadgeClass: 'terrain-dusty',
-        themeClass: 'stage-theme-1',
-        icon: '&#x26FA;',
-        accent: '#d97706',
-        roadStroke: 'url(#road-grad-1)',
-        edgeStroke: '#45260c',
-        centerDashed: '#a87140',
-        dashArray: '4, 12'
-      },
-      2: {
-        scene: 'Park &amp; Otev&#x159;en&aacute; sc&eacute;na',
-        terrain: 'Zpevn&#x11B;n&aacute; venkovsk&aacute; cesta &amp; lucerny',
-        terrainBadgeClass: 'terrain-country',
-        themeClass: 'stage-theme-2',
-        icon: '&#x1F333;',
-        accent: '#38bdf8',
-        roadStroke: 'url(#road-grad-2)',
-        edgeStroke: '#78350f',
-        centerDashed: '#94a3b8',
-        dashArray: '6, 14'
-      },
-      3: {
-        scene: 'Star&eacute; m&#x11B;sto &amp; Hospodsk&yacute; jam',
-        terrain: 'Starom&#x11B;stsk&aacute; dl&aacute;&#x17E;d&#x11B;n&aacute; t&#x159;&iacute;da (ko&#x10D;i&#x10D;&iacute; hlavy)',
-        terrainBadgeClass: 'terrain-cobble',
-        themeClass: 'stage-theme-3',
-        icon: '&#x1F3DB;&#xFE0F;',
-        accent: '#eab308',
-        roadStroke: 'url(#road-grad-3)',
-        edgeStroke: '#475569',
-        centerDashed: '#eab308',
-        dashArray: '10, 16'
-      },
-      4: {
-        scene: 'No&#x10D;n&iacute; rockov&yacute; klub',
-        terrain: 'Asfaltov&yacute; rockov&yacute; bulv&aacute;r &amp; p&oacute;dia',
-        terrainBadgeClass: 'terrain-asphalt',
-        themeClass: 'stage-theme-4',
-        icon: '&#x26A1;',
-        accent: '#a855f7',
-        roadStroke: 'url(#road-grad-4)',
-        edgeStroke: '#a855f7',
-        centerDashed: '#f59e0b',
-        dashArray: '16, 16'
-      },
-      5: {
-        scene: 'Megastadion pro 80 000 div&aacute;k&#x16F;',
-        terrain: 'Hv&#x11B;zdn&aacute; mramorov&aacute; ar&eacute;na &amp; lasery',
-        terrainBadgeClass: 'terrain-marble',
-        themeClass: 'stage-theme-5',
-        icon: '&#x1F3DF;&#xFE0F;',
-        accent: '#f43f5e',
-        roadStroke: 'url(#road-grad-5)',
-        edgeStroke: '#f59e0b',
-        centerDashed: '#38bdf8',
-        dashArray: '20, 18'
-      },
-      6: {
-        scene: 'Mytick&yacute; kytarov&yacute; Olymp',
-        terrain: 'Zlat&aacute; nebesk&aacute; stezka k Olympu',
-        terrainBadgeClass: 'terrain-celestial',
-        themeClass: 'stage-theme-6',
-        icon: '&#x1F30C;',
-        accent: '#ec4899',
-        roadStroke: 'url(#road-grad-6)',
-        edgeStroke: '#fde047',
-        centerDashed: '#ffffff',
-        dashArray: '14, 14'
-      }
+    const activeStageFromLesson = Math.min(6, Math.ceil(currentLessonId / 8));
+    if (this._selectedAdventureStage === null) {
+      this._selectedAdventureStage = activeStageFromLesson;
+    }
+    const selectedStageId = this._selectedAdventureStage;
+
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+    const stagePlaces = {
+      1: 'Garážová zkušebna · držení nástroje, ladění a první akordy',
+      2: 'Otevřená scéna · rytmus, táborové písně a akordová progrese',
+      3: 'Hospodský jam · přechody, vybrnkávání, 3/4 valčík a kapodastr',
+      4: 'Noční klub · sedmičkové akordy, blues a pentatonika',
+      5: 'Koncertní sál · barré akordy, Travis picking a kvintový kruh',
+      6: 'Stadion · sólové techniky, bendingy, slide a pódiové finále',
+      7: 'Kytarový Olymp · síň slávy po zvládnutí všech 48 lekcí'
     };
 
-    // 8 Wide Serpentine S-Curve coordinates (in percentage and vertical pixels)
-    // Spans 21% to 79% side-to-side with 170px vertical steps for zero overlapping!
-    const nodeCoords = [
-      { left: 21.25, top: 90, dir: 'dir-right' },
-      { left: 78.75, top: 260, dir: 'dir-left' },
-      { left: 21.25, top: 430, dir: 'dir-right' },
-      { left: 78.75, top: 600, dir: 'dir-left' },
-      { left: 21.875, top: 770, dir: 'dir-right' },
-      { left: 78.125, top: 940, dir: 'dir-left' },
-      { left: 23.125, top: 1110, dir: 'dir-right' },
-      { left: 50, top: 1260, dir: 'dir-right' }
-    ];
+    const stageMeta = [1, 2, 3, 4, 5, 6].map(id => {
+      const stage = this.STAGES.find(s => s.id === id);
+      const prevLast = id > 1 ? this.STAGES.find(s => s.id === id - 1).lessons[1] : 0;
+      const unlocked = isGod || id === 1 || xp >= stage.minXp || completed.includes(prevLast);
+      const total = stage.lessons[1] - stage.lessons[0] + 1;
+      const done = isGod
+        ? total
+        : Array.from({ length: total }, (_, i) => stage.lessons[0] + i).filter(lid => completed.includes(lid)).length;
+      return { id, stage, unlocked, done, total, completed: done >= total };
+    });
 
-    let html = `
-      <div class="story-journey-road">
-        <div style="text-align: center; margin-bottom: 2rem;">
-          <h2 style="font-size: 2rem; font-weight: 900; color: #f8fafc; margin-bottom: 0.4rem; letter-spacing: -0.01em;">
-            &#x1F5FA;&#xFE0F; Cesta hudebn&iacute;ka: Velk&eacute; kytarov&eacute; turn&eacute;
-          </h2>
-          <p style="color: #94a3b8; font-size: 0.95rem; max-width: 600px; margin: 0 auto;">
-            Sleduj klikatou kytarovou stezku ze strany na stranu: od gar&aacute;&#x17E;e p&#x159;es park, hospodsk&yacute; jam a rockov&yacute; klub a&#x17E; po stadion a bo&#x17E;sk&yacute; Olymp!
-          </p>
-        </div>
+    const isOlympUnlocked = isGod || completed.length >= 48;
+
+    const pinStyle = (id) => {
+      if (id === 7) {
+        return {
+          fill: isOlympUnlocked ? '#E5A932' : '#544436',
+          ring: selectedStageId === 7 ? '#C94722' : '#241A14',
+          label: isOlympUnlocked ? '★' : '7'
+        };
+      }
+      const m = stageMeta[id - 1];
+      if (m.completed) return { fill: '#2E8B57', ring: selectedStageId === id ? '#C94722' : '#184A2E', label: '✓' };
+      if (m.unlocked) return { fill: '#C94722', ring: selectedStageId === id ? '#E5A932' : '#6E220D', label: String(id) };
+      return { fill: '#544436', ring: selectedStageId === id ? '#E5A932' : '#241A14', label: String(id) };
+    };
+
+    const p1 = pinStyle(1), p2 = pinStyle(2), p3 = pinStyle(3), p4 = pinStyle(4), p5 = pinStyle(5), p6 = pinStyle(6), p7 = pinStyle(7);
+
+    // Illustrated 7-Stage Adventure World Map SVG (warm sunlit parchment & meadow storybook style)
+    const mapSvg = `
+      <svg viewBox="0 0 880 330" class="adventure-world-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustrovaná kytarová mapa etap od Garáže po Olymp">
+        <!-- Sky & distant mountain backdrop -->
+        <rect x="0" y="0" width="880" height="330" fill="#D5E4DF"/>
+        <!-- Sun -->
+        <circle cx="805" cy="48" r="24" fill="#F4C762"/>
+        <!-- Distant mountains -->
+        <polygon points="500,150 615,62 720,150" fill="#A6BFA9"/>
+        <polygon points="650,150 785,36 880,140 880,150" fill="#8FA995"/>
+        <polygon points="758,59 785,36 812,62 795,58 785,66 772,57" fill="#FAF4E6"/>
+        <!-- Rolling meadow hills -->
+        <path d="M0,145 Q170,105 340,148 T690,136 T880,122 L880,330 L0,330 Z" fill="#B8C98F"/>
+        <path d="M0,210 Q230,170 460,218 T880,192 L880,330 L0,330 Z" fill="#A2B877"/>
+        <!-- Winding blue creek & wooden plank bridge -->
+        <path d="M168,142 C188,185 135,230 164,282 C178,305 198,318 212,330" fill="none" stroke="#75ACC0" stroke-width="20" stroke-linecap="round"/>
+        <path d="M168,142 C188,185 135,230 164,282 C178,305 198,318 212,330" fill="none" stroke="#99C7D6" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 14"/>
+        <!-- Pine trees (clusters) -->
+        <g fill="#4D784F" stroke="#2D4A30" stroke-width="1.2">
+          <polygon points="28,170 40,140 52,170"/><polygon points="50,180 61,152 72,180"/>
+          <polygon points="274,170 286,142 298,170"/><polygon points="294,180 305,155 316,180"/>
+          <polygon points="402,162 414,132 426,162"/><polygon points="528,166 540,138 552,166"/>
+          <polygon points="656,196 668,168 680,196"/><polygon points="755,212 768,182 781,212"/>
+        </g>
+
+        <!-- Winding Adventure Trail connecting all 7 stages -->
+        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#80694B" stroke-width="18" stroke-linecap="round"/>
+        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#EEDEB9" stroke-width="12" stroke-linecap="round"/>
+        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#C7AE7E" stroke-width="2" stroke-dasharray="6 8" stroke-linecap="round"/>
+
+        <!-- Bridge over creek -->
+        <rect x="148" y="182" width="28" height="14" rx="2" fill="#9E6E42" stroke="#3B2514" stroke-width="1.6" transform="rotate(-30 162 189)"/>
+
+        <!-- STAGE 1: GARÁŽ -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(1)" role="button" tabindex="0">
+          <rect x="56" y="206" width="54" height="36" rx="2" fill="#C99862" stroke="#241A14" stroke-width="2"/>
+          <polygon points="50,208 83,186 116,208" fill="#B5492B" stroke="#241A14" stroke-width="2"/>
+          <rect x="68" y="218" width="28" height="24" fill="#3B2D24" stroke="#241A14" stroke-width="1.5"/>
+          <circle class="node-ring" cx="108" cy="196" r="13" fill="${p1.fill}" stroke="${p1.ring}" stroke-width="${selectedStageId === 1 ? 3.5 : 2}"/>
+          <text x="108" y="200" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p1.label}</text>
+          <rect x="46" y="250" width="76" height="22" rx="4" fill="${selectedStageId === 1 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="84" y="265" fill="${selectedStageId === 1 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">1. Garáž</text>
+        </g>
+
+        <!-- STAGE 2: OTEVŘENÁ SCÉNA -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(2)" role="button" tabindex="0">
+          <rect x="186" y="138" width="56" height="22" fill="#7D5836" stroke="#241A14" stroke-width="2"/>
+          <line x1="192" y1="138" x2="192" y2="112" stroke="#241A14" stroke-width="2.5"/>
+          <line x1="236" y1="138" x2="236" y2="112" stroke="#241A14" stroke-width="2.5"/>
+          <polygon points="182,114 214,98 246,114" fill="#C94722" stroke="#241A14" stroke-width="2"/>
+          <rect x="198" y="124" width="32" height="14" fill="#2A211B"/>
+          <circle class="node-ring" cx="242" cy="106" r="13" fill="${p2.fill}" stroke="${p2.ring}" stroke-width="${selectedStageId === 2 ? 3.5 : 2}"/>
+          <text x="242" y="110" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p2.label}</text>
+          <rect x="158" y="168" width="114" height="22" rx="4" fill="${selectedStageId === 2 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="215" y="183" fill="${selectedStageId === 2 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">2. Otevřená scéna</text>
+        </g>
+
+        <!-- STAGE 3: HOSPODA -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(3)" role="button" tabindex="0">
+          <rect x="314" y="208" width="58" height="38" fill="#EFE2C6" stroke="#241A14" stroke-width="2"/>
+          <polygon points="308,210 343,184 378,210" fill="#7D4C2D" stroke="#241A14" stroke-width="2"/>
+          <rect x="324" y="220" width="12" height="14" fill="#F4C762" stroke="#241A14" stroke-width="1.4"/>
+          <rect x="346" y="220" width="16" height="26" fill="#6D4428" stroke="#241A14" stroke-width="1.5"/>
+          <circle class="node-ring" cx="372" cy="196" r="13" fill="${p3.fill}" stroke="${p3.ring}" stroke-width="${selectedStageId === 3 ? 3.5 : 2}"/>
+          <text x="372" y="200" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p3.label}</text>
+          <rect x="302" y="254" width="84" height="22" rx="4" fill="${selectedStageId === 3 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="344" y="269" fill="${selectedStageId === 3 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">3. Hospoda</text>
+        </g>
+
+        <!-- STAGE 4: KLUB -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(4)" role="button" tabindex="0">
+          <rect x="440" y="110" width="56" height="42" fill="#8C3E2B" stroke="#241A14" stroke-width="2"/>
+          <rect x="446" y="102" width="44" height="10" fill="#241A14"/>
+          <rect x="454" y="128" width="28" height="24" fill="#E5A932" stroke="#241A14" stroke-width="1.5"/>
+          <circle class="node-ring" cx="494" cy="110" r="13" fill="${p4.fill}" stroke="${p4.ring}" stroke-width="${selectedStageId === 4 ? 3.5 : 2}"/>
+          <text x="494" y="114" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p4.label}</text>
+          <rect x="434" y="160" width="68" height="22" rx="4" fill="${selectedStageId === 4 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="468" y="175" fill="${selectedStageId === 4 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">4. Klub</text>
+        </g>
+
+        <!-- STAGE 5: KONCERTNÍ SÁL -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(5)" role="button" tabindex="0">
+          <rect x="560" y="198" width="64" height="38" fill="#E5D5B5" stroke="#241A14" stroke-width="2"/>
+          <path d="M566,198 Q592,174 618,198 Z" fill="#3B6E5C" stroke="#241A14" stroke-width="2"/>
+          <rect x="572" y="212" width="10" height="24" fill="#4B2E1E"/>
+          <rect x="587" y="212" width="10" height="24" fill="#4B2E1E"/>
+          <rect x="602" y="212" width="10" height="24" fill="#4B2E1E"/>
+          <circle class="node-ring" cx="622" cy="192" r="13" fill="${p5.fill}" stroke="${p5.ring}" stroke-width="${selectedStageId === 5 ? 3.5 : 2}"/>
+          <text x="622" y="196" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p5.label}</text>
+          <rect x="536" y="244" width="112" height="22" rx="4" fill="${selectedStageId === 5 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="592" y="259" fill="${selectedStageId === 5 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">5. Koncertní sál</text>
+        </g>
+
+        <!-- STAGE 6: STADION -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(6)" role="button" tabindex="0">
+          <ellipse cx="712" cy="148" rx="34" ry="18" fill="#D4C29E" stroke="#241A14" stroke-width="2"/>
+          <ellipse cx="712" cy="146" rx="22" ry="10" fill="#5D8C56" stroke="#241A14" stroke-width="1.5"/>
+          <line x1="686" y1="138" x2="682" y2="114" stroke="#241A14" stroke-width="2.5"/>
+          <line x1="738" y1="138" x2="742" y2="114" stroke="#241A14" stroke-width="2.5"/>
+          <rect x="676" y="109" width="12" height="6" fill="#F4C762" stroke="#241A14" stroke-width="1.2"/>
+          <rect x="736" y="109" width="12" height="6" fill="#F4C762" stroke="#241A14" stroke-width="1.2"/>
+          <circle class="node-ring" cx="744" cy="134" r="13" fill="${p6.fill}" stroke="${p6.ring}" stroke-width="${selectedStageId === 6 ? 3.5 : 2}"/>
+          <text x="744" y="138" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p6.label}</text>
+          <rect x="672" y="174" width="80" height="22" rx="4" fill="${selectedStageId === 6 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="712" y="189" fill="${selectedStageId === 6 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">6. Stadion</text>
+        </g>
+
+        <!-- STAGE 7: OLYMP -->
+        <g class="map-stage-node" onclick="App.selectAdventureStage(7)" role="button" tabindex="0">
+          <!-- Cloud base -->
+          <ellipse cx="812" cy="88" rx="40" ry="12" fill="#FAF4E6" stroke="#B8AE9A" stroke-width="1.4"/>
+          <rect x="788" y="60" width="48" height="24" fill="#F6ECD8" stroke="#241A14" stroke-width="1.8"/>
+          <polygon points="782,61 812,42 842,61" fill="#E5A932" stroke="#241A14" stroke-width="1.8"/>
+          <line x1="798" y1="62" x2="798" y2="83" stroke="#241A14" stroke-width="2"/>
+          <line x1="812" y1="62" x2="812" y2="83" stroke="#241A14" stroke-width="2"/>
+          <line x1="826" y1="62" x2="826" y2="83" stroke="#241A14" stroke-width="2"/>
+          <circle class="node-ring" cx="844" cy="52" r="12" fill="${p7.fill}" stroke="${p7.ring}" stroke-width="${selectedStageId === 7 ? 3.5 : 2}"/>
+          <text x="844" y="56" fill="#241A14" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p7.label}</text>
+          <rect x="774" y="96" width="76" height="22" rx="4" fill="${selectedStageId === 7 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
+          <text x="812" y="111" fill="${selectedStageId === 7 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">7. Olymp</text>
+        </g>
+      </svg>
     `;
 
-    // Render Stages 1 to 6
-    [1, 2, 3, 4, 5, 6].forEach(stageId => {
-      const stage = this.STAGES.find(s => s.id === stageId);
-      const env = stageEnvironments[stageId] || {
-        scene: stage.name,
-        terrain: 'Kytarov&aacute; cesta',
-        terrainBadgeClass: 'terrain-country',
-        themeClass: 'stage-theme-1',
-        icon: stage.icon,
-        accent: '#8b5cf6',
-        roadStroke: '#475569',
-        edgeStroke: '#334155',
-        centerDashed: '#f59e0b',
-        dashArray: '10, 10'
-      };
-
-      const prevStageLastLesson = stageId > 1 ? this.STAGES.find(s => s.id === stageId - 1).lessons[1] : 0;
-      const isStageUnlocked = isGod || stageId === 1 || xp >= stage.minXp || completed.includes(prevStageLastLesson);
-      const isStageCompleted = isGod || (stage.lessons.length > 0 &&
-        Array.from({ length: stage.lessons[1] - stage.lessons[0] + 1 }, (_, i) => stage.lessons[0] + i)
-          .every(id => completed.includes(id)));
-
-      const completedInStage = isGod
-        ? (stage.lessons[1] - stage.lessons[0] + 1)
-        : Array.from({ length: stage.lessons[1] - stage.lessons[0] + 1 }, (_, i) => stage.lessons[0] + i)
-            .filter(id => completed.includes(id)).length;
-      const totalInStage = stage.lessons[1] - stage.lessons[0] + 1;
-
-      html += `
-        <div class="stage-section ${env.themeClass}">
-          <!-- Stage Portal Gate Header -->
-          <div class="journey-stage-gate ${isStageCompleted ? 'completed' : (isStageUnlocked ? 'unlocked' : 'locked')}">
-            <div class="gate-top-row">
-              <div class="gate-stage-info">
-                <div class="gate-stage-icon-wrap" style="color: ${env.accent};">
-                  ${env.icon}
-                </div>
-                <div>
-                  <h3 class="gate-stage-title">
-                    ${stage.id}. Etapa: ${stage.name}
-                    <span class="rank-badge" style="
-                      background: rgba(139, 92, 246, 0.15);
-                      border: 1px solid rgba(139, 92, 246, 0.35);
-                      color: #c4b5fd;
-                      padding: 0.2rem 0.6rem;
-                      border-radius: 6px;
-                      font-size: 0.75rem;
-                      font-weight: 700;
-                    ">
-                      ${stage.rank}
-                    </span>
-                  </h3>
-                  <div class="gate-stage-desc">
-                    ${env.scene} &bull; Lekce ${stage.lessons[0]}&ndash;${stage.lessons[1]} &bull; ${stage.minXp}&ndash;${stage.maxXp} XP
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                ${isStageCompleted
-                  ? `<span class="gate-status-pill completed"><span class="badge-icon">&#x2705;</span> Spln&#x11B;no (${completedInStage}/${totalInStage})</span>`
-                  : (isStageUnlocked
-                      ? `<span class="gate-status-pill active"><span class="badge-icon">&#x26A1;</span> Prob&iacute;h&aacute; (${completedInStage}/${totalInStage})</span>`
-                      : '<span class="gate-status-pill locked"><span class="badge-icon">&#x1F512;</span> Zam&#x10D;eno</span>')
-                }
-              </div>
+    let selectedPanelHtml = '';
+    if (selectedStageId === 7) {
+      selectedPanelHtml = `
+        <div class="adventure-stage-panel">
+          <div class="olymp-monument-card ${isOlympUnlocked ? '' : 'is-locked'}" style="box-shadow: none;">
+            <div>
+              <div class="mono" style="font-size: 0.72rem; color: var(--semantic-gold); margin-bottom: 4px;">ETAPA VII · SÍŇ SLÁVY</div>
+              <h3 class="olymp-title">Kytarový Olymp</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); margin-top: 4px;">
+                Závěrečný vrchol celé kytarové výpravy. Odemkne se po dokončení všech 48 lekcí.
+              </p>
             </div>
+            <span class="tag-stamp ${isOlympUnlocked ? 'is-gold' : ''}">
+              ${isOlympUnlocked ? 'Odemčeno · Kytarový mistr' : `${completed.length} / 48 lekcí`}
+            </span>
           </div>
-
-          <!-- Sinuous Serpentine Winding Track Wrap (Height: 1360px for spacious layout) -->
-          <div class="stage-track-wrap">
-            <!-- Dynamic Vector Winding Road with Thematic Backdrop & Scenery -->
-            ${this.getStageWindingSvg(stageId, env)}
-
-            <!-- 8 Serpentine Nodes Placed along the S-Curve -->
+        </div>
       `;
-
-      // Render 8 lesson nodes for this stage
-      let idx = 0;
-      for (let lessonId = stage.lessons[0]; lessonId <= stage.lessons[1]; lessonId++, idx++) {
+    } else {
+      const m = stageMeta[selectedStageId - 1] || stageMeta[0];
+      const stage = m.stage;
+      let pinsHtml = '';
+      for (let lessonId = stage.lessons[0]; lessonId <= stage.lessons[1]; lessonId++) {
         const isCompleted = isGod || completed.includes(lessonId);
         const isCurrent = !isGod && (lessonId === currentLessonId);
         const isLocked = !isGod && !isCompleted && !isCurrent;
         const info = this.getLessonInfo(lessonId);
-        const isTheory = info.type === 'theory';
-        const coord = nodeCoords[idx % nodeCoords.length];
 
         let pinClass = 'journey-milestone-pin';
-        let pinIcon = lessonId;
-
+        let statusLabel = 'Zamčeno';
         if (isCompleted) {
           pinClass += isGod ? ' completed god-aura' : ' completed';
-          pinIcon = isGod ? '&#x1F451;' : '&#x2713;';
+          statusLabel = isGod ? 'Správce' : 'Hotovo';
         } else if (isCurrent) {
-          pinClass += ' current animate-glow';
-          pinIcon = '&#x25B6;';
+          pinClass += ' current';
+          statusLabel = 'Na řadě';
         } else {
           pinClass += ' locked';
-          pinIcon = '&#x1F512;';
         }
 
-        // Song reward pill if this lesson unlocks a song
-        let songRewardPill = '';
+        let songReward = '';
         if (window.App && Array.isArray(window.App.SONGS_25)) {
           const s = window.App.SONGS_25.find(song => song.unlockLesson === lessonId || (info.unlockedSongId && song.id === info.unlockedSongId));
           if (s) {
-            songRewardPill = `
-              <div class="waypoint-reward-pill" title="Odemkne skladbu: ${s.title} (${s.artist})">
-                &#x1F381; &#x1F3B5; ${s.title}
-              </div>
-            `;
+            songReward = `<span class="pin-reward">Píseň: ${s.title}</span>`;
           }
         }
 
-        html += `
-          <div class="winding-node-row" style="top: ${coord.top}px;">
-            <div class="winding-node-anchor ${coord.dir}" style="left: ${coord.left}%;">
-              <!-- 3D Milestone Pin -->
-              <div
-                class="${pinClass}"
-                data-lesson-id="${lessonId}"
-                onclick="App.onNodeClick(${lessonId}, ${isLocked})"
-                title="${info.title}"
-              >
-                ${pinIcon}
-              </div>
-
-              <!-- Waypoint Card (points inwards toward center) -->
-              <div
-                class="journey-waypoint-card ${isCompleted ? 'is-completed' : (isCurrent ? 'is-current' : '')}"
-                onclick="App.onNodeClick(${lessonId}, ${isLocked})"
-                title="${info.title}"
-              >
-                <div class="waypoint-top-meta">
-                  <span class="lesson-pill-type ${isTheory ? 'pill-theory' : 'pill-practice'}" style="padding: 2px 7px; font-size: 0.68rem;">
-                    ${isTheory ? '&#x1F4D8; Teorie' : '&#x1F3B8; Praxe'}
-                  </span>
-                  <span>+${info.xpReward || info.xp || 50} XP</span>
-                </div>
-                <div class="waypoint-title">
-                  Lekce ${lessonId}: ${info.title}
-                </div>
-                ${songRewardPill}
-                <div style="margin-top: 0.25rem;">
-                  ${isCompleted
-                    ? `<span style="color: ${isGod ? '#fbbf24' : '#34d399'}; font-size: 0.72rem; font-weight: 700;">${isGod ? '&#x1F451; Hotovo (B&#x16F;h)' : '&#x2713; Spln&#x11B;no'}</span>`
-                    : (isCurrent
-                        ? '<span style="color: #a78bfa; font-size: 0.72rem; font-weight: 700;">&#x25B6; Na &#x159;ad&#x11B;</span>'
-                        : '<span style="color: #64748b; font-size: 0.72rem;">&#x1F512; Zam&#x10D;eno</span>')
-                  }
-                </div>
-              </div>
+        pinsHtml += `
+          <button
+            type="button"
+            class="${pinClass}"
+            data-lesson-id="${lessonId}"
+            onclick="App.onNodeClick(${lessonId}, ${isLocked})"
+            title="${info.title}"
+          >
+            <div class="pin-top-row">
+              <span class="pin-num">${String(lessonId).padStart(2, '0')}</span>
+              <span class="pin-status">${statusLabel}</span>
             </div>
-          </div>
+            <div class="pin-title">${info.title}</div>
+            ${songReward}
+          </button>
         `;
       }
 
-      html += `
+      selectedPanelHtml = `
+        <div class="adventure-stage-panel">
+          <div class="adventure-stage-panel-head">
+            <div>
+              <div style="display: flex; align-items: baseline; gap: 10px;">
+                <span class="stage-roman">${romans[stage.id - 1]}.</span>
+                <span class="stage-title-text">${stage.name}</span>
+              </div>
+              <div class="stage-desc-text">${stagePlaces[stage.id]} · Lekce ${stage.lessons[0]}–${stage.lessons[1]}</div>
+            </div>
+            <span class="stage-progress-pill">${m.unlocked ? `${m.done} / ${m.total} splněno` : 'Zamčeno'}</span>
+          </div>
+          <div class="itinerary-track">
+            ${pinsHtml}
           </div>
         </div>
       `;
-    });
+    }
 
-    // Render Stage 7: SvatynÄ› Olympu (SĂ­Ĺ slĂˇvy)
-    const isOlympUnlocked = isGod || completed.length >= 48;
-    html += `
-      <div class="olymp-shrine-container">
-        <div class="olymp-monument-card ${isOlympUnlocked ? 'unlocked' : 'locked'}">
-          <div class="olymp-crown-glow">&#x1F451;</div>
-          <h3 class="olymp-title">
-            7. Etapa: S&iacute;&#x148; sl&aacute;vy &mdash; Kytarov&yacute; Olymp
-          </h3>
-          <p class="olymp-subtitle">
-            Vrchol hudebn&iacute; cesty Melodria. Zde s&iacute;dl&iacute; skute&#x10D;n&iacute; kytarov&iacute; mist&#x159;i a legendy. Zvl&aacute;dnut&iacute;m v&scaron;ech etap od pra&scaron;n&eacute; p&#x11B;&scaron;iny a&#x17E; po nebesk&yacute; vrchol jsi dos&aacute;hl hudebn&iacute; nesmrtelnosti!
-          </p>
-          <div class="olymp-status-badge">
-            ${isOlympUnlocked ? '&#x1F451; Odem&#x10D;eno &mdash; Jsi Kytarov&yacute; B&#x16F;h!' : '&#x1F512; Vy&#x17E;aduje dokon&#x10D;en&iacute; v&scaron;ech 48 lekc&iacute;'}
-          </div>
+    storyMap.innerHTML = `
+      <div class="story-map-head">
+        <h2>Kytarová mapa etap</h2>
+        <span class="story-map-sub">Klikni na libovolnou zastávku na mapě a otevři její lekce</span>
+      </div>
+
+      <div class="adventure-map-board">
+        <div class="adventure-map-canvas-wrap">
+          ${mapSvg}
         </div>
+        <div class="adventure-stage-tabs" role="tablist" aria-label="Výběr etapy na mapě">
+          ${stageMeta.map(m => `
+            <button
+              type="button"
+              class="adventure-stage-tab ${selectedStageId === m.id ? 'active' : ''} ${m.completed ? 'is-done' : ''}"
+              onclick="App.selectAdventureStage(${m.id})"
+            >
+              <span>${m.id}. ${m.stage.name}</span>
+              <span class="mono" style="opacity: 0.85;">${m.done}/${m.total}</span>
+            </button>
+          `).join('')}
+          <button
+            type="button"
+            class="adventure-stage-tab ${selectedStageId === 7 ? 'active' : ''}"
+            onclick="App.selectAdventureStage(7)"
+          >
+            <span>7. Olymp</span>
+          </button>
+        </div>
+        ${selectedPanelHtml}
       </div>
     `;
-
-    storyMap.innerHTML = html;
   },
+
   onNodeClick(lessonId, isLocked) {
     if (isLocked && !this.isGod()) {
       if (window.UI) {
@@ -2132,34 +1345,24 @@ window.App = {
     const sidebarUser = document.getElementById('sidebar-user');
     if (sidebarUser) {
       sidebarUser.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0;">
-          <div style="
-            width: 44px; height: 44px;
-            border-radius: 12px;
-            background: ${isGod ? 'rgba(245, 158, 11, 0.25)' : 'rgba(139, 92, 246, 0.2)'};
-            border: 2px solid ${isGod ? '#F59E0B' : 'rgba(139, 92, 246, 0.4)'};
-            box-shadow: ${isGod ? '0 0 12px rgba(245, 158, 11, 0.4)' : 'none'};
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.5rem;
-            flex-shrink: 0;
-          ">
-            ${displayAvatar}
+        <div class="sidebar-user-row">
+          <div class="user-avatar-wrap ${isGod ? 'is-god' : ''}">
+            <span class="user-avatar" id="sidebar-user-avatar">${displayAvatar}</span>
           </div>
-          <div style="overflow: hidden; flex: 1;">
-            <div style="font-weight: 700; color: #f8fafc; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-              ${displayName}
-            </div>
-            <div style="font-size: 0.75rem; color: ${isGod ? '#fde68a' : '#a78bfa'}; font-weight: 700; display: flex; align-items: center; gap: 0.25rem;">
-              <span>${rankInfo.icon}</span>
-              <span>${rankInfo.rankName}</span>
+          <div class="user-info">
+            <div class="user-name" id="sidebar-user-name">${displayName}</div>
+            <div class="user-rank-wrap">
+              <span class="rank-badge ${isGod ? 'is-god' : ''}" id="sidebar-user-rank">${rankInfo.rankName}</span>
             </div>
           </div>
         </div>
-
-        <!-- Mini XP bar in sidebar -->
-        <div style="margin-top: 0.4rem;">
-          <div class="xp-bar" style="height: 6px; background: rgba(15, 23, 42, 0.6); border-radius: 9999px; overflow: hidden;">
-            <div class="xp-bar-fill" style="width: ${rankInfo.percent}%; height: 100%; background: ${isGod ? 'linear-gradient(90deg, #F59E0B, #FBBF24)' : '#8B5CF6'};"></div>
+        <div class="sidebar-xp-container">
+          <div class="sidebar-xp-labels">
+            <span class="xp-title">Zkušenosti</span>
+            <span class="xp-val" id="sidebar-user-xp">${xp} XP</span>
+          </div>
+          <div class="xp-bar mini">
+            <div class="xp-bar-fill ${isGod ? 'is-god' : ''}" id="sidebar-xp-fill" style="width: ${rankInfo.percent}%;"></div>
           </div>
         </div>
       `;
@@ -2168,41 +1371,16 @@ window.App = {
     // Update #sidebar-streak
     const streakDaysEl = document.getElementById('sidebar-streak-days');
     const streakCount = typeof streak === 'number' ? streak : (streak && streak.current ? streak.current : 0);
-    const formattedStreak = this.formatStreak(streakCount);
+    const formattedStreak = isGod ? '∞ dní' : this.formatStreak(streakCount);
 
     if (streakDaysEl) {
       streakDaysEl.textContent = formattedStreak;
-    } else {
-      const sidebarStreak = document.getElementById('sidebar-streak');
-      if (sidebarStreak) {
-        sidebarStreak.innerHTML = `
-          <div class="streak-card">
-            <div class="streak-icon-wrap">
-              <span class="streak-flame animate-pulse">🔥</span>
-            </div>
-            <div class="streak-text-wrap">
-              <span class="streak-days" id="sidebar-streak-days">${formattedStreak}</span>
-              <span class="streak-label">Aktivní série</span>
-            </div>
-          </div>
-        `;
-      }
     }
 
-    // If God mode, unlock sidebar tool items (songs, practice, tuner, metronome)
     if (isGod) {
       ['songs', 'practice', 'tuner', 'metronome'].forEach(toolId => {
         const navItem = document.querySelector(`.sidebar-item[data-view="${toolId}"]`);
-        if (navItem) {
-          navItem.classList.remove('locked');
-          const badge = navItem.querySelector('.coming-soon');
-          if (badge) {
-            badge.textContent = '⚡ Bůh';
-            badge.style.background = 'rgba(245, 158, 11, 0.25)';
-            badge.style.color = '#fde68a';
-            badge.style.border = '1px solid rgba(245, 158, 11, 0.4)';
-          }
-        }
+        if (navItem) navItem.classList.remove('locked');
       });
     }
   },
@@ -2923,69 +2101,57 @@ window.App = {
    */
   renderGodMetronome(container) {
     const s = this._metroState;
-    const isGod = this.isGod();
 
     container.innerHTML = `
-      <div style="max-width: 680px; margin: 1rem auto; display: flex; flex-direction: column; gap: 1.5rem;">
-        <!-- Banner -->
-        <div style="background: ${isGod ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(30, 41, 59, 0.8))' : 'linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(30, 41, 59, 0.8))'}; border: 1px solid ${isGod ? 'rgba(245, 158, 11, 0.4)' : 'rgba(139, 92, 246, 0.35)'}; border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-          <div style="display: flex; align-items: center; gap: 0.6rem; color: ${isGod ? '#fde68a' : '#c4b5fd'}; font-weight: 700; font-size: 0.9rem;">
-            <span>${isGod ? '👑 Administrátorský přístup:' : '⏱️ Interaktivní metronom:'}</span>
-            <span style="color: #cbd5e1; font-weight: normal;">${isGod ? 'Interaktivní náhled modulu Metronom' : 'Trénuj přesnost rytmu, tempo a plynulost přechodů'}</span>
+      <div class="view-header">
+        <div class="view-header-row">
+          <h1>Metronom</h1>
+          <span class="view-count-meta">40–240 BPM · 2/4 · 3/4 · 4/4 · 6/8</span>
+        </div>
+        <p class="view-subtitle">Mechanický taktovač s akustickým důrazem na první dobu a funkcí Tap Tempo.</p>
+      </div>
+
+      <div class="metronome-shell">
+        <div class="metro-bpm-header">
+          <div>
+            <span class="telemetry-label">Tempo</span>
+            <div>
+              <span id="metro-bpm-val" class="metro-bpm-num">${s.bpm}</span>
+              <span class="mono" style="font-size: 0.9rem; color: var(--ink-muted); margin-left: 6px;">BPM</span>
+            </div>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
+          <div id="metro-tempo-label" class="metro-tempo-mark">${this.getTempoName(s.bpm)}</div>
         </div>
 
-        <!-- Metronome Card -->
-        <div class="card" style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 20px; padding: 2.5rem; text-align: center; backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
-          <div style="font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em; color: #a78bfa; font-weight: 700; margin-bottom: 0.5rem;">
-            Rytmický trenér
-          </div>
-          <div style="font-size: 4.5rem; font-weight: 900; color: #f8fafc; font-family: monospace; line-height: 1; margin-bottom: 0.5rem;">
-            <span id="metro-bpm-val">${s.bpm}</span>
-            <span style="font-size: 1.25rem; color: #94a3b8; font-weight: 600;">BPM</span>
-          </div>
-          <div id="metro-tempo-label" style="color: #cbd5e1; font-size: 1.05rem; font-weight: 600; margin-bottom: 2rem;">
-            ${this.getTempoName(s.bpm)}
-          </div>
+        <div id="metro-beats-container" class="metro-beats-row" aria-label="Ukazatel dob v taktu">
+          ${Array.from({ length: s.beatsPerBar }, (_, i) => `
+            <div id="metro-beat-${i}" class="metro-beat-dot ${i === 0 ? 'is-accent-beat' : ''}"></div>
+          `).join('')}
+        </div>
 
-          <!-- Visual Beat Indicators -->
-          <div id="metro-beats-container" style="display: flex; justify-content: center; gap: 0.75rem; margin-bottom: 2rem;">
-            ${Array.from({ length: s.beatsPerBar }, (_, i) => `
-              <div id="metro-beat-${i}" style="width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.2); transition: all 0.1s ease;"></div>
+        <div class="metro-slider-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-5)">-5</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-1)">-1</button>
+          <input type="range" id="metro-slider" class="metro-range" min="40" max="240" value="${s.bpm}" oninput="App.setMetronomeBpm(this.value)">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(1)">+1</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(5)">+5</button>
+        </div>
+
+        <div class="metro-controls-row">
+          <div class="metro-sig-group" role="group" aria-label="Volba taktu">
+            ${[2, 3, 4, 6].map(b => `
+              <button type="button" class="btn btn-sm ${s.beatsPerBar === b ? 'btn-primary' : 'btn-secondary'}" onclick="App.setMetronomeBeats(${b})">
+                ${b === 6 ? '6/8' : `${b}/4`}
+              </button>
             `).join('')}
           </div>
 
-          <!-- Slider and Quick Step Buttons -->
-          <div style="display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: 2rem; max-width: 480px; margin-left: auto; margin-right: auto;">
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-5)" style="border-radius: 8px; font-weight: 700;">-5</button>
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-1)" style="border-radius: 8px; font-weight: 700;">-1</button>
-            <input type="range" id="metro-slider" min="40" max="240" value="${s.bpm}" oninput="App.setMetronomeBpm(this.value)" style="flex: 1; accent-color: #8B5CF6; height: 8px;">
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(1)" style="border-radius: 8px; font-weight: 700;">+1</button>
-            <button class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(5)" style="border-radius: 8px; font-weight: 700;">+5</button>
-          </div>
-
-          <!-- Time signature and Controls -->
-          <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem;">
-            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(15, 23, 42, 0.6); padding: 0.35rem 0.75rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);">
-              <span style="font-size: 0.85rem; color: #94a3b8; font-weight: 600;">Takt:</span>
-              <select onchange="App.setMetronomeBeats(this.value)" style="background: transparent; color: #f8fafc; border: 0; font-weight: 700; cursor: pointer; outline: none;">
-                <option value="2" ${s.beatsPerBar === 2 ? 'selected' : ''}>2/4</option>
-                <option value="3" ${s.beatsPerBar === 3 ? 'selected' : ''}>3/4</option>
-                <option value="4" ${s.beatsPerBar === 4 ? 'selected' : ''}>4/4</option>
-                <option value="6" ${s.beatsPerBar === 6 ? 'selected' : ''}>6/8</option>
-              </select>
-            </div>
-
-            <button class="btn btn-secondary" onclick="App.tapTempo()" style="border-radius: 10px; font-weight: 700; padding: 0.5rem 1rem;">
-              🖐️ Tap Tempo
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary" onclick="App.tapTempo()">Tap Tempo</button>
+            <button type="button" id="metro-play-btn" class="btn ${s.isPlaying ? 'btn-danger' : 'btn-accent'}" onclick="App.toggleMetronome()">
+              ${s.isPlaying ? 'Zastavit' : 'Spustit metronom'}
             </button>
           </div>
-
-          <!-- Big Play / Stop Button -->
-          <button id="metro-play-btn" class="btn ${s.isPlaying ? 'btn-danger' : 'btn-primary'} btn-lg" onclick="App.toggleMetronome()" style="padding: 1rem 3rem; font-size: 1.25rem; border-radius: 14px; font-weight: 800; box-shadow: 0 4px 20px ${s.isPlaying ? 'rgba(239, 68, 68, 0.4)' : 'rgba(139, 92, 246, 0.4)'};">
-            ${s.isPlaying ? '⏹ Zastavit' : '▶ Spustit metronom'}
-          </button>
         </div>
       </div>
     `;
@@ -3036,16 +2202,16 @@ window.App = {
 
     if (s.isPlaying) {
       if (btn) {
-        btn.textContent = '⏹ Zastavit';
-        btn.className = 'btn btn-danger btn-lg';
+        btn.textContent = 'Zastavit';
+        btn.className = 'btn btn-danger';
       }
       const intervalMs = (60 / s.bpm) * 1000;
       this.tickMetronome();
       s.timer = setInterval(() => this.tickMetronome(), intervalMs);
     } else {
       if (btn) {
-        btn.textContent = '▶ Spustit metronom';
-        btn.className = 'btn btn-primary btn-lg';
+        btn.textContent = 'Spustit metronom';
+        btn.className = 'btn btn-accent';
       }
       clearInterval(s.timer);
       s.timer = null;
@@ -3059,18 +2225,12 @@ window.App = {
     const isFirstBeat = (s.currentBeat === 0);
     this.playMetronomeClick(isFirstBeat);
 
-    // Update beat indicator dots
     for (let i = 0; i < s.beatsPerBar; i++) {
       const dot = document.getElementById(`metro-beat-${i}`);
       if (dot) {
+        dot.classList.remove('is-hit', 'is-hit-accent');
         if (i === s.currentBeat) {
-          dot.style.background = isFirstBeat ? '#10B981' : '#8B5CF6';
-          dot.style.transform = 'scale(1.35)';
-          dot.style.boxShadow = `0 0 16px ${isFirstBeat ? 'rgba(16, 185, 129, 0.8)' : 'rgba(139, 92, 246, 0.8)'}`;
-        } else {
-          dot.style.background = 'rgba(255,255,255,0.15)';
-          dot.style.transform = 'scale(1)';
-          dot.style.boxShadow = 'none';
+          dot.classList.add(isFirstBeat ? 'is-hit-accent' : 'is-hit');
         }
       }
     }
@@ -3082,9 +2242,7 @@ window.App = {
     for (let i = 0; i < this._metroState.beatsPerBar; i++) {
       const dot = document.getElementById(`metro-beat-${i}`);
       if (dot) {
-        dot.style.background = 'rgba(255,255,255,0.15)';
-        dot.style.transform = 'scale(1)';
-        dot.style.boxShadow = 'none';
+        dot.classList.remove('is-hit', 'is-hit-accent');
       }
     }
   },
@@ -3163,52 +2321,32 @@ window.App = {
     const item = q.questions[q.index];
 
     container.innerHTML = `
-      <div style="max-width: 680px; margin: 1rem auto; display: flex; flex-direction: column; gap: 1.5rem;">
-        <!-- Banner -->
-        <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(30, 41, 59, 0.8)); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-          <div style="display: flex; align-items: center; gap: 0.6rem; color: #fde68a; font-weight: 700; font-size: 0.9rem;">
-            <span>👑 Administrátorský přístup:</span>
-            <span style="color: #cbd5e1; font-weight: normal;">Interaktivní hudební kvíz & trénink</span>
+      <div class="quiz-card" style="max-width: 720px;">
+        <div class="quiz-header">
+          <div>
+            <span class="mono" style="font-size: 0.74rem; color: var(--accent);">Hudební kvíz</span>
+            <h2 style="margin-top: 2px;">Otázka ${q.index + 1} z ${q.questions.length}</h2>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
+          <span class="tag-stamp">Skóre: ${q.score} / ${q.questions.length}</span>
         </div>
 
-        <!-- Quiz Card -->
-        <div class="card" style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 20px; padding: 2.25rem; backdrop-filter: blur(14px);">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-            <span style="font-size: 0.85rem; font-weight: 700; color: #a78bfa; text-transform: uppercase;">
-              Otázka ${q.index + 1} z ${q.questions.length}
-            </span>
-            <span style="font-size: 0.85rem; font-weight: 700; color: #10B981;">
-              Skóre: ${q.score} / ${q.questions.length}
-            </span>
-          </div>
+        <h3 class="quiz-question-text">${item.q}</h3>
 
-          <h3 style="font-size: 1.35rem; font-weight: 800; color: #f8fafc; margin-bottom: 1.5rem; line-height: 1.4;">
-            ${item.q}
-          </h3>
-
-          <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem;">
-            ${item.options.map((opt, i) => `
-              <button
-                class="btn btn-secondary quiz-opt-btn"
-                onclick="App.answerPracticeQuiz(${i})"
-                id="quiz-opt-${i}"
-                style="text-align: left; padding: 1rem 1.25rem; border-radius: 12px; font-weight: 600; font-size: 0.95rem; justify-content: flex-start;"
-              >
-                <span style="margin-right: 0.75rem; font-weight: 800; color: #a78bfa;">${String.fromCharCode(65 + i)})</span>
-                ${opt}
-              </button>
-            `).join('')}
-          </div>
-
-          <div id="quiz-feedback-box" style="display: none; padding: 1rem; border-radius: 12px; margin-bottom: 1.25rem;"></div>
-
-          <div style="display: flex; justify-content: flex-end;">
-            <button id="quiz-next-btn" class="btn btn-primary" onclick="App.nextPracticeQuiz()" style="display: none; border-radius: 10px;">
-              Další otázka →
+        <div class="quiz-options">
+          ${item.options.map((opt, i) => `
+            <button type="button" class="quiz-option" onclick="App.answerPracticeQuiz(${i})" id="quiz-opt-${i}">
+              <span class="option-indicator">${String.fromCharCode(65 + i)}</span>
+              <span>${opt}</span>
             </button>
-          </div>
+          `).join('')}
+        </div>
+
+        <div id="quiz-feedback-box" class="quiz-feedback hidden"></div>
+
+        <div class="lesson-step-nav" style="justify-content: flex-end;">
+          <button type="button" id="quiz-next-btn" class="btn btn-primary" onclick="App.nextPracticeQuiz()" style="display: none;">
+            Další otázka →
+          </button>
         </div>
       </div>
     `;
@@ -3227,33 +2365,21 @@ window.App = {
     const nextBtn = document.getElementById('quiz-next-btn');
 
     if (feedback) {
+      feedback.className = `quiz-feedback ${isCorrect ? 'is-ok' : 'is-err'}`;
       feedback.style.display = 'block';
-      if (isCorrect) {
-        feedback.style.background = 'rgba(16, 185, 129, 0.15)';
-        feedback.style.border = '1px solid rgba(16, 185, 129, 0.4)';
-        feedback.style.color = '#34d399';
-        feedback.innerHTML = `<strong>✅ Skvěle! Správná odpověď.</strong><div style="font-size: 0.85rem; color: #cbd5e1; margin-top: 4px;">${item.tip}</div>`;
-        if (window.Sounds) window.Sounds.playSuccess();
-      } else {
-        feedback.style.background = 'rgba(239, 68, 68, 0.15)';
-        feedback.style.border = '1px solid rgba(239, 68, 68, 0.4)';
-        feedback.style.color = '#f87171';
-        feedback.innerHTML = `<strong>❌ Bohužel špatně.</strong><div style="font-size: 0.85rem; color: #cbd5e1; margin-top: 4px;">${item.tip}</div>`;
-        if (window.Sounds) window.Sounds.playError();
+      feedback.innerHTML = isCorrect
+        ? `<strong style="color: var(--semantic-ok-text);">Správně.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`
+        : `<strong style="color: var(--semantic-err-text);">Nesprávná odpověď.</strong><p style="margin-top: 4px; color: var(--ink-primary);">${item.tip}</p>`;
+      if (window.Sounds) {
+        if (isCorrect) window.Sounds.playSuccess();
+        else window.Sounds.playError();
       }
     }
 
     const chosenBtn = document.getElementById(`quiz-opt-${chosenIdx}`);
-    if (chosenBtn) {
-      chosenBtn.style.background = isCorrect ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)';
-      chosenBtn.style.borderColor = isCorrect ? '#10B981' : '#EF4444';
-    }
+    if (chosenBtn) chosenBtn.classList.add(isCorrect ? 'correct' : 'wrong');
     const correctBtn = document.getElementById(`quiz-opt-${item.correct}`);
-    if (correctBtn && !isCorrect) {
-      correctBtn.style.background = 'rgba(16, 185, 129, 0.25)';
-      correctBtn.style.borderColor = '#10B981';
-    }
-
+    if (correctBtn && !isCorrect) correctBtn.classList.add('correct');
     if (nextBtn) nextBtn.style.display = 'inline-flex';
   },
 
@@ -3261,13 +2387,10 @@ window.App = {
     const q = this._quizState;
     q.answered = false;
     q.index = (q.index + 1) % q.questions.length;
-    const view = document.getElementById('view-practice');
-    if (view) this.renderGodPractice(view);
+    const content = document.getElementById('practice-tab-content') || document.getElementById('view-practice');
+    if (content) this.renderGodPractice(content);
   },
 
-  /**
-   * Render Interactive 25-Song Repertoire (podporuje God i normálního uživatele s odemykáním)
-   */
   renderSongsCatalog(container, query = '', filterDiff = 'all') {
     const isGod = this.isGod();
     const { completed } = this.getProgressData();
@@ -3284,115 +2407,75 @@ window.App = {
     const unlockedCount = isGod ? this.SONGS_25.length : this.SONGS_25.filter(s => completed.includes(s.unlockLesson)).length;
 
     container.innerHTML = `
-      <div style="max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem;">
-        <!-- Header Banner -->
-        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(59, 130, 246, 0.15) 100%); border: 1px solid rgba(139, 92, 246, 0.35); border-radius: 18px; padding: 1.25rem 1.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
-              <span style="font-size: 1.75rem;">🎵</span>
-              <h1 style="font-size: 1.5rem; font-weight: 800; color: #f8fafc; margin: 0;">Knihovna 25 skladeb a tabů</h1>
-              <span class="companion-card-badge" style="font-size: 0.75rem;">
-                ${unlockedCount} / ${this.SONGS_25.length} odemčeno
-              </span>
-            </div>
-            <p style="color: #94a3b8; font-size: 0.9rem; margin: 0;">
-              ${isGod
-                ? '👑 Režim Boha: Všech 25 skladeb máš plně odemčeno s akordy a texty.'
-                : 'Skladby se ti postupně odemykají podle toho, jaké akordy a lekce v kurzu zvládneš.'
-              }
-            </p>
-          </div>
-
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()" style="border-radius: 10px; font-weight: 700;">
-              📋 Pravidla odemykání skladeb
-            </button>
-            <button class="btn btn-ghost btn-sm" onclick="App.navigate('#/dashboard')">← Dashboard</button>
-          </div>
+      <div class="view-header">
+        <div class="view-header-row">
+          <h1>Repertoár skladeb</h1>
+          <span class="view-count-meta">${unlockedCount} / ${this.SONGS_25.length} odemčeno</span>
         </div>
-
-        <!-- Filter Bar -->
-        <div class="card" style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-          <input
-            type="text"
-            placeholder="🔍 Hledat píseň, interpreta nebo akord..."
-            value="${query}"
-            oninput="App.renderSongsCatalog(document.getElementById('view-songs'), this.value, '${filterDiff}')"
-            style="flex: 1; min-width: 220px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 0.55rem 0.9rem; color: #f8fafc; font-size: 0.9rem;"
-          >
-          <div style="display: flex; gap: 0.4rem;">
-            <button class="btn btn-sm ${filterDiff === 'all' ? 'btn-primary' : 'btn-ghost'}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'all')" style="border-radius: 8px;">Vše (${this.SONGS_25.length})</button>
-            <button class="btn btn-sm ${filterDiff === 'Snadná' ? 'btn-primary' : 'btn-ghost'}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Snadná')" style="border-radius: 8px;">Snadné</button>
-            <button class="btn btn-sm ${filterDiff === 'Střední' ? 'btn-primary' : 'btn-ghost'}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Střední')" style="border-radius: 8px;">Střední</button>
-          </div>
-        </div>
-
-        <!-- Songs Grid -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
-          ${filtered.map(s => {
-            const isUnlocked = isGod || completed.includes(s.unlockLesson);
-            const lessonInfo = this.getLessonInfo(s.unlockLesson);
-            const lessonTitle = lessonInfo ? lessonInfo.title : `Lekce ${s.unlockLesson}`;
-
-            return `
-              <div
-                class="card song-card ${isUnlocked ? 'unlocked' : 'locked'}"
-                onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
-                style="background: rgba(30, 41, 59, 0.7); border: 1px solid ${isUnlocked ? 'rgba(255, 255, 255, 0.1)' : 'rgba(245, 158, 11, 0.35)'}; border-radius: 14px; padding: 1.15rem; cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease; display: flex; flex-direction: column; justify-content: space-between;"
-                onmouseover="this.style.transform='translateY(-3px)';"
-                onmouseout="this.style.transform='translateY(0)';"
-              >
-                <div>
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; gap: 0.5rem;">
-                    <span style="font-size: 0.75rem; font-weight: 700; color: #a78bfa; background: rgba(139, 92, 246, 0.15); padding: 0.2rem 0.5rem; border-radius: 6px;">
-                      #${s.id}
-                    </span>
-                    ${isUnlocked ? `
-                      <span style="font-size: 0.72rem; font-weight: 700; color: #34d399; background: rgba(16, 185, 129, 0.15); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.3);">
-                        🔓 Odemčeno
-                      </span>
-                    ` : `
-                      <span class="song-lock-badge">
-                        🔒 Po Lekci ${s.unlockLesson}
-                      </span>
-                    `}
-                  </div>
-
-                  <h3 style="font-size: 1.1rem; font-weight: 800; color: #f8fafc; margin: 0 0 0.25rem 0;">
-                    ${s.title}
-                  </h3>
-                  <div style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.85rem;">
-                    ${s.artist} • ${s.bpm} BPM
-                  </div>
-                </div>
-
-                <div>
-                  <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-                    ${s.chords.map(c => `
-                      <span style="font-size: 0.75rem; font-weight: 700; color: #fde68a; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); padding: 0.15rem 0.45rem; border-radius: 6px;">
-                        ${c}
-                      </span>
-                    `).join('')}
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.6rem;">
-                    <span style="font-size: 0.78rem; color: ${isUnlocked ? '#64748b' : '#fbbf24'};">
-                      ${isUnlocked ? 'Klikni pro akordy, text a hraní' : `Vyžaduje Lekci ${s.unlockLesson}`}
-                    </span>
-                    <span style="font-size: 0.78rem; color: ${isUnlocked ? '#a78bfa' : '#f59e0b'}; font-weight: 700;">
-                      ${isUnlocked ? 'Otevřít →' : 'Podmínky 🔒'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')}
+        <div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 6px;">
+          <p class="view-subtitle" style="margin: 0;">
+            ${isGod
+              ? 'Správcovský režim: všech 25 skladeb je odemčeno pro náhled akordů i herní dráhu.'
+              : 'Skladby se odemykají podle dokončených lekcí a zvládnutých akordů.'
+            }
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
+            Harmonogram odemykání
+          </button>
         </div>
       </div>
 
-      <!-- Floating Song Detail Modal -->
-      <div id="song-modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(8px); padding: 1.5rem;" onclick="if(event.target === this) App.closeSongModal();">
-        <div id="song-modal-content" class="card" style="background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: 20px; max-width: 650px; width: 100%; padding: 2rem; max-height: 85vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.6);">
+      <div class="songs-toolbar">
+        <input
+          type="text"
+          class="songs-search-input"
+          placeholder="Hledat píseň, interpreta nebo akord…"
+          value="${query}"
+          oninput="App.renderSongsCatalog(document.getElementById('view-songs'), this.value, '${filterDiff}')"
+        >
+        <div class="songs-filter-pills">
+          <button type="button" class="lessons-filter-btn ${filterDiff === 'all' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'all')">Vše (${this.SONGS_25.length})</button>
+          <button type="button" class="lessons-filter-btn ${filterDiff === 'Snadná' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Snadná')">Snadné</button>
+          <button type="button" class="lessons-filter-btn ${filterDiff === 'Střední' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Střední')">Střední</button>
         </div>
+      </div>
+
+      <div class="songs-catalog-list">
+        ${filtered.map(s => {
+          const isUnlocked = isGod || completed.includes(s.unlockLesson);
+          const sleeveColors = ['#C94722', '#2E8B57', '#B57C19', '#6D3B26', '#1B6E68'];
+          const sleeveBg = isUnlocked ? sleeveColors[(s.id - 1) % sleeveColors.length] : '#3B3026';
+          return `
+            <div
+              class="song-card ${isUnlocked ? 'unlocked' : 'locked'}"
+              onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
+              style="cursor: pointer;"
+            >
+              <div class="vinyl-thumb" aria-hidden="true">
+                <div class="vinyl-sleeve" style="background-color: ${sleeveBg};">${String(s.id).padStart(2, '0')}</div>
+                <div class="vinyl-disc"></div>
+              </div>
+              <div style="min-width: 0;">
+                <div class="song-title">${s.title}</div>
+                <div class="song-artist">${s.artist} · ${s.bpm} BPM · ${s.difficulty}</div>
+              </div>
+              <div class="song-chords-inline">
+                ${s.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')}
+              </div>
+              <div class="song-actions-col">
+                ${isUnlocked
+                  ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
+                     <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
+                  : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div id="song-modal-overlay" class="song-modal-overlay" style="display: none;" onclick="if(event.target === this) App.closeSongModal();">
+        <div id="song-modal-content" class="song-modal-card"></div>
       </div>
     `;
   },
@@ -3408,74 +2491,48 @@ window.App = {
     const lessonTitle = lessonInfo ? lessonInfo.title : `Lekce ${song.unlockLesson}`;
 
     const content = `
-      <div style="text-align: center; padding: 0.5rem 0;">
-        <div style="font-size: 3rem; margin-bottom: 0.5rem;">🎸🔒</div>
-        <h4 style="font-size: 1.35rem; font-weight: 800; color: #ffffff; margin-bottom: 0.25rem;">
-          ${song.title}
-        </h4>
-        <div style="font-size: 0.95rem; color: #94a3b8; margin-bottom: 1rem;">
-          Interpret: <strong style="color: #cbd5e1;">${song.artist}</strong> • Obtížnost: <strong>${song.difficulty}</strong>
-        </div>
+      <div>
+        <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted); margin-bottom: 4px;">ZAMČENÁ SKLADBA · ${song.difficulty}</div>
+        <h4 style="font-family: var(--font-display); font-size: 1.45rem; margin-bottom: 4px;">${song.title}</h4>
+        <p style="font-size: 0.88rem; margin-bottom: 14px;">${song.artist} · ${song.bpm} BPM</p>
 
-        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 0.85rem; margin-bottom: 1.25rem; text-align: left;">
-          <div style="font-size: 0.8rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.4rem;">
-            Potřebné akordy k zahrání:
-          </div>
-          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
-            ${song.chords.map(c => `
-              <span style="font-size: 0.9rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.25rem 0.65rem; border-radius: 8px;">
-                ${c}
-              </span>
-            `).join('')}
+        <div style="padding: 12px; border: var(--hairline); background: var(--bg-canvas); margin-bottom: 14px;">
+          <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Potřebné akordy</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            ${song.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')}
           </div>
         </div>
 
-        <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(139, 92, 246, 0.15)); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 14px; padding: 1.15rem; text-align: left; margin-bottom: 1.25rem;">
-          <div style="font-size: 0.82rem; font-weight: 700; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem;">
-            🎯 Jak tuto skladbu odemknout:
-          </div>
-          <div style="font-size: 1.05rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.35rem;">
-            Dokonči Lekci ${song.unlockLesson}: ${lessonTitle}
-          </div>
-          <p style="font-size: 0.85rem; color: #cbd5e1; margin: 0; line-height: 1.45;">
-            V této lekci získáš všechny potřebné kytarové dovednosti, abys mohl skladbu zahrát plynule a s čistým tónem.
-          </p>
+        <div style="padding: 12px; border: 1px solid var(--accent); background: var(--accent-tint);">
+          <div class="mono" style="font-size: 0.72rem; color: var(--accent); margin-bottom: 4px;">Podmínka odemčení</div>
+          <strong style="color: var(--ink-primary);">Dokonči lekci ${song.unlockLesson}: ${lessonTitle}</strong>
         </div>
       </div>
     `;
 
     if (window.UI && typeof window.UI.showModal === 'function') {
-      window.UI.showModal('Kdy se odemkne tato píseň?', content, [
+      window.UI.showModal('Odemčení skladby', content, [
         {
-          text: `Přejít do Lekce ${song.unlockLesson} ▶`,
-          primary: true,
+          text: `Přejít na lekci ${song.unlockLesson} →`,
+          class: 'btn-primary',
           action: () => {
-            if (window.UI && typeof window.UI.hideModal === 'function') {
-              window.UI.hideModal();
-            }
+            if (window.UI) window.UI.hideModal();
             window.location.hash = `#/lesson/${song.unlockLesson}`;
           }
         },
         {
-          text: 'Rozumím',
-          action: () => {
-            if (window.UI && typeof window.UI.hideModal === 'function') {
-              window.UI.hideModal();
-            }
-          }
+          text: 'Zavřít',
+          class: 'btn-secondary',
+          action: () => { if (window.UI) window.UI.hideModal(); }
         }
       ]);
     }
   },
 
-  /**
-   * Modal dialog displaying the unlock schedule for all 25 songs.
-   */
   showAllSongsUnlockScheduleModal() {
     const isGod = this.isGod();
     const { completed } = this.getProgressData();
 
-    // Group songs by unlock lesson
     const lessonGroups = [
       { lessonId: 6, title: 'Lekce 6: Akord Em (E moll)' },
       { lessonId: 8, title: 'Lekce 8: Střídání akordů Em–Am' },
@@ -3487,54 +2544,35 @@ window.App = {
       { lessonId: 15, title: 'Lekce 15: Akordová progrese G–C–D' }
     ];
 
-    let html = `
-      <div style="max-height: 65vh; overflow-y: auto; padding-right: 6px;">
-        <p style="font-size: 0.9rem; color: #94a3b8; margin-top: 0; margin-bottom: 1.25rem;">
-          Zde vidíš přesný přehled všech 25 písniček v Melodriu a lekce, které je potřeba splnit pro jejich odemčení.
-        </p>
-
-        <div style="display: flex; flex-direction: column; gap: 1rem;">
-          ${lessonGroups.map(grp => {
-            const songsInGrp = this.SONGS_25.filter(s => s.unlockLesson === grp.lessonId);
-            const isLessonDone = isGod || completed.includes(grp.lessonId);
-
-            return `
-              <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid ${isLessonDone ? 'rgba(16, 185, 129, 0.4)' : 'rgba(255, 255, 255, 0.08)'}; border-radius: 12px; padding: 0.85rem 1rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-                  <span style="font-size: 0.92rem; font-weight: 800; color: #ffffff;">
-                    ${grp.title}
-                  </span>
-                  <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; ${isLessonDone ? 'background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4);' : 'background: rgba(245, 158, 11, 0.15); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3);'}">
-                    ${isLessonDone ? '✅ Odemčeno' : '🔒 Čeká na dokončení'}
-                  </span>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.5rem;">
-                  ${songsInGrp.map(s => `
-                    <div style="background: rgba(30, 41, 59, 0.5); padding: 0.4rem 0.6rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 0.82rem;">
-                      <div style="font-weight: 700; color: #f8fafc;">${s.title}</div>
-                      <div style="font-size: 0.72rem; color: #94a3b8;">${s.artist} • [${s.chords.join(', ')}]</div>
-                    </div>
-                  `).join('')}
-                </div>
+    const html = `
+      <div style="max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
+        <p style="font-size: 0.85rem; margin: 0;">Přehled všech 25 skladeb podle lekce, která je odemkne.</p>
+        ${lessonGroups.map(grp => {
+          const songsInGrp = this.SONGS_25.filter(s => s.unlockLesson === grp.lessonId);
+          const isLessonDone = isGod || completed.includes(grp.lessonId);
+          return `
+            <div style="border: var(--hairline); background: var(--bg-canvas); padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+                <strong style="color: var(--ink-primary); font-size: 0.9rem;">${grp.title}</strong>
+                <span class="tag-stamp ${isLessonDone ? 'is-ok' : ''}">${isLessonDone ? 'Odemčeno' : 'Čeká'}</span>
               </div>
-            `;
-          }).join('')}
-        </div>
+              <div style="display: flex; flex-direction: column; gap: 5px;">
+                ${songsInGrp.map(s => `
+                  <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: var(--ink-secondary);">
+                    <span><strong style="color: var(--ink-primary);">${s.title}</strong> · ${s.artist}</span>
+                    <span class="mono" style="font-size: 0.74rem;">${s.chords.join(' ')}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
       </div>
     `;
 
     if (window.UI && typeof window.UI.showModal === 'function') {
-      window.UI.showModal('Harmonogram odemykání skladeb (25 písní)', html, [
-        {
-          text: 'Rozumím',
-          primary: true,
-          action: () => {
-            if (window.UI && typeof window.UI.hideModal === 'function') {
-              window.UI.hideModal();
-            }
-          }
-        }
+      window.UI.showModal('Harmonogram odemykání (25 skladeb)', html, [
+        { text: 'Zavřít', class: 'btn-primary', action: () => { if (window.UI) window.UI.hideModal(); } }
       ]);
     }
   },
@@ -3547,50 +2585,30 @@ window.App = {
     if (!overlay || !content) return;
 
     content.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: var(--rule-strong);">
         <div>
-          <span style="font-size: 0.8rem; font-weight: 700; color: #a78bfa; background: rgba(139, 92, 246, 0.2); padding: 0.2rem 0.6rem; border-radius: 6px;">
-            Skladba #${song.id} • ${song.difficulty} • ${song.bpm} BPM
-          </span>
-          <h2 style="font-size: 1.75rem; font-weight: 900; color: #f8fafc; margin: 0.5rem 0 0.2rem 0;">
-            ${song.title}
-          </h2>
-          <div style="font-size: 1rem; color: #94a3b8; font-weight: 600;">
-            ${song.artist}
-          </div>
+          <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">SKLADBA ${String(song.id).padStart(2, '0')} · ${song.difficulty} · ${song.bpm} BPM</div>
+          <h2 style="font-size: 1.75rem; margin-top: 4px;">${song.title}</h2>
+          <div style="font-size: 0.92rem; color: var(--ink-secondary);">${song.artist}</div>
         </div>
-        <button class="btn btn-ghost" onclick="App.closeSongModal()" style="font-size: 1.5rem; line-height: 1; padding: 0.4rem 0.8rem; border-radius: 8px;">✕</button>
+        <button type="button" class="modal-close-btn" onclick="App.closeSongModal()" aria-label="Zavřít">✕</button>
       </div>
 
-      <div style="margin-bottom: 1.5rem; background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
-        <div style="font-size: 0.85rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.5rem;">Použité akordy:</div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          ${song.chords.map(c => `
-            <span style="font-size: 1rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); padding: 0.3rem 0.8rem; border-radius: 8px;">
-              ${c}
-            </span>
-          `).join('')}
+      <div style="margin-bottom: 16px; padding: 12px; border: var(--hairline); background: var(--bg-canvas);">
+        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Použité akordy</div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          ${song.chords.map(c => `<span class="tag-stamp is-accent">${c}</span>`).join('')}
         </div>
       </div>
 
-      <div style="margin-bottom: 1.5rem;">
-        <div style="font-size: 0.85rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.5rem;">Text a akordový průběh:</div>
-        <pre style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 1.25rem; color: #e2e8f0; font-family: monospace; font-size: 0.95rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
+      <div style="margin-bottom: 18px;">
+        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Text a akordový průběh</div>
+        <pre style="background: var(--bg-canvas); border: var(--hairline); padding: 16px; color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1.25rem;">
-        <span style="font-size: 0.82rem; color: #94a3b8;">
-          Akordy a text si můžeš nechat otevřené, nebo si skladbu zahrát v interaktivní dálnici.
-        </span>
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-          <button class="btn btn-ghost" onclick="App.closeSongModal()" style="border-radius: 10px;">
-            Zavřít náhled
-          </button>
-          <button class="btn btn-primary" onclick="App.playSongFromModal(${song.id})" style="border-radius: 10px; display: inline-flex; align-items: center; gap: 0.45rem;">
-            <span>▶</span>
-            <span>Hrát skladbu</span>
-          </button>
-        </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: var(--hairline);">
+        <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
+        <button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>
       </div>
     `;
 
@@ -3866,10 +2884,10 @@ window.App = {
       const offset = circumference * (1 - result.accuracy / 100);
       gaugeRing.style.strokeDashoffset = String(offset);
 
-      if (result.accuracy >= 90) gaugeRing.style.stroke = '#10B981';
-      else if (result.accuracy >= 75) gaugeRing.style.stroke = '#38BDF8';
-      else if (result.accuracy >= 50) gaugeRing.style.stroke = '#F59E0B';
-      else gaugeRing.style.stroke = '#EF4444';
+      if (result.accuracy >= 90) gaugeRing.style.stroke = '#6ED49B';
+      else if (result.accuracy >= 75) gaugeRing.style.stroke = '#E5A932';
+      else if (result.accuracy >= 50) gaugeRing.style.stroke = '#F28558';
+      else gaugeRing.style.stroke = '#F48882';
     }
 
     const starsEl = document.getElementById('results-stars');
@@ -3877,24 +2895,23 @@ window.App = {
     const gradeDescEl = document.getElementById('results-grade-desc');
 
     if (result.accuracy >= 90) {
-      if (starsEl) starsEl.textContent = '⭐⭐⭐';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Mistrovský výkon!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Skladbu jsi zahrál s fantastickou lehkostí, rytmickou jistotou a čistotou.';
+      if (starsEl) starsEl.textContent = '★★★';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Výborně';
+      if (gradeDescEl) gradeDescEl.textContent = 'Stabilní tempo a čisté přechody mezi akordy.';
     } else if (result.accuracy >= 75) {
-      if (starsEl) starsEl.textContent = '⭐⭐';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Skvělý rytmus & čistota!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Pevné držení tempa i čisté akordy. Jen pár drobných zaváhání.';
+      if (starsEl) starsEl.textContent = '★★☆';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Dobrá práce';
+      if (gradeDescEl) gradeDescEl.textContent = 'Rytmus drží pohromadě, zbývá doladit několik přechodů.';
     } else if (result.accuracy >= 50) {
-      if (starsEl) starsEl.textContent = '⭐';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Dobrá práce, pokračuj!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Základ máš v prstech, pravidelný trénink ti dodá větší plynulost.';
+      if (starsEl) starsEl.textContent = '★☆☆';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Solidní základ';
+      if (gradeDescEl) gradeDescEl.textContent = 'Akordy sedí, další opakování přidá jistotu v tempu.';
     } else {
-      if (starsEl) starsEl.textContent = '🎯';
-      if (gradeTitleEl) gradeTitleEl.textContent = 'Trénink dělá mistra!';
-      if (gradeDescEl) gradeDescEl.textContent = 'Zpomal tempo na 0.75× a soustřeď se na včasný dopad prstů.';
+      if (starsEl) starsEl.textContent = '☆☆☆';
+      if (gradeTitleEl) gradeTitleEl.textContent = 'Zkus pomalejší tempo';
+      if (gradeDescEl) gradeDescEl.textContent = 'Přepni na 0.75× a soustřeď se na včasný dopad prstů.';
     }
 
-    // Detailed Performance Analysis: Co ti šlo skvěle vs. Kde zapracovat
     const strengthsEl = document.getElementById('results-strengths-list');
     const weaknessesEl = document.getElementById('results-weaknesses-list');
 
@@ -3905,19 +2922,19 @@ window.App = {
     if (strengthsEl) {
       let sHtml = '';
       if (strongChords.length > 0) {
-        sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Zvládnuté akordy:</strong> ${strongChords.map(c => `<code>${c.chord}</code> (${c.accuracy} %)`).join(', ')}</div></li>`;
+        sHtml += `<li><strong>Zvládnuté akordy:</strong> ${strongChords.map(c => `<code>${c.chord}</code> (${c.accuracy} %)`).join(', ')}</li>`;
       }
       if (result.perfectCount > 0) {
-        sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Perfektní načasování:</strong> ${result.perfectCount} úderů zahraných přímo na dobu.</div></li>`;
+        sHtml += `<li><strong>Přesné načasování:</strong> ${result.perfectCount} úderů na dobu.</li>`;
       }
       if (result.maxCombo >= 4) {
-        sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Plynulost hry:</strong> Šňůra ${result.maxCombo} úderů v tempu bez přerušení.</div></li>`;
+        sHtml += `<li><strong>Plynulost:</strong> Série ${result.maxCombo} úderů v tempu bez přerušení.</li>`;
       }
       if (result.directionAccuracy != null && result.directionAccuracy >= 75) {
         sHtml += `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Směr úderů (↓ / ↑):</strong> ${result.directionAccuracy} % správně rozpoznaných úderů (${result.rightDirCount}/${result.dirEvaluatedCount}).</div></li>`;
       }
       if (!sHtml) {
-        sHtml = `<li><span style="color: #34d399; font-weight: 800;">✓</span> <div><strong>Hudební odvaha:</strong> Dokončil jsi celou skladbu až do konce!</div></li>`;
+        sHtml = `<li><strong>Dokončeno:</strong> Skladba dohrána až do konce.</li>`;
       }
       strengthsEl.innerHTML = sHtml;
     }
@@ -3931,16 +2948,16 @@ window.App = {
         wHtml += `<li><span style="color: #fbbf24; font-weight: 800;">↕️</span> <div><strong>Směr pravé ruky:</strong> ${result.wrongDirCount}× úder opačným směrem (↓ / ↑). Hlídej kyvadlový pohyb zápěstí.</div></li>`;
       }
       if (weakChords.length > 0) {
-        wHtml += `<li><span style="color: #fbbf24; font-weight: 800;">⚠️</span> <div><strong>Problémové akordy:</strong> ${weakChords.map(c => `<code>${c.chord}</code> (${c.miss}× zmeškáno, ${c.accuracy} %)`).join(', ')}</div></li>`;
+        wHtml += `<li><strong>Problémové akordy:</strong> ${weakChords.map(c => `<code>${c.chord}</code> (${c.miss}× zmeškáno, ${c.accuracy} %)`).join(', ')}</li>`;
       }
       if (result.missCount > 0) {
-        wHtml += `<li><span style="color: #60a5fa; font-weight: 800;">💡</span> <div><strong>Uvolněné zápěstí:</strong> Hraj uvolněněji a drž prsty blízko pražců pro čistý zvuk.</div></li>`;
+        wHtml += `<li><strong>Technika:</strong> Drž prsty těsně u pražců a uvolni zápěstí.</li>`;
       }
       if (result.accuracy < 75) {
-        wHtml += `<li><span style="color: #a78bfa; font-weight: 800;">⏱️</span> <div><strong>Doporučené tempo:</strong> Vyzkoušej skladbu v tempu 0.75× a zrychli až po zažití přechodů.</div></li>`;
+        wHtml += `<li><strong>Doporučené tempo:</strong> Zkus 0.75× a zrychli po zažití přechodů.</li>`;
       }
       if (!wHtml) {
-        wHtml = `<li><span style="color: #34d399; font-weight: 800;">✨</span> <div><strong>Čistá hra bez chyb!</strong> Všechny akordy i údery byly zahrány naprosto čistě.</div></li>`;
+        wHtml = `<li><strong>Bez chyb:</strong> Všechny údery i přechody vyšly čistě.</li>`;
       }
       weaknessesEl.innerHTML = wHtml;
     }
@@ -3960,48 +2977,42 @@ window.App = {
     const breakdownEl = document.getElementById('results-breakdown');
     if (breakdownEl) {
       const dirPart = (result.directionAccuracy != null)
-        ? `<span style="color: #a78bfa; margin-left: 1rem;">Směr ↓/↑: ${result.directionAccuracy} %</span>`
+        ? `<span style="color: var(--semantic-gold); margin-left: 1rem;">Směr ↓/↑: ${result.directionAccuracy} %</span>`
         : '';
       const wrongChordPart = (result.wrongChordCount > 0)
-        ? `<span style="color: #fbbf24; margin-left: 1rem;">Špatný akord: ${result.wrongChordCount}</span>`
+        ? `<span style="color: var(--semantic-warn-text); margin-left: 1rem;">Špatný akord: ${result.wrongChordCount}</span>`
         : '';
       breakdownEl.innerHTML = `
-        <span style="color: #34d399;">Perfektní: ${result.perfectCount}</span>
-        <span style="color: #60a5fa; margin-left: 1rem;">Dobře: ${result.goodCount}</span>
-        <span style="color: #f87171; margin-left: 1rem;">Mimo/Zmeškáno: ${result.missCount}</span>
+        <span style="color: var(--semantic-ok-text);">Přesné: ${result.perfectCount}</span>
+        <span style="color: var(--ink-secondary); margin-left: 1rem;">Dobré: ${result.goodCount}</span>
+        <span style="color: var(--semantic-err-text); margin-left: 1rem;">Mimo: ${result.missCount}</span>
         ${wrongChordPart}
         ${dirPart}
       `;
     }
 
-    // Trophy icon based on accuracy
     const trophyEl = document.getElementById('results-trophy');
     if (trophyEl) {
-      if (result.accuracy >= 90) trophyEl.textContent = '🥇';
-      else if (result.accuracy >= 75) trophyEl.textContent = '🥈';
-      else if (result.accuracy >= 50) trophyEl.textContent = '🥉';
-      else trophyEl.textContent = '🎸';
+      if (result.accuracy >= 90) trophyEl.textContent = 'I';
+      else if (result.accuracy >= 75) trophyEl.textContent = 'II';
+      else if (result.accuracy >= 50) trophyEl.textContent = 'III';
+      else trophyEl.textContent = '—';
     }
 
-    // Mistakes warning & recommendation
     const mistakesAlert = document.getElementById('results-mistakes-alert');
     if (mistakesAlert) {
       if (result.mistakes && result.mistakes.length > 0) {
         const uniqueChords = [...new Set(result.mistakes.map(m => m.chord).filter(Boolean))];
         mistakesAlert.style.display = 'block';
-        mistakesAlert.innerHTML = `
-          ⚠️ <strong>Zaznamenáno ${result.mistakes.length} nepřesností!</strong><br>
-          Nejvíce ti dělaly potíže akordy: <strong>${uniqueChords.join(', ')}</strong>.<br>
-          Tyto chyby byly automaticky uloženy do tvé sekce <em>Trénink</em>, kde si je můžeš cíleně procvičit.
-        `;
+        mistakesAlert.style.padding = '12px';
+        mistakesAlert.style.marginBottom = '14px';
+        mistakesAlert.style.border = '1px solid var(--semantic-warn)';
+        mistakesAlert.style.background = 'var(--semantic-warn-tint)';
+        mistakesAlert.style.color = 'var(--ink-primary)';
+        mistakesAlert.style.fontSize = '0.84rem';
+        mistakesAlert.innerHTML = `Zaznamenáno <strong>${result.mistakes.length}</strong> nepřesností (akordy: <strong>${uniqueChords.join(', ')}</strong>). Uloženo do sekce Trénink.`;
       } else {
-        mistakesAlert.style.display = 'block';
-        mistakesAlert.style.background = 'rgba(16, 185, 129, 0.15)';
-        mistakesAlert.style.borderColor = 'rgba(16, 185, 129, 0.35)';
-        mistakesAlert.style.color = '#34d399';
-        mistakesAlert.innerHTML = `
-          🌟 <strong>Čistá hra bez chyb!</strong> Skvělý rytmus a prstoklad.
-        `;
+        mistakesAlert.style.display = 'none';
       }
     }
 

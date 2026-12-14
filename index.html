@@ -3,183 +3,221 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Melodrio — Nauč se hrát na kytaru</title>
-  <meta name="description" content="Melodrio - interaktivní aplikace pro učení hry na kytaru">
+  <title>Melodrio — Kytarová škola</title>
+  <meta name="description" content="Melodrio — interaktivní škola hry na kytaru: 48 lekcí, 25 skladeb, atlas akordů, ladička a metronom.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
-  <link rel="stylesheet" href="css/animations.css?v=20261124-god4">
-  <link rel="stylesheet" href="css/story.css">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css?v=20261213-adv1">
+  <link rel="stylesheet" href="css/styles.css?v=20261213-adv1">
+  <link rel="stylesheet" href="css/animations.css?v=20261213-adv1">
+  <link rel="stylesheet" href="css/story.css?v=20261213-adv1">
   <link rel="preload" as="image" href="assets/god_ascension.webp">
 </head>
 <body>
   <div id="app">
-    <!-- LOGIN SCREEN -->
+    <!-- LOGIN SCREEN: Asymmetric Conservatory Folio Split -->
     <div id="login-screen" class="screen active">
-      <!-- Animated background glow spheres -->
-      <div class="login-bg-glow glow-1"></div>
-      <div class="login-bg-glow glow-2"></div>
-      <div class="login-bg-glow glow-3"></div>
-
-      <!-- Floating music note particles -->
-      <div class="particles-container" id="login-particles" aria-hidden="true">
-        <span class="particle" style="--x: 8%; --delay: 0s; --duration: 14s; --size: 1.8rem;">🎵</span>
-        <span class="particle" style="--x: 18%; --delay: 2.5s; --duration: 18s; --size: 1.4rem;">🎶</span>
-        <span class="particle" style="--x: 27%; --delay: 1.2s; --duration: 16s; --size: 2rem;">🎸</span>
-        <span class="particle" style="--x: 39%; --delay: 4.8s; --duration: 20s; --size: 1.2rem;">🎼</span>
-        <span class="particle" style="--x: 52%; --delay: 0.8s; --duration: 15s; --size: 1.6rem;">♩</span>
-        <span class="particle" style="--x: 64%; --delay: 3.3s; --duration: 17s; --size: 2.2rem;">♫</span>
-        <span class="particle" style="--x: 73%; --delay: 5.1s; --duration: 19s; --size: 1.5rem;">♬</span>
-        <span class="particle" style="--x: 84%; --delay: 1.9s; --duration: 13s; --size: 1.9rem;">𝄞</span>
-        <span class="particle" style="--x: 92%; --delay: 3.8s; --duration: 21s; --size: 1.3rem;">🎵</span>
-        <span class="particle" style="--x: 14%; --delay: 6.2s; --duration: 16s; --size: 1.7rem;">🎶</span>
-        <span class="particle" style="--x: 46%; --delay: 7.5s; --duration: 18s; --size: 1.5rem;">🎸</span>
-        <span class="particle" style="--x: 60%; --delay: 8.1s; --duration: 14s; --size: 2rem;">🎼</span>
-        <span class="particle" style="--x: 79%; --delay: 6.9s; --duration: 15s; --size: 1.6rem;">♩</span>
-        <span class="particle" style="--x: 33%; --delay: 9.4s; --duration: 22s; --size: 1.4rem;">♫</span>
-        <span class="particle" style="--x: 88%; --delay: 10.2s; --duration: 17s; --size: 1.8rem;">♬</span>
-      </div>
-
-      <!-- Decorative guitar SVG background silhouette -->
-      <div class="login-decor-silhouette" aria-hidden="true">
-        <svg viewBox="0 0 400 800" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M200 40C200 40 215 90 215 130C215 170 205 210 205 260C205 290 230 330 250 365C280 415 295 470 295 530C295 650 250 740 200 740C150 740 105 650 105 530C105 470 120 415 150 365C170 330 195 290 195 260C195 210 185 170 185 130C185 90 200 40 200 40Z" stroke="rgba(139, 92, 246, 0.12)" stroke-width="2.5"/>
-          <circle cx="200" cy="510" r="48" stroke="rgba(59, 130, 246, 0.15)" stroke-width="2"/>
-          <line x1="190" y1="40" x2="190" y2="700" stroke="rgba(255, 255, 255, 0.05)" stroke-width="1.5"/>
-          <line x1="195" y1="40" x2="195" y2="700" stroke="rgba(255, 255, 255, 0.05)" stroke-width="1.5"/>
-          <line x1="200" y1="40" x2="200" y2="700" stroke="rgba(255, 255, 255, 0.08)" stroke-width="1.5"/>
-          <line x1="205" y1="40" x2="205" y2="700" stroke="rgba(255, 255, 255, 0.05)" stroke-width="1.5"/>
-          <line x1="210" y1="40" x2="210" y2="700" stroke="rgba(255, 255, 255, 0.05)" stroke-width="1.5"/>
-        </svg>
-      </div>
-
-      <!-- Login Card Container -->
-      <div class="login-container">
-        <div class="login-card">
-          <!-- Logo & Header -->
-          <div class="login-header">
-            <div class="login-logo-badge">
-              <span class="login-logo-icon">🎸</span>
+      <div class="login-shell">
+        <!-- Left Column: Editorial Masthead & Acoustic Rosette Specimen -->
+        <aside class="login-editorial">
+          <div class="login-editorial-top">
+            <div class="login-colophon">
+              <span class="mono-mark">MELODRIO</span>
+              <span class="colophon-sep" aria-hidden="true">/</span>
+              <span>Offline kytarová škola</span>
             </div>
-            <h1 class="login-title">Melodrio</h1>
-            <p class="login-subtitle">Tvá interaktivní cesta za mistrovstvím na kytaru</p>
+
+            <div class="login-masthead">
+              <h1 class="login-title">Melodrio</h1>
+              <p class="login-subtitle">
+                Škola hry na akustickou kytaru v šesti kapitolách. Od prvního úderu pravou rukou přes otevřené akordy až po barré hmaty a celé písně — přímo v prohlížeči, bez nutnosti připojení.
+              </p>
+            </div>
           </div>
 
-          <!-- Mode Switcher Tabs -->
-          <div class="auth-tabs" id="auth-tabs" role="tablist">
-            <button type="button" class="auth-tab active" id="tab-register" role="tab" aria-selected="true" data-mode="register">
-              Registrace
-            </button>
-            <button type="button" class="auth-tab" id="tab-login" role="tab" aria-selected="false" data-mode="login">
-              Přihlášení
-            </button>
+          <!-- Warm Rosewood Fretboard & Acoustic Soundhole Illustration -->
+          <div class="login-specimen" aria-hidden="true">
+            <svg viewBox="0 0 560 216" fill="none" xmlns="http://www.w3.org/2000/svg" class="specimen-svg">
+              <!-- Acoustic body & soundhole -->
+              <rect x="6" y="12" width="548" height="192" rx="8" fill="#251E19" stroke="#544436" stroke-width="2"/>
+              <!-- Warm rosewood fretboard -->
+              <rect x="68" y="42" width="320" height="132" rx="4" fill="#4B2E1E" stroke="#130F0C" stroke-width="2"/>
+              <!-- Bone nut -->
+              <rect x="64" y="40" width="8" height="136" rx="2" fill="#F6ECD8"/>
+              <!-- Brass frets -->
+              <line x1="144" y1="44" x2="144" y2="172" stroke="#C9A25B" stroke-width="2"/>
+              <line x1="216" y1="44" x2="216" y2="172" stroke="#C9A25B" stroke-width="2"/>
+              <line x1="284" y1="44" x2="284" y2="172" stroke="#C9A25B" stroke-width="2"/>
+              <line x1="348" y1="44" x2="348" y2="172" stroke="#C9A25B" stroke-width="2"/>
+              <!-- Pearloid fret inlays -->
+              <circle cx="250" cy="108" r="5" fill="#F6ECD8" opacity="0.7"/>
+              <!-- Soundhole rosette -->
+              <circle cx="462" cy="108" r="62" fill="#130F0C" stroke="#E5A932" stroke-width="2.5"/>
+              <circle cx="462" cy="108" r="54" stroke="#C94722" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <!-- 6 Bronze guitar strings -->
+              <line x1="28" y1="58" x2="536" y2="58" stroke="#E5D3B3" stroke-width="1"/>
+              <line x1="28" y1="78" x2="536" y2="78" stroke="#E5D3B3" stroke-width="1.2"/>
+              <line x1="28" y1="98" x2="536" y2="98" stroke="#D9B98B" stroke-width="1.4"/>
+              <line x1="28" y1="118" x2="536" y2="118" stroke="#D1A66E" stroke-width="1.7"/>
+              <line x1="28" y1="138" x2="536" y2="138" stroke="#C69454" stroke-width="2"/>
+              <line x1="28" y1="158" x2="536" y2="158" stroke="#BA8240" stroke-width="2.3"/>
+              <!-- Em / G playful finger dots -->
+              <circle cx="180" cy="118" r="10" fill="#C94722" stroke="#F6ECD8" stroke-width="2"/>
+              <text x="180" y="122" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">2</text>
+              <circle cx="180" cy="138" r="10" fill="#2E8B57" stroke="#F6ECD8" stroke-width="2"/>
+              <text x="180" y="142" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">3</text>
+              <!-- String letters -->
+              <text x="44" y="62" fill="#D4C4AC" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">e</text>
+              <text x="44" y="82" fill="#D4C4AC" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">h</text>
+              <text x="44" y="102" fill="#D4C4AC" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">g</text>
+              <text x="44" y="122" fill="#D4C4AC" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">d</text>
+              <text x="44" y="142" fill="#D4C4AC" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">A</text>
+              <text x="44" y="162" fill="#D4C4AC" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">E</text>
+            </svg>
           </div>
 
-          <!-- Auth Form -->
-          <form class="auth-form" id="auth-form" onsubmit="return false;" novalidate>
-            <!-- User Name Input -->
-            <div class="form-group">
-              <label for="auth-name" class="form-label">Tvé jméno nebo přezdívka</label>
-              <div class="input-wrapper">
-                <span class="input-icon">👤</span>
-                <input
-                  type="text"
-                  id="auth-name"
-                  name="username"
-                  class="form-input"
-                  placeholder="Tvé jméno"
-                  autocomplete="username"
-                  required
-                >
-              </div>
+          <!-- Curriculum Ledger Index -->
+          <div class="login-ledger">
+            <div class="ledger-item">
+              <span class="ledger-key">Osnova</span>
+              <span class="ledger-val">48 lekcí v 6 etapách</span>
+            </div>
+            <div class="ledger-item">
+              <span class="ledger-key">Repertoár</span>
+              <span class="ledger-val">25 skladeb s herní dráhou</span>
+            </div>
+            <div class="ledger-item">
+              <span class="ledger-key">Nástroje</span>
+              <span class="ledger-val">Atlas 27 akordů, ladička, metronom</span>
+            </div>
+            <div class="ledger-item">
+              <span class="ledger-key">Vydání</span>
+              <span class="ledger-val">Školní projekt 2026</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Column: Registration & Login Sheet -->
+        <div class="login-container">
+          <div class="login-card">
+            <div class="login-header">
+              <h2 class="login-card-title">Vstup do zkušebny</h2>
+              <p class="login-card-note">Tvůj pokrok, odznaky a odemčené písně zůstávají uložené v prohlížeči.</p>
             </div>
 
-            <!-- Password Input -->
-            <div class="form-group">
-              <label for="auth-password" class="form-label">Heslo</label>
-              <div class="input-wrapper">
-                <span class="input-icon">🔒</span>
-                <input
-                  type="password"
-                  id="auth-password"
-                  name="password"
-                  class="form-input"
-                  placeholder="Heslo"
-                  autocomplete="current-password"
-                  required
-                >
-              </div>
-            </div>
-
-            <!-- Avatar Selection (Register Mode) -->
-            <div class="form-group auth-avatar-group" id="auth-avatar-group">
-              <label for="auth-avatar" class="form-label">Vyber si svého hudebního avatara</label>
-              
-              <!-- Hidden/Accessible Native Select -->
-              <select id="auth-avatar" name="avatar" class="auth-avatar-select">
-                <option value="🎸" selected>🎸 Kytarista</option>
-                <option value="🎵">🎵 Melodik</option>
-                <option value="🎶">🎶 Písničkář</option>
-                <option value="🎤">🎤 Zpěvák</option>
-                <option value="🎼">🎼 Skladatel</option>
-                <option value="🎹">🎹 Klávesista</option>
-                <option value="🥁">🥁 Bubeník</option>
-                <option value="🎷">🎷 Saxofonista</option>
-              </select>
-
-              <!-- Interactive Clickable Avatar Grid -->
-              <div class="avatar-picker-grid" id="avatar-picker-grid" role="radiogroup" aria-label="Výběr avatara">
-                <button type="button" class="avatar-option selected" data-avatar="🎸" aria-label="Kytarista" title="Kytarista">
-                  <span class="avatar-emoji">🎸</span>
-                </button>
-                <button type="button" class="avatar-option" data-avatar="🎵" aria-label="Melodik" title="Melodik">
-                  <span class="avatar-emoji">🎵</span>
-                </button>
-                <button type="button" class="avatar-option" data-avatar="🎶" aria-label="Písničkář" title="Písničkář">
-                  <span class="avatar-emoji">🎶</span>
-                </button>
-                <button type="button" class="avatar-option" data-avatar="🎤" aria-label="Zpěvák" title="Zpěvák">
-                  <span class="avatar-emoji">🎤</span>
-                </button>
-                <button type="button" class="avatar-option" data-avatar="🎼" aria-label="Skladatel" title="Skladatel">
-                  <span class="avatar-emoji">🎼</span>
-                </button>
-                <button type="button" class="avatar-option" data-avatar="🎹" aria-label="Klávesista" title="Klávesista">
-                  <span class="avatar-emoji">🎹</span>
-                </button>
-                <button type="button" class="avatar-option" data-avatar="🥁" aria-label="Bubeník" title="Bubeník">
-                  <span class="avatar-emoji">🥁</span>
-                </button>
-                <button type="button" class="avatar-option" data-avatar="🎷" aria-label="Saxofonista" title="Saxofonista">
-                  <span class="avatar-emoji">🎷</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="auth-actions">
-              <button type="button" id="btn-register" class="btn btn-primary btn-block btn-lg">
-                <span class="btn-text">Začít cestu</span>
-                <span class="btn-icon-right">🚀</span>
+            <!-- Mode Switcher Tabs -->
+            <div class="auth-tabs" id="auth-tabs" role="tablist">
+              <button type="button" class="auth-tab active" id="tab-register" role="tab" aria-selected="true" data-mode="register">
+                Registrace
               </button>
-              <button type="button" id="btn-login" class="btn btn-primary btn-block btn-lg" style="display: none;">
-                <span class="btn-text">Přihlásit se</span>
-                <span class="btn-icon-right">✨</span>
+              <button type="button" class="auth-tab" id="tab-login" role="tab" aria-selected="false" data-mode="login">
+                Přihlášení
               </button>
             </div>
 
-            <!-- Mode Switch Toggle Hint -->
-            <div class="auth-switch-hint">
-              <span id="auth-switch-text">Už máš svůj účet?</span>
-              <button type="button" id="auth-switch-btn" class="btn-link">Přihlásit se</button>
-            </div>
-          </form>
+            <!-- Auth Form -->
+            <form class="auth-form" id="auth-form" onsubmit="return false;" novalidate>
+              <div class="form-group">
+                <label for="auth-name" class="form-label">Jméno nebo přezdívka</label>
+                <div class="input-wrapper">
+                  <span class="input-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg>
+                  </span>
+                  <input
+                    type="text"
+                    id="auth-name"
+                    name="username"
+                    class="form-input"
+                    placeholder="Např. JanNovak"
+                    autocomplete="username"
+                    required
+                  >
+                </div>
+              </div>
 
-          <!-- Login Footer Info -->
-          <div class="login-footer">
-            <span class="footer-badge">🎸 offline kytarová škola</span>
-            <span class="footer-copy">Školní projekt 2026</span>
+              <div class="form-group">
+                <label for="auth-password" class="form-label">Heslo</label>
+                <div class="input-wrapper">
+                  <span class="input-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="0.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
+                  </span>
+                  <input
+                    type="password"
+                    id="auth-password"
+                    name="password"
+                    class="form-input"
+                    placeholder="Zadej heslo"
+                    autocomplete="current-password"
+                    required
+                  >
+                </div>
+              </div>
+
+              <!-- Avatar Selection (Register Mode) -->
+              <div class="form-group auth-avatar-group" id="auth-avatar-group">
+                <label for="auth-avatar" class="form-label">Značka studenta</label>
+
+                <select id="auth-avatar" name="avatar" class="auth-avatar-select">
+                  <option value="🎸" selected>🎸 Kytarista</option>
+                  <option value="🎵">🎵 Melodik</option>
+                  <option value="🎶">🎶 Písničkář</option>
+                  <option value="🎤">🎤 Zpěvák</option>
+                  <option value="🎼">🎼 Skladatel</option>
+                  <option value="🎹">🎹 Klávesista</option>
+                  <option value="🥁">🥁 Bubeník</option>
+                  <option value="🎷">🎷 Saxofonista</option>
+                </select>
+
+                <div class="avatar-picker-grid" id="avatar-picker-grid" role="radiogroup" aria-label="Výběr značky studenta">
+                  <button type="button" class="avatar-option selected" data-avatar="🎸" aria-label="Kytarista" title="Kytarista">
+                    <span class="avatar-emoji">🎸</span>
+                  </button>
+                  <button type="button" class="avatar-option" data-avatar="🎵" aria-label="Melodik" title="Melodik">
+                    <span class="avatar-emoji">🎵</span>
+                  </button>
+                  <button type="button" class="avatar-option" data-avatar="🎶" aria-label="Písničkář" title="Písničkář">
+                    <span class="avatar-emoji">🎶</span>
+                  </button>
+                  <button type="button" class="avatar-option" data-avatar="🎤" aria-label="Zpěvák" title="Zpěvák">
+                    <span class="avatar-emoji">🎤</span>
+                  </button>
+                  <button type="button" class="avatar-option" data-avatar="🎼" aria-label="Skladatel" title="Skladatel">
+                    <span class="avatar-emoji">🎼</span>
+                  </button>
+                  <button type="button" class="avatar-option" data-avatar="🎹" aria-label="Klávesista" title="Klávesista">
+                    <span class="avatar-emoji">🎹</span>
+                  </button>
+                  <button type="button" class="avatar-option" data-avatar="🥁" aria-label="Bubeník" title="Bubeník">
+                    <span class="avatar-emoji">🥁</span>
+                  </button>
+                  <button type="button" class="avatar-option" data-avatar="🎷" aria-label="Saxofonista" title="Saxofonista">
+                    <span class="avatar-emoji">🎷</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="auth-actions">
+                <button type="button" id="btn-register" class="btn btn-primary btn-block btn-lg">
+                  <span class="btn-text">Vytvořit účet</span>
+                  <span class="btn-icon-right" aria-hidden="true">→</span>
+                </button>
+                <button type="button" id="btn-login" class="btn btn-primary btn-block btn-lg" style="display: none;">
+                  <span class="btn-text">Přihlásit se</span>
+                  <span class="btn-icon-right" aria-hidden="true">→</span>
+                </button>
+              </div>
+
+              <div class="auth-switch-hint">
+                <span id="auth-switch-text">Už máš svůj účet?</span>
+                <button type="button" id="auth-switch-btn" class="btn-link">Přihlásit se</button>
+              </div>
+            </form>
+
+            <div class="login-footer">
+              <span class="footer-badge">Lokální uložení</span>
+              <span class="footer-copy">Melodrio · 2026</span>
+            </div>
           </div>
         </div>
       </div>
@@ -187,23 +225,37 @@
 
     <!-- MAIN APP (hidden until login) -->
     <div id="main-app" class="screen">
+      <!-- MOBILE TOPBAR (visible <= 960px) -->
+      <header class="mobile-topbar" id="mobile-topbar">
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Otevřít navigaci" aria-expanded="false" aria-controls="sidebar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span class="mobile-brand">Melodrio</span>
+        <span class="mobile-view-title" id="mobile-view-title">Přehled</span>
+      </header>
+      <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
       <!-- SIDEBAR NAVIGATION -->
-      <nav id="sidebar">
-        <!-- App logo/name at top -->
+      <nav id="sidebar" aria-label="Hlavní navigace">
         <div class="sidebar-logo">
-          <span class="logo-icon">🎸</span>
+          <span class="logo-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 4.5 15 9m4.5-4.5-2-2m2 2 2 2M15 9l-3.2 3.2a4.5 4.5 0 0 0-5.4.8 4.2 4.2 0 0 0 0 6 4.2 4.2 0 0 0 6 0 4.5 4.5 0 0 0 .8-5.4L15 9Z"/><circle cx="9.6" cy="14.4" r="1.2"/></svg>
+          </span>
           <span class="logo-text">Melodrio</span>
+          <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Zavřít navigaci">✕</button>
         </div>
-        
-        <!-- User info card -->
+
+        <!-- Student Index Card -->
         <div class="sidebar-user" id="sidebar-user">
-          <div class="user-avatar-wrap">
-            <span class="user-avatar" id="sidebar-user-avatar">🎸</span>
-          </div>
-          <div class="user-info">
-            <div class="user-name" id="sidebar-user-name">Kytarista</div>
-            <div class="user-rank-wrap">
-              <span class="rank-badge rank-novacek" id="sidebar-user-rank">Nováček</span>
+          <div class="sidebar-user-row">
+            <div class="user-avatar-wrap">
+              <span class="user-avatar" id="sidebar-user-avatar">🎸</span>
+            </div>
+            <div class="user-info">
+              <div class="user-name" id="sidebar-user-name">Kytarista</div>
+              <div class="user-rank-wrap">
+                <span class="rank-badge rank-novacek" id="sidebar-user-rank">Nováček</span>
+              </div>
             </div>
           </div>
           <div class="sidebar-xp-container">
@@ -216,23 +268,65 @@
             </div>
           </div>
         </div>
-        
-        <!-- Nav items -->
+
+        <!-- Primary Nav Ledger -->
         <ul class="sidebar-nav">
-          <li><a href="#/dashboard" class="sidebar-item active" data-view="dashboard"><span class="nav-icon">🏠</span><span class="nav-text">Dashboard</span></a></li>
-          <li><a href="#/lessons" class="sidebar-item" data-view="lessons"><span class="nav-icon">📚</span><span class="nav-text">Lekce</span></a></li>
-          <li><a href="#/songs" class="sidebar-item" data-view="songs"><span class="nav-icon">🎵</span><span class="nav-text">Písničky</span></a></li>
-          <li><a href="#/practice" class="sidebar-item" data-view="practice"><span class="nav-icon">🎸</span><span class="nav-text">Trénink</span></a></li>
-          <li><a href="#/tuner" class="sidebar-item" data-view="tuner"><span class="nav-icon">🔧</span><span class="nav-text">Ladička</span></a></li>
-          <li><a href="#/metronome" class="sidebar-item" data-view="metronome"><span class="nav-icon">⏱️</span><span class="nav-text">Metronom</span></a></li>
-          <li><a href="#/profile" class="sidebar-item" data-view="profile"><span class="nav-icon">👤</span><span class="nav-text">Profil</span></a></li>
+          <li>
+            <a href="#/dashboard" class="sidebar-item active" data-view="dashboard">
+              <span class="nav-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="0.5"/><rect x="13" y="3" width="8" height="5" rx="0.5"/><rect x="13" y="10" width="8" height="11" rx="0.5"/><rect x="3" y="13" width="8" height="8" rx="0.5"/></svg></span>
+              <span class="nav-text">Přehled</span>
+              <span class="nav-num" aria-hidden="true">01</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/lessons" class="sidebar-item" data-view="lessons">
+              <span class="nav-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M8 7h8M8 11h6"/></svg></span>
+              <span class="nav-text">Lekce</span>
+              <span class="nav-num" aria-hidden="true">02</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/songs" class="sidebar-item" data-view="songs">
+              <span class="nav-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span>
+              <span class="nav-text">Písničky</span>
+              <span class="nav-num" aria-hidden="true">03</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/practice" class="sidebar-item" data-view="practice">
+              <span class="nav-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h16M9 4v16M15 4v16"/><circle cx="12" cy="10" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+              <span class="nav-text">Trénink</span>
+              <span class="nav-num" aria-hidden="true">04</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/tuner" class="sidebar-item" data-view="tuner">
+              <span class="nav-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 0 1 16 0"/><path d="M12 18V8"/><circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+              <span class="nav-text">Ladička</span>
+              <span class="nav-num" aria-hidden="true">05</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/metronome" class="sidebar-item" data-view="metronome">
+              <span class="nav-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h12L15 4H9L6 20Z"/><path d="M12 16 17 7"/><path d="M8 15h8"/></svg></span>
+              <span class="nav-text">Metronom</span>
+              <span class="nav-num" aria-hidden="true">06</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/profile" class="sidebar-item" data-view="profile">
+              <span class="nav-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+              <span class="nav-text">Profil</span>
+              <span class="nav-num" aria-hidden="true">07</span>
+            </a>
+          </li>
         </ul>
 
-        <!-- Streak & daily info at bottom -->
+        <!-- Streak Ledger Footer -->
         <div class="sidebar-footer" id="sidebar-streak">
           <div class="streak-card">
-            <div class="streak-icon-wrap">
-              <span class="streak-flame animate-pulse">🔥</span>
+            <div class="streak-icon-wrap" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2.5 3.5 5 6 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4.5 2.5-6 0 1.8 1 2.8 2 3-.3-2.2-.5-4.4.5-7Z"/></svg>
             </div>
             <div class="streak-text-wrap">
               <span class="streak-days" id="sidebar-streak-days">0 dní</span>
@@ -246,121 +340,97 @@
       <main id="content">
         <!-- DASHBOARD VIEW -->
         <section id="view-dashboard" class="view active">
-          <!-- Welcome header: "Ahoj, [name]! 👋" with rank and XP -->
           <div class="dashboard-header" id="dashboard-header"></div>
-          
-          <!-- Quick stats row: 4 stat cards (XP, Level, Streak, Completed Lessons) -->
-          <!-- Two-column Dashboard Grid Layout -->
+
+          <!-- Horizontal Hairline Telemetry Strip -->
+          <div class="dashboard-stats" id="dashboard-stats"></div>
+
+          <!-- Two-column Asymmetric Editorial Spread -->
           <div class="dashboard-grid">
-            <!-- Left Primary Column: Quick Stats & Music Story Map -->
             <div class="dashboard-main-col">
-              <!-- Quick stats row: 4 stat cards (XP, Level, Streak, Completed Lessons) -->
-              <div class="dashboard-stats" id="dashboard-stats"></div>
-
-              <!-- Admin God Control Panel -->
               <div id="dashboard-god-panel"></div>
-
-              <!-- Interactive Mission & Practice Hub -->
               <div class="dashboard-mission-hub" id="dashboard-mission-hub"></div>
-          
-              <!-- Story Map: Vertical path with stage nodes -->
-              <div class="story-map" id="story-map">
-            <!-- Rendered by JS: vertical path with connected lesson nodes -->
-                <!-- Each stage has a header (location name + icon) and lesson nodes below it -->
-              </div>
+              <div class="story-map" id="story-map"></div>
             </div>
 
-            <!-- Right Companion Column: Active Streak, Next Badge, Daily Tip, Quick Tools -->
-            <aside class="dashboard-side-col" id="dashboard-sidebar">
-              <!-- Rendered by JS -->
-            </aside>
+            <aside class="dashboard-side-col" id="dashboard-sidebar"></aside>
           </div>
         </section>
 
         <!-- LESSONS LIST VIEW -->
         <section id="view-lessons" class="view">
           <div class="view-header">
-            <h1>📚 Lekce</h1>
-            <p class="view-subtitle">Tvoje cesta k mistrovství na kytaře</p>
+            <div class="view-header-row">
+              <h1>Lekce</h1>
+              <span class="view-count-meta">48 kapitol · 6 etap</span>
+            </div>
+            <p class="view-subtitle">Postupná osnova od držení nástroje a ladění po akordy, rytmus a sólovou hru.</p>
           </div>
-          <div id="lessons-list" class="lessons-container">
-            <!-- Rendered by JS -->
-          </div>
+          <div id="lessons-list" class="lessons-container"></div>
         </section>
 
-        <!-- LESSON DETAIL VIEW (single lesson) -->
+        <!-- LESSON DETAIL VIEW -->
         <section id="view-lesson-detail" class="view">
-          <div class="lesson-detail" id="lesson-detail">
-            <!-- Rendered by JS: lesson title, step cards, quiz -->
-          </div>
+          <div class="lesson-detail" id="lesson-detail"></div>
         </section>
 
-        <!-- SONGS VIEW (placeholder for Output 2) -->
+        <!-- SONGS VIEW -->
         <section id="view-songs" class="view">
           <div class="coming-soon-page">
-            <div class="coming-soon-icon animate-float">🎵</div>
             <h2>Písničky</h2>
-            <p>Knihovna písniček bude dostupná v další aktualizaci!</p>
-            <p class="coming-soon-subtitle">27 písniček od začátečníků po pokročilé</p>
+            <p>Načítám repertoár 25 skladeb…</p>
           </div>
         </section>
 
-                <!-- PRACTICE VIEW (Trénink akordů & slabá místa - Fáze 2) -->
+        <!-- PRACTICE VIEW -->
         <section id="view-practice" class="view">
-          <div id="practice-content">
-            <!-- Rendered by Practice.renderPracticeView -->
-          </div>
+          <div id="practice-content"></div>
         </section>
 
-        <!-- TUNER VIEW (vykresluje js/tuner.js) -->
+        <!-- TUNER VIEW -->
         <section id="view-tuner" class="view">
           <div class="coming-soon-page">
-            <div class="coming-soon-icon animate-float">🎛️</div>
             <h2>Ladička</h2>
-            <p>Spouštím ladičku…</p>
+            <p>Inicializuji mikrofonní ladičku…</p>
           </div>
         </section>
 
-        <!-- METRONOME VIEW (placeholder for Output 2) -->
+        <!-- METRONOME VIEW -->
         <section id="view-metronome" class="view">
           <div class="coming-soon-page">
-            <div class="coming-soon-icon animate-float">⏱️</div>
             <h2>Metronom</h2>
-            <p>Vestavěný metronom bude dostupný brzy!</p>
+            <p>Načítám metronom…</p>
           </div>
         </section>
 
         <!-- PROFILE VIEW -->
         <section id="view-profile" class="view">
           <div class="view-header">
-            <h1>👤 Profil</h1>
+            <h1>Profil studenta</h1>
+            <p class="view-subtitle">Studijní záznam, získané odznaky a nastavení zvuku.</p>
           </div>
-          <div id="profile-content">
-            <!-- Rendered by JS -->
-          </div>
+          <div id="profile-content"></div>
         </section>
       </main>
     </div>
 
-        <!-- FULL-SCREEN INTERACTIVE SONG PLAYER OVERLAY (PHASE 2) -->
+    <!-- FULL-SCREEN INTERACTIVE SONG PLAYER OVERLAY -->
     <div id="song-player-overlay" class="song-player-overlay" style="display: none;">
       <div class="song-player-modal">
-        <!-- Top Unified Header & Controls (Clean HUD: All info centralized, no overlap) -->
         <div class="song-player-header">
-          <!-- Left: Song title, Artist & Strumming Pattern Selector -->
           <div class="player-left-group">
             <div class="player-song-title-wrap">
-              <span class="player-badge">🎸 HERNÍ DRÁHA</span>
+              <span class="player-badge">Herní dráha</span>
               <h2 id="player-song-title">Skladba</h2>
-              <span id="player-song-sub" class="player-sub">Interpret • 120 BPM</span>
+              <span id="player-song-sub" class="player-sub">Interpret · 120 BPM</span>
             </div>
 
             <div class="player-ctrl-group player-pattern-group">
-              <span class="ctrl-label">Rytmus:</span>
+              <label for="player-pattern-select" class="ctrl-label">Rytmus</label>
               <select id="player-pattern-select" class="player-select" onchange="App.setPlayerStrummingPattern(this.value)">
                 <option value="camp" selected>Táborákový (↓ · ↓ ↑ · ↑ ↓ ↑)</option>
                 <option value="basic4">Základní 4/4 (↓ · ↓ · ↓ · ↓ ·)</option>
-                <option value="folk">Country & Folk (↓ · ↓ · ↓ ↑ ↓ ↑)</option>
+                <option value="folk">Country &amp; Folk (↓ · ↓ · ↓ ↑ ↓ ↑)</option>
                 <option value="rock">Rockový tah (↓ ↑ ↓ ↑ ↓ ↑ ↓ ↑)</option>
                 <option value="ballad">Akustická balada (↓ · · · ↓ ↑ · ↑)</option>
                 <option value="waltz">Valčík 3/4 (↓ · ↓ ↑ ↓ ↑)</option>
@@ -368,7 +438,6 @@
             </div>
           </div>
 
-          <!-- Center: Song Progress & Time Display -->
           <div class="player-center-group">
             <div class="player-progress-wrap">
               <div class="player-progress-bar">
@@ -378,21 +447,19 @@
             </div>
           </div>
 
-          <!-- Right: Score, Combo, Audio & Fullscreen Controls -->
           <div class="player-right-group">
-            <div class="player-stat-pill score-pill" title="Tvé aktuální skóre">
-              <span class="stat-icon">🏆</span>
+            <div class="player-stat-pill score-pill" title="Aktuální skóre">
+              <span class="stat-label-inline">Skóre</span>
               <span id="player-hud-score">0</span>
             </div>
 
-            <div class="player-stat-pill combo-pill" id="player-combo-wrap" style="display: none;" title="Aktivní kombo násobič">
-              <span class="stat-icon">🔥</span>
+            <div class="player-stat-pill combo-pill" id="player-combo-wrap" style="display: none;" title="Aktivní série přesných úderů">
+              <span class="stat-label-inline">Série</span>
               <span id="player-hud-combo">0×</span>
             </div>
 
-            <!-- Tempo Multiplier -->
             <div class="player-ctrl-group tempo-group">
-              <span class="ctrl-label">Tempo:</span>
+              <span class="ctrl-label">Tempo</span>
               <div class="tempo-btn-group" id="player-tempo-buttons">
                 <button type="button" class="btn btn-sm btn-ghost tempo-btn" data-tempo="0.5" onclick="App.setPlayerTempo(0.5, this)">0.5×</button>
                 <button type="button" class="btn btn-sm btn-ghost tempo-btn" data-tempo="0.75" onclick="App.setPlayerTempo(0.75, this)">0.75×</button>
@@ -402,46 +469,38 @@
             </div>
 
             <!-- Live Guitar Microphone Toggle (Phase 3) -->
-            <button type="button" class="btn btn-sm btn-ghost player-mic-toggle" id="player-mic-toggle" onclick="App.togglePlayerMic()" title="Zapnout/Vypnout živý odposlech kytary přes mikrofon">
+            <button type="button" class="btn btn-sm btn-ghost player-mic-toggle" id="player-mic-toggle" onclick="App.togglePlayerMic()" title="Zapnout nebo vypnout živý odposlech kytary přes mikrofon">
               <span class="player-mic-dot"></span> <span id="player-mic-label">Mikrofon: Vypnuto</span>
             </button>
 
-            <!-- Metronome Sound Toggle -->
-            <button type="button" class="btn btn-sm btn-ghost" id="player-metro-toggle" onclick="App.togglePlayerMetronome()" title="Zapnout/Vypnout metronom">
-              ⏱️ <span id="player-metro-label">Metronom</span>
+            <button type="button" class="btn btn-sm btn-ghost" id="player-metro-toggle" onclick="App.togglePlayerMetronome()" title="Zapnout nebo vypnout metronom">
+              <span id="player-metro-label">Metronom</span>
             </button>
 
-            <!-- Sound Mute Toggle -->
-            <button type="button" class="btn btn-sm btn-ghost" id="player-audio-toggle" onclick="App.togglePlayerAudio()" title="Zapnout/Vypnout zvuk syntezátoru">
-              🔊 <span id="player-audio-label">Zvuk</span>
+            <button type="button" class="btn btn-sm btn-ghost" id="player-audio-toggle" onclick="App.togglePlayerAudio()" title="Zapnout nebo vypnout syntezátor">
+              <span id="player-audio-label">Zvuk</span>
             </button>
 
-            <!-- Fullscreen Toggle -->
-            <button type="button" class="btn btn-sm btn-ghost" id="player-fs-toggle" onclick="App.togglePlayerFullscreen()" title="Režim celé obrazovky">
-              ⛶ <span id="player-fs-label">Celé</span>
+            <button type="button" class="btn btn-sm btn-ghost" id="player-fs-toggle" onclick="App.togglePlayerFullscreen()" title="Celá obrazovka">
+              <span id="player-fs-label">Celá obrazovka</span>
             </button>
 
-            <!-- Close Button -->
-            <button type="button" class="btn btn-ghost btn-close-player" onclick="App.closeSongPlayer()" title="Zavřít herní dráhu (Esc)">
+            <button type="button" class="btn btn-ghost btn-close-player" onclick="App.closeSongPlayer()" title="Zavřít herní dráhu (Esc)" aria-label="Zavřít herní dráhu">
               ✕
             </button>
           </div>
         </div>
 
-        <!-- Canvas Highway Container (Clean, focused 100% on guitar playing) -->
-        <div class="song-player-stage" id="song-player-stage">
-          <!-- Injected dynamically by SongPlayer.initCanvas -->
-        </div>
+        <div class="song-player-stage" id="song-player-stage"></div>
 
-        <!-- Bottom Controls & Key Legend -->
         <div class="song-player-footer">
           <div class="player-keys-legend" id="player-keys-legend">
-            <span class="key-pill"><kbd>Mezerník</kbd> Úder (strum)</span>
-            <span class="key-pill"><kbd>↓ / J</kbd> Úder dolů</span>
-            <span class="key-pill"><kbd>↑ / K</kbd> Úder nahoru</span>
+            <span class="key-pill"><kbd>Mezerník</kbd> Úder</span>
+            <span class="key-pill"><kbd>↓ / J</kbd> Dolů</span>
+            <span class="key-pill"><kbd>↑ / K</kbd> Nahoru</span>
             <span class="key-pill"><kbd>1</kbd>–<kbd>6</kbd> Struny</span>
             <span class="key-pill"><kbd>P</kbd> Pauza</span>
-            <span class="key-pill"><kbd>Esc</kbd> Konec</span>
+            <span class="key-pill"><kbd>Esc</kbd> Zavřít</span>
           </div>
 
           <!-- Live Mic Telemetry & Calibration Bar (visible when mic is active) -->
@@ -467,24 +526,28 @@
 
           <div class="player-actions">
             <button type="button" class="btn btn-secondary btn-sm" onclick="App.restartSongPlayer()">
-              🔄 Od začátku
+              Od začátku
             </button>
             <button type="button" class="btn btn-primary btn-sm" id="player-pause-btn" onclick="App.togglePlayerPause()">
-              ⏸ Pozastavit
+              Pozastavit
             </button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="App.closeSongPlayer()">
               Ukončit
             </button>
           </div>
         </div>
-        <!-- Results Screen Overlay (Shown on song finish) -->
+
+        <!-- Results Screen Overlay -->
         <div id="player-results-overlay" class="player-results-overlay" style="display: none;">
           <div class="player-results-card">
-            <div class="results-trophy" id="results-trophy">🏆</div>
-            <h2 id="results-title">Skladba dokončena!</h2>
-            <div id="results-song-name" class="results-song-name">Název skladby</div>
+            <div class="results-top-row">
+              <div class="results-trophy" id="results-trophy">I</div>
+              <div>
+                <h2 id="results-title">Skladba dokončena</h2>
+                <div id="results-song-name" class="results-song-name">Název skladby</div>
+              </div>
+            </div>
 
-            <!-- Accuracy Gauge (Kruhový ukazatel přesnosti) -->
             <div class="results-accuracy-gauge-wrap">
               <div class="accuracy-circle-container">
                 <svg class="accuracy-circle-svg" viewBox="0 0 140 140">
@@ -493,20 +556,20 @@
                 </svg>
                 <div class="accuracy-circle-content">
                   <span class="accuracy-percent-val" id="results-accuracy-gauge-pct">0%</span>
-                  <span class="accuracy-percent-label">PŘESNOST</span>
+                  <span class="accuracy-percent-label">Přesnost</span>
                 </div>
               </div>
               <div class="accuracy-verdict-box">
-                <div class="accuracy-stars" id="results-stars">⭐⭐⭐</div>
-                <div class="accuracy-grade-title" id="results-grade-title">Mistrovský výkon!</div>
-                <p class="accuracy-grade-subtitle" id="results-grade-desc">Skvěle zvládnutý rytmus i akordové přechody.</p>
+                <div class="accuracy-stars" id="results-stars">★★★</div>
+                <div class="accuracy-grade-title" id="results-grade-title">Výborně</div>
+                <p class="accuracy-grade-subtitle" id="results-grade-desc">Stabilní rytmus i čisté přechody mezi akordy.</p>
               </div>
             </div>
 
             <div class="results-stats-grid">
               <div class="results-stat-box">
                 <div class="stat-num" id="results-score">0</div>
-                <div class="stat-label">Dosažené skóre</div>
+                <div class="stat-label">Skóre</div>
               </div>
               <div class="results-stat-box">
                 <div class="stat-num" id="results-accuracy">0 %</div>
@@ -514,7 +577,7 @@
               </div>
               <div class="results-stat-box">
                 <div class="stat-num" id="results-combo">0×</div>
-                <div class="stat-label">Max Combo</div>
+                <div class="stat-label">Nejdelší série</div>
               </div>
               <div class="results-stat-box highlight">
                 <div class="stat-num" id="results-xp">+0 XP</div>
@@ -522,50 +585,39 @@
               </div>
             </div>
 
-            <div class="results-breakdown" id="results-breakdown">
-              <!-- Perfect, Good, Miss counts -->
-            </div>
+            <div class="results-breakdown" id="results-breakdown"></div>
 
-            <!-- What went well vs What didn't (Co ti šlo a nešlo) -->
             <div class="results-analysis-section">
-              <h3 class="analysis-section-title">📊 Rozbor kytarového výkonu</h3>
+              <h3 class="analysis-section-title">Rozbor výkonu</h3>
               <div class="analysis-grid">
-                <!-- What went well -->
                 <div class="analysis-card success-card">
                   <div class="analysis-card-header">
-                    <span class="analysis-icon">🟢</span>
-                    <span class="analysis-title">Co ti šlo skvěle</span>
+                    <span class="analysis-dot dot-ok" aria-hidden="true"></span>
+                    <span class="analysis-title">Silné stránky</span>
                   </div>
-                  <ul class="analysis-list" id="results-strengths-list">
-                    <!-- Dynamic strengths -->
-                  </ul>
+                  <ul class="analysis-list" id="results-strengths-list"></ul>
                 </div>
 
-                <!-- What needs work / didn't go well -->
                 <div class="analysis-card warning-card">
                   <div class="analysis-card-header">
-                    <span class="analysis-icon">🟠</span>
-                    <span class="analysis-title">Kde ještě zapracovat</span>
+                    <span class="analysis-dot dot-warn" aria-hidden="true"></span>
+                    <span class="analysis-title">K procvičení</span>
                   </div>
-                  <ul class="analysis-list" id="results-weaknesses-list">
-                    <!-- Dynamic weaknesses / advice -->
-                  </ul>
+                  <ul class="analysis-list" id="results-weaknesses-list"></ul>
                 </div>
               </div>
             </div>
 
-
-
             <div id="results-mistakes-alert" style="display: none;"></div>
             <div class="results-actions">
               <button type="button" class="btn btn-secondary" onclick="App.restartSongPlayer()">
-                🔄 Zahrát znovu
+                Zahrát znovu
               </button>
               <button type="button" class="btn btn-primary" id="results-practice-btn" onclick="App.practiceSongWeaknesses()">
-                🎯 Procvičit problémové akordy
+                Procvičit problémové akordy
               </button>
               <button type="button" class="btn btn-ghost" onclick="App.closeSongPlayer()">
-                🏠 Zpět do akademie
+                Zpět do školy
               </button>
             </div>
           </div>
@@ -581,9 +633,8 @@
 
       <header class="story-hud">
         <div class="story-brand">
-          <span class="story-brand-icon" aria-hidden="true">🎸</span>
           <span class="story-brand-name">Melodrio</span>
-          <span class="story-brand-label">Příběh</span>
+          <span class="story-brand-label">Prolog</span>
         </div>
         <span class="story-counter" id="story-counter">1 / 10</span>
       </header>
@@ -622,7 +673,7 @@
 
     <!-- TOAST CONTAINER -->
     <div id="toast-container" aria-live="polite"></div>
-    
+
     <!-- MODAL OVERLAY -->
     <div id="modal-overlay" class="modal-overlay" role="dialog" aria-modal="true">
       <div class="modal" id="modal">
@@ -634,10 +685,11 @@
   </div>
 
   <!-- JS Modules (order matters!) -->
+  <script src="js/icons.js"></script>
   <script src="js/sounds.js?v=20261124-god4"></script>
-  <script src="js/ui.js?v=20261124-god4"></script>
-  <script src="js/progress.js"></script>
-  <script src="js/auth.js?v=20261124-god4"></script>
+  <script src="js/ui.js?v=20261209-ed1"></script>
+  <script src="js/progress.js?v=20261209-ed1"></script>
+  <script src="js/auth.js?v=20261209-ed1"></script>
   <script src="js/lessons_stage1.js"></script>
   <script src="js/lessons_stage2.js"></script>
   <script src="js/lessons_stage3.js"></script>
@@ -645,14 +697,14 @@
   <script src="js/lessons_stage5.js"></script>
   <script src="js/lessons_stage6.js"></script>
   <script src="js/lessons_data.js"></script>
-  <script src="js/lessons.js"></script>
+  <script src="js/lessons.js?v=20261209-ed1"></script>
   <script src="js/audio_synth.js"></script>
   <script src="js/audio_engine.js"></script>
-  <script src="js/song_player.js"></script>
-  <script src="js/practice.js"></script>
-  <script src="js/tuner.js"></script>
+  <script src="js/song_player.js?v=20261209-ed1"></script>
+  <script src="js/practice.js?v=20261209-ed1"></script>
+  <script src="js/tuner.js?v=20261209-ed1"></script>
   <script src="js/pixel_story.js"></script>
   <script src="js/story.js"></script>
-  <script src="js/app.js?v=20261124-god4"></script>
+  <script src="js/app.js?v=20261209-ed1"></script>
 </body>
 </html>

@@ -380,15 +380,10 @@ const SongPlayer = (() => {
 
     const g = _ctxDraw;
 
-    // 1. Fullscreen Background Gradient
-    const bgGrad = g.createRadialGradient(w * 0.5, h * 0.5, 50, w * 0.5, h * 0.5, w * 0.85);
-    bgGrad.addColorStop(0, '#0F172A');
-    bgGrad.addColorStop(0.65, '#0A0F1D');
-    bgGrad.addColorStop(1, '#050811');
-    g.fillStyle = bgGrad;
+    // 1. Matte Acoustic Stage Ground (zero radial neon gradient)
+    g.fillStyle = '#151412';
     g.fillRect(0, 0, w, h);
 
-    // Layout Geometry (Generous full-screen spacing with clean vertical zones)
     const hitLineX = Math.round(w * HIT_LINE_X_PERCENT);
     const topMargin = Math.max(80, Math.round(h * 0.14));
     const bottomMargin = Math.max(40, Math.round(h * 0.07));
@@ -396,17 +391,13 @@ const SongPlayer = (() => {
     const stringAreaBottom = h - bottomMargin - 15;
     const stringSpacing = (stringAreaBottom - stringAreaTop) / 5;
 
-    // 2. Nut / Headstock Zone (Left of hit line)
-    const nutGrad = g.createLinearGradient(0, 0, hitLineX, 0);
-    nutGrad.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
-    nutGrad.addColorStop(0.9, 'rgba(15, 23, 42, 0.7)');
-    nutGrad.addColorStop(1, 'rgba(30, 41, 59, 0.85)');
-    g.fillStyle = nutGrad;
+    // 2. Headstock Zone
+    g.fillStyle = '#1E1C19';
     g.fillRect(0, stringAreaTop - 25, hitLineX, stringAreaBottom - stringAreaTop + 50);
 
     // Guitar Nut Bar
-    g.fillStyle = '#475569';
-    g.fillRect(hitLineX - 6, stringAreaTop - 25, 6, stringAreaBottom - stringAreaTop + 50);
+    g.fillStyle = '#B8AE9A';
+    g.fillRect(hitLineX - 5, stringAreaTop - 25, 5, stringAreaBottom - stringAreaTop + 50);
 
     // 3. Moving Rhythm Grid & Beat Lines
     // Fixed physical beat spacing so chords NEVER overlap, regardless of tempo or BPM!
@@ -501,17 +492,9 @@ const SongPlayer = (() => {
       g.fillText(s.name, badgeX, y);
     }
 
-    // 5. Target / Hit Line (Neon Laser Bar)
-    const laserGlow = g.createLinearGradient(hitLineX - 30, 0, hitLineX + 30, 0);
-    laserGlow.addColorStop(0, 'rgba(99, 102, 241, 0)');
-    laserGlow.addColorStop(0.5, 'rgba(99, 102, 241, 0.35)');
-    laserGlow.addColorStop(1, 'rgba(99, 102, 241, 0)');
-    g.fillStyle = laserGlow;
-    g.fillRect(hitLineX - 30, stringAreaTop - 25, 60, stringAreaBottom - stringAreaTop + 50);
-
-    // Laser Line Center
-    g.strokeStyle = '#FFFFFF';
-    g.lineWidth = 3;
+    // 5. Target / Hit Line (Crisp Vermilion Architectural Rule — zero purple laser glow)
+    g.strokeStyle = '#C83E2B';
+    g.lineWidth = 2.5;
     g.beginPath();
     g.moveTo(hitLineX, stringAreaTop - 25);
     g.lineTo(hitLineX, stringAreaBottom + 25);
@@ -521,20 +504,18 @@ const SongPlayer = (() => {
     for (let i = 0; i < 6; i++) {
       const y = snap(stringAreaTop + i * stringSpacing);
 
-      g.fillStyle = '#0B1120';
+      g.fillStyle = '#151412';
       g.beginPath();
-      g.arc(hitLineX, y, 12, 0, Math.PI * 2);
+      g.arc(hitLineX, y, 11, 0, Math.PI * 2);
       g.fill();
 
-      g.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-      g.lineWidth = 2;
+      g.strokeStyle = '#DDD6C6';
+      g.lineWidth = 1.6;
       g.beginPath();
-      g.arc(hitLineX, y, 12, 0, Math.PI * 2);
+      g.arc(hitLineX, y, 11, 0, Math.PI * 2);
       g.stroke();
     }
 
-    // 5b. Consolidated Focal Target Cue directly above the laser line:
-    // Finds upcoming or active chord so user only needs to look at the hit line!
     let activeTarget = null;
     for (const note of _noteTrack) {
       if (!note.hit && note.time >= _songTime - 0.25 && note.time <= _songTime + 2.5) {
@@ -543,21 +524,20 @@ const SongPlayer = (() => {
       }
     }
 
-    // Floating focal target indicator above oncoming chords
     const cueY = Math.max(22, Math.round(stringAreaTop - 85));
     if (activeTarget) {
       const isHitNow = Math.abs(activeTarget.time - _songTime) <= GOOD_WINDOW;
       const isDown = (activeTarget.direction === 'down');
-      const cueColor = isHitNow ? '#FBBF24' : (isDown ? '#10B981' : '#38BDF8');
+      const cueColor = isHitNow ? '#C83E2B' : (isDown ? '#1E6F4E' : '#DDD6C6');
       const arrowIcon = isDown ? '↓' : '↑';
-      const label = isHitNow ? '🎯 TEĎ: ' : '🎯 PŘÍŠTÍ: ';
+      const label = isHitNow ? 'TEĎ: ' : 'PŘÍŠTÍ: ';
       const chordText = activeTarget.chord;
 
-      g.font = 'bold 13px "Segoe UI", sans-serif';
+      g.font = '600 12px "IBM Plex Mono", monospace';
       const labelW = g.measureText(label).width;
-      g.font = '900 15px "Segoe UI", sans-serif';
+      g.font = '700 15px "IBM Plex Sans", sans-serif';
       const chordW = g.measureText(chordText + ' ').width;
-      g.font = '900 20px "Segoe UI", sans-serif';
+      g.font = '700 18px "IBM Plex Mono", monospace';
       const arrowW = g.measureText(arrowIcon).width;
 
       const totalContentW = labelW + chordW + arrowW;
@@ -565,13 +545,13 @@ const SongPlayer = (() => {
       const boxH = 30;
       const boxX = Math.round(hitLineX - boxW / 2);
 
-      g.fillStyle = 'rgba(15, 23, 42, 0.95)';
-      roundRect(g, boxX, cueY - 15, boxW, boxH, 8);
+      g.fillStyle = '#1E1C19';
+      roundRect(g, boxX, cueY - 15, boxW, boxH, 2);
       g.fill();
 
       g.strokeStyle = cueColor;
-      g.lineWidth = isHitNow ? 2.5 : 1.5;
-      roundRect(g, boxX, cueY - 15, boxW, boxH, 8);
+      g.lineWidth = isHitNow ? 2 : 1.2;
+      roundRect(g, boxX, cueY - 15, boxW, boxH, 2);
       g.stroke();
 
       // Render text parts
@@ -665,54 +645,52 @@ const SongPlayer = (() => {
 
   function drawLiveMicOverlay(g, w, h, hitLineX) {
     const now = performance.now();
-    const boxW = 210;
+    const boxW = 214;
     const boxH = 44;
     const boxX = 16;
     const boxY = h - boxH - 14;
 
     g.save();
-    g.fillStyle = 'rgba(15, 23, 42, 0.90)';
-    roundRect(g, boxX, boxY, boxW, boxH, 10);
+    g.fillStyle = '#1E1814';
+    roundRect(g, boxX, boxY, boxW, boxH, 6);
     g.fill();
 
-    g.strokeStyle = 'rgba(102, 255, 92, 0.55)';
-    g.lineWidth = 1.5;
-    roundRect(g, boxX, boxY, boxW, boxH, 10);
+    g.strokeStyle = '#2E8B57';
+    g.lineWidth = 2;
+    roundRect(g, boxX, boxY, boxW, boxH, 6);
     g.stroke();
 
-    // Pulsing green mic dot
-    g.fillStyle = '#66FF5C';
+    // Active green mic dot
+    g.fillStyle = '#6ED49B';
     g.beginPath();
     g.arc(boxX + 16, boxY + 16, 4.5, 0, Math.PI * 2);
     g.fill();
 
-    // Live heard chord / note
     const heard = _liveMicState.heardChord || _liveMicState.heardNote || 'Poslouchám…';
     const hasDir = _liveMicState.lastDir && (now - _liveMicState.lastDirAt < 1200);
     const dirArrow = hasDir ? (_liveMicState.lastDir === 'down' ? ' ↓' : (_liveMicState.lastDir === 'up' ? ' ↑' : '')) : '';
 
-    g.fillStyle = '#94A3B8';
-    g.font = '700 11px "Segoe UI", sans-serif';
+    g.fillStyle = '#AD9A80';
+    g.font = '700 11px "JetBrains Mono", monospace';
     g.textAlign = 'left';
     g.textBaseline = 'middle';
     g.fillText('SLYŠÍM:', boxX + 27, boxY + 16);
 
-    g.fillStyle = _liveMicState.heardChord ? '#66FF5C' : '#E2E8F0';
-    g.font = '900 14px "Segoe UI", sans-serif';
-    g.fillText(heard + dirArrow, boxX + 78, boxY + 16);
+    g.fillStyle = _liveMicState.heardChord ? '#6ED49B' : '#F7EFE0';
+    g.font = '800 13px "JetBrains Mono", monospace';
+    g.fillText(heard + dirArrow, boxX + 82, boxY + 16);
 
-    // Input signal meter bar
     const meterX = boxX + 12;
     const meterY = boxY + 31;
     const meterW = boxW - 24;
     const meterH = 5;
-    g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    g.fillStyle = '#3B3026';
     roundRect(g, meterX, meterY, meterW, meterH, 3);
     g.fill();
 
     const lvl = Math.max(0, Math.min(1, Math.pow((_liveMicState.rms || 0) * 10, 0.72)));
     if (lvl > 0.02) {
-      g.fillStyle = lvl > 0.75 ? '#F59E0B' : '#10B981';
+      g.fillStyle = lvl > 0.75 ? '#E5A932' : '#2E8B57';
       roundRect(g, meterX, meterY, Math.max(4, meterW * lvl), meterH, 3);
       g.fill();
     }

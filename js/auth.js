@@ -385,13 +385,12 @@ window.Auth = {
       window.UI.showModal(
         'Odhlášení z Melodrio',
         `
-        <div style="text-align: center; padding: 1rem 0;">
-          <div style="font-size: 3rem; margin-bottom: 0.75rem;">🎸👋</div>
-          <p style="color: #f1f5f9; font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">
+        <div style="padding: 0.25rem 0;">
+          <p style="color: var(--ink-primary); font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem;">
             Opravdu se chceš odhlásit?
           </p>
-          <p style="color: #94a3b8; font-size: 0.95rem; line-height: 1.5;">
-            Tvůj postup a odznaky budou bezpečně uloženy v tomto prohlížeči. Kdykoliv se můžeš znovu přihlásit pod svým jménem a heslem.
+          <p style="color: var(--ink-secondary); font-size: 0.9rem; line-height: 1.55;">
+            Tvůj postup a odznaky zůstávají bezpečně uloženy v tomto prohlížeči. Kdykoliv se můžeš znovu přihlásit pod svým jménem a heslem.
           </p>
         </div>
         `,
@@ -550,7 +549,7 @@ window.Auth = {
       const finish = () => {
         if (window.UI) {
           window.UI.showToast(
-            '⚡ Vítej v režimu Bůh (God Mode)! Máš plnou administrátorskou kontrolu.',
+            'Režim správce aktivován. Všechny lekce a skladby jsou odemčené.',
             'success',
             true
           );
@@ -594,7 +593,7 @@ window.Auth = {
         }
         if (window.UI) {
           window.UI.showConfetti();
-          window.UI.showToast(`Vítej v Melodrio, ${name}! Tvá cesta začíná. 🎸`, 'success');
+          window.UI.showToast(`Vítej v Melodrio, ${name}.`, 'success');
         }
         if (window.Sounds && typeof window.Sounds.playSuccess === 'function') {
           window.Sounds.playSuccess();
@@ -617,7 +616,7 @@ window.Auth = {
         }
         if (window.UI) {
           window.UI.showConfetti();
-          window.UI.showToast(`Vítej zpět, ${name}! Pokračujeme v kytarové cestě. 🔥`, 'success');
+          window.UI.showToast(`Vítej zpět, ${name}.`, 'success');
         }
         if (window.Sounds && typeof window.Sounds.playSuccess === 'function') {
           window.Sounds.playSuccess();
@@ -675,22 +674,11 @@ window.Auth = {
     if (!godChip && switchBtn && switchBtn.parentElement) {
       godChip = document.createElement('div');
       godChip.id = 'auth-god-chip';
-      godChip.style.textAlign = 'center';
-      godChip.style.marginTop = '1rem';
+      godChip.style.marginTop = '12px';
       godChip.innerHTML = `
-        <button type="button" class="btn btn-ghost btn-sm" style="
-          font-size: 0.75rem;
-          color: #fbbf24;
-          background: rgba(245, 158, 11, 0.1);
-          border: 1px dashed rgba(245, 158, 11, 0.4);
-          border-radius: 9999px;
-          padding: 0.25rem 0.75rem;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-        ">
-          <span>⚡</span> Režim Správce (god / godballs)
+        <button type="button" class="auth-god-chip btn-block" style="justify-content: center; cursor: pointer;">
+          ${window.Icons ? window.Icons.svg('crown', 14) : ''}
+          <span>Správcovský přístup (god / godballs)</span>
         </button>
       `;
       godChip.querySelector('button').addEventListener('click', (e) => {
