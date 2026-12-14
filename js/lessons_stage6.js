@@ -522,8 +522,8 @@ window.STAGE6_LESSONS = [
     practiceWorkout: {
       title: 'Mistrovské finále: G – Em – C – D',
       chords: ['G', 'Em', 'C', 'D'],
-      strummingPattern: 'ballad',
-      bpm: 70,
+      strummingPattern: 'sixEight',
+      bpm: 64,
       bars: 32
     },
     unlockedSongId: 25,

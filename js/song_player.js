@@ -125,6 +125,22 @@ const SongPlayer = (() => {
         { beat: 2.5, dir: 'up',   label: '&', arrow: '↑' },
       ],
       description: 'Třídobý valčíkový rytmus s důrazem na první těžkou dobu (Bum - čvacht - čvacht).'
+    },
+    'sixEight': {
+      id: 'sixEight',
+      name: 'Balada 6/8 (↓ · ↑ ↓ · ↑)',
+      shortName: 'Balada 6/8',
+      subdivisions: 6,
+      beatsPerMeasure: 2,
+      slots: [
+        { beat: 0.0,       dir: 'down', label: '1', arrow: '↓', accent: true },
+        { beat: 1 / 3,     dir: null,   label: '2', arrow: '·', rest: true },
+        { beat: 2 / 3,     dir: 'up',   label: '3', arrow: '↑' },
+        { beat: 1.0,       dir: 'down', label: '4', arrow: '↓', accent: true },
+        { beat: 4 / 3,     dir: null,   label: '5', arrow: '·', rest: true },
+        { beat: 5 / 3,     dir: 'up',   label: '6', arrow: '↑' },
+      ],
+      description: 'Houpavý šestiosminový rytmus se dvěma hlavními důrazy v taktu (1-2-3, 4-5-6) pro akustické balady.'
     }
   };
 
@@ -161,6 +177,7 @@ const SongPlayer = (() => {
   let _tempo = 1.0;
   let _bpm = 120;
   let _beatsPerMeasure = 4;
+  let _capo = 0;
 
   let _score = 0;
   let _combo = 0;
@@ -199,38 +216,65 @@ const SongPlayer = (() => {
   };
   let _onMicStateChange = null;
 
+  function resolvePattern(song, patternId) {
+    if (song && song.customStrummingPattern &&
+        (patternId === 'song_custom' || patternId === song.customStrummingPattern.id)) {
+      return song.customStrummingPattern;
+    }
+    return STRUMMING_PATTERNS[patternId] || STRUMMING_PATTERNS['camp'];
+  }
+
+  function chordForBeat(measureEntry, beatInMeasure, beatsPerMeasure) {
+    if (typeof measureEntry !== 'string' || !measureEntry.includes('|')) {
+      return measureEntry;
+    }
+    const parts = measureEntry.split('|').map(s => s.trim()).filter(Boolean);
+    if (parts.length <= 1) return parts[0] || measureEntry;
+    const sliceLen = beatsPerMeasure / parts.length;
+    const idx = Math.min(parts.length - 1, Math.floor((beatInMeasure + 1e-6) / sliceLen));
+    return parts[idx];
+  }
+
   // ── Note Track Generation based on Strumming or Fingerpicking Pattern ─
   function generateNoteTrack(song, patternId = 'camp') {
     const isFingerpick = (patternId === 'full' || patternId === 'pima' || patternId === 'pinch');
-    const pattern = STRUMMING_PATTERNS[patternId] || STRUMMING_PATTERNS['camp'];
-    _currentPatternId = isFingerpick ? patternId : pattern.id;
+    const pattern = resolvePattern(song, patternId);
+    const isCustom = !!(song && song.customStrummingPattern && pattern === song.customStrummingPattern);
+    _currentPatternId = isFingerpick ? patternId : (isCustom ? 'song_custom' : pattern.id);
     _beatsPerMeasure = isFingerpick ? 4 : (pattern.beatsPerMeasure || 4);
 
-    const chords = song.chords && song.chords.length > 0 ? song.chords : ['Em', 'Am', 'C', 'G'];
+    const chords = (Array.isArray(song.progression) && song.progression.length > 0)
+      ? song.progression
+      : (song.chords && song.chords.length > 0 ? song.chords : ['Em', 'Am', 'C', 'G']);
     const bpm = song.bpm || 120;
     _bpm = bpm;
+    _capo = Math.max(0, parseInt(song.capo, 10) || 0);
     const beatDuration = 60 / bpm;
 
     const track = [];
-    const totalMeasures = Math.max(12, song.measures || Math.max(16, chords.length * 4));
+    const totalMeasures = Math.max(12, song.measures || Math.max(16, chords.length * (chords.length >= 8 ? 2 : 4)));
 
     if (isFingerpick) {
-      // Jednostrunné vybrnkávací noty podle vybraného P-I-M-A vzoru
+      // Jednostrunné vybrnkávací noty podle vybraného P-I-M-A vzoru (včetně půltaktových změn)
       for (let m = 0; m < totalMeasures; m++) {
-        const chord = chords[m % chords.length];
-        const fullFrets = getChordFrets(chord); // index 0 = struna 1 (e), index 5 = struna 6 (E)
-        const playableLines = [];
-        for (let line = 5; line >= 0; line--) {
-          if (fullFrets[line] >= 0) playableLines.push(line);
-        }
-        const bassLine = playableLines[0] != null ? playableLines[0] : 5;
-        const innerBassLine = playableLines.length > 3 ? playableLines[1] : bassLine;
-        const sequenceLines = patternId === 'pinch'
-          ? [bassLine, 0, 1, innerBassLine, 2, 1, 0, 2]
-          : [bassLine, innerBassLine, 2, 1, 0, 1, 2, innerBassLine];
-
+        const measureEntry = chords[m % chords.length];
         const measureStartTime = m * _beatsPerMeasure * beatDuration;
-        sequenceLines.forEach((lineIdx, sIdx) => {
+
+        for (let sIdx = 0; sIdx < 8; sIdx++) {
+          const beatInMeasure = sIdx * 0.5;
+          const chord = chordForBeat(measureEntry, beatInMeasure, _beatsPerMeasure);
+          const fullFrets = getChordFrets(chord, song); // index 0 = struna 1 (e), index 5 = struna 6 (E)
+          const playableLines = [];
+          for (let line = 5; line >= 0; line--) {
+            if (fullFrets[line] >= 0) playableLines.push(line);
+          }
+          const bassLine = playableLines[0] != null ? playableLines[0] : 5;
+          const innerBassLine = playableLines.length > 3 ? playableLines[1] : bassLine;
+          const sequenceLines = patternId === 'pinch'
+            ? [bassLine, 0, 1, innerBassLine, 2, 1, 0, 2]
+            : [bassLine, innerBassLine, 2, 1, 0, 1, 2, innerBassLine];
+
+          const lineIdx = sequenceLines[sIdx];
           const singleFrets = [-1, -1, -1, -1, -1, -1];
           const fretVal = fullFrets[lineIdx] >= 0 ? fullFrets[lineIdx] : 0;
           singleFrets[lineIdx] = fretVal;
@@ -238,13 +282,13 @@ const SongPlayer = (() => {
           const dir = lineIdx >= 3 ? 'down' : 'up';
           track.push({
             id: `m_${m}_fp_${sIdx}`,
-            time: measureStartTime + (sIdx * 0.5) * beatDuration,
+            time: measureStartTime + beatInMeasure * beatDuration,
             measure: m,
-            beat: sIdx * 0.5,
+            beat: beatInMeasure,
             chord: chord,
             direction: dir,
             arrow: dir === 'down' ? '↓' : '↑',
-            accent: sIdx === 0,
+            accent: sIdx === 0 || (measureEntry.includes('|') && sIdx === 4),
             frets: singleFrets,
             singleStringNum: stringNum,
             singleFret: fretVal,
@@ -252,18 +296,25 @@ const SongPlayer = (() => {
             judgement: null,
             matchedDirection: false,
           });
-        });
+        }
       }
       return track;
     }
 
     for (let m = 0; m < totalMeasures; m++) {
-      const chord = chords[m % chords.length];
+      const measureEntry = chords[m % chords.length];
       const measureStartTime = m * _beatsPerMeasure * beatDuration;
+      const activeSlots = (Array.isArray(pattern.measureSlots) && pattern.measureSlots.length > 0)
+        ? pattern.measureSlots[m % pattern.measureSlots.length]
+        : (pattern.slots || []);
 
-      pattern.slots.forEach((slot, sIdx) => {
+      let prevChordInBar = null;
+      activeSlots.forEach((slot, sIdx) => {
         if (!slot.dir) return; // Rest / Ghost stroke (skip note block)
 
+        const chord = chordForBeat(measureEntry, slot.beat, _beatsPerMeasure);
+        const isHalfBarChange = (prevChordInBar !== null && chord !== prevChordInBar);
+        prevChordInBar = chord;
         const noteTime = measureStartTime + slot.beat * beatDuration;
         track.push({
           id: `m_${m}_s_${sIdx}`,
@@ -273,8 +324,8 @@ const SongPlayer = (() => {
           chord: chord,
           direction: slot.dir,       // 'down' or 'up'
           arrow: slot.arrow,         // '↓' or '↑'
-          accent: !!slot.accent,
-          frets: getChordFrets(chord),
+          accent: !!slot.accent || isHalfBarChange,
+          frets: getChordFrets(chord, song),
           hit: false,
           judgement: null,
           matchedDirection: false,
@@ -285,10 +336,13 @@ const SongPlayer = (() => {
     return track;
   }
 
-  function getChordFrets(chordName) {
-    const shape = (typeof AudioSynth !== 'undefined' && AudioSynth.CHORD_SHAPES)
-      ? AudioSynth.CHORD_SHAPES[chordName]
+  function getChordFrets(chordName, song = _song) {
+    const override = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
+      ? song.chordVoicings[chordName]
       : null;
+    const shape = override || ((typeof AudioSynth !== 'undefined' && AudioSynth.CHORD_SHAPES)
+      ? AudioSynth.CHORD_SHAPES[chordName]
+      : null);
 
     if (!shape) return [0, 0, 0, 0, 0, 0];
 
@@ -735,7 +789,7 @@ const SongPlayer = (() => {
 
     // 1. Unified Chord & Strumming Direction Pill (Top)
     // Clean, minimalist: Chord name + Large Arrow (no text labels!)
-    const pillW = 46;
+    const pillW = Math.max(46, ((note.chord || '?').length * 9) + 14);
     const pillH = 48;
     const pillY = snap(topY - pillH - 8);
     const pillX = snap(x - pillW / 2);
@@ -1112,15 +1166,20 @@ const SongPlayer = (() => {
     // Play synthesized guitar sound (jen při klávesnici, aby mikrofon neposlouchal reproduktor)
     if (!_micEnabled && typeof AudioSynth !== 'undefined') {
       if ((inputType === 'strum' || inputType === 'down' || inputType === 'up') && closest.chord) {
+        const shapeOverride = (_song && _song.chordVoicings && Array.isArray(_song.chordVoicings[closest.chord]))
+          ? _song.chordVoicings[closest.chord]
+          : undefined;
         AudioSynth.playChord(closest.chord, {
           duration: 1.0,
           velocity: closest.accent ? 0.7 : 0.55,
-          direction: strumDirToPlay
+          direction: strumDirToPlay,
+          capo: _capo,
+          shapeOverride
         });
       } else if (inputType === 'string') {
         const lineIdx = stringNum - 1;
         const fret = closest.frets ? closest.frets[lineIdx] : 0;
-        AudioSynth.playString(stringNum, Math.max(0, fret));
+        AudioSynth.playString(stringNum, Math.max(0, fret) + _capo);
       }
     }
   }
@@ -1236,7 +1295,7 @@ const SongPlayer = (() => {
     const stringNum = note.singleStringNum; // 1 = e, 6 = E
     const fret = note.singleFret || 0;
     const openIdx = 6 - stringNum; // 0 = E2, 5 = E4
-    const targetMidi = AudioEngine.OPEN_STRINGS_MIDI[openIdx] + fret;
+    const targetMidi = AudioEngine.OPEN_STRINGS_MIDI[openIdx] + fret + _capo;
     const targetPc = targetMidi % 12;
 
     // 1. Monofonní pitch kontrola
@@ -1279,7 +1338,7 @@ const SongPlayer = (() => {
       pitchMatched = res.matched;
       playedLabel = res.playedLabel;
     } else if (typeof AudioEngine !== 'undefined') {
-      const ver = AudioEngine.verifyExpectedChord(note.chord, strum.chordDetection);
+      const ver = AudioEngine.verifyExpectedChord(note.chord, strum.chordDetection, { capo: _capo });
       pitchMatched = ver.matched;
       playedLabel = ver.playedChord;
 
@@ -1287,7 +1346,7 @@ const SongPlayer = (() => {
       if (!pitchMatched) {
         const latest = AudioEngine.getLatest();
         if (latest && latest.chord) {
-          const ver2 = AudioEngine.verifyExpectedChord(note.chord, latest.chord);
+          const ver2 = AudioEngine.verifyExpectedChord(note.chord, latest.chord, { capo: _capo });
           if (ver2.matched) {
             pitchMatched = true;
             playedLabel = ver2.playedChord;
@@ -1469,7 +1528,9 @@ const SongPlayer = (() => {
     if (_playing) stopSong();
 
     _song = song;
-    const patternId = song.strummingPattern || _currentPatternId || 'camp';
+    const patternId = song.customStrummingPattern
+      ? 'song_custom'
+      : (song.strummingPattern || _currentPatternId || 'camp');
     _currentPatternId = patternId;
 
     _noteTrack = generateNoteTrack(song, patternId);
@@ -1582,7 +1643,8 @@ const SongPlayer = (() => {
 
   // ── Strumming Pattern Switcher ────────────────────────────────────────
   function setStrummingPattern(patternId) {
-    if (!STRUMMING_PATTERNS[patternId]) return;
+    const isCustom = (patternId === 'song_custom' && _song && _song.customStrummingPattern);
+    if (!STRUMMING_PATTERNS[patternId] && !isCustom) return;
     _currentPatternId = patternId;
 
     if (_song) {

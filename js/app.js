@@ -584,7 +584,7 @@ window.App = {
               <div>
                 <h3 class="god-panel-title">Správcovská konzole</h3>
                 <p style="font-size: 0.82rem; color: var(--ink-secondary); margin-top: 2px;">
-                  Plný přístup ke všem 48 lekcím, 25 skladbám, 16 odznakům a testovacím stavům.
+                  Plný přístup ke všem 48 lekcím, ${this.SONGS_25.length} skladbám, 16 odznakům a testovacím stavům.
                 </p>
               </div>
               <span class="god-panel-tag">SPRÁVCE · GOD MODE</span>
@@ -1944,34 +1944,8 @@ window.App = {
     }
   },
 
-  // 25 Song Repertoire with unlock conditions tied to lessons
-  SONGS_25: [
-    { id: 1, strummingPattern: 'camp', title: 'Stánky', artist: 'Nedvědi', difficulty: 'Snadná', bpm: 105, unlockLesson: 19, chords: ['D', 'G', 'A'], lyrics: "U stánků na levnou krásu postávaj a smějou se času,\ns kapkou rumu v kafi marně touží po lidech...\nJen konce všech těch lásek zbyly někde v prachu cest." },
-    { id: 2, strummingPattern: 'camp', title: 'Bedna od vodky', artist: 'Miki Ryvola', difficulty: 'Snadná', bpm: 120, unlockLesson: 24, chords: ['C', 'F', 'G', 'Am'], lyrics: "Pět neděl v chládku jsem si poseděl,\nteď v kapse prachy mám a starej cíl.\nV hospodě na rohu chci chvíli pít,\na starou bednu od vodky zas mít." },
-    { id: 3, strummingPattern: 'folk', title: 'Slavíci z Madridu', artist: 'Waldemar Matuška', difficulty: 'Snadná', bpm: 110, unlockLesson: 18, chords: ['Am', 'E', 'Dm'], lyrics: "Nebe je modrý a zlatý, bílá je sluneční zář,\nhorko a sváteční šaty, vřava a lhostejná tvář.\nLalalalala lalala lalala lalalalala..." },
-    { id: 4, strummingPattern: 'camp', title: 'Severní vítr', artist: 'Jaroslav Uhlíř', difficulty: 'Snadná', bpm: 95, unlockLesson: 34, chords: ['C', 'Am', 'F', 'G'], lyrics: "Jdu s děravou patou, mám horečku zlatou,\njsem chudý, jsem sláb, nemocen.\nHlava mě pálí a v modravé dáli\nse leskne a třpytí můj sen..." },
-    { id: 5, strummingPattern: 'basic4', title: "Knockin' on Heaven's Door", artist: 'Bob Dylan', difficulty: 'Snadná', bpm: 68, unlockLesson: 15, chords: ['G', 'D', 'Am', 'C'], lyrics: "Mama, take this badge off of me,\nI can't use it anymore.\nIt's gettin' dark, too dark for me to see,\nFeels like I'm knockin' on heaven's door." },
-    { id: 6, strummingPattern: 'ballad', title: 'Let It Be', artist: 'The Beatles', difficulty: 'Střední', bpm: 72, unlockLesson: 35, chords: ['C', 'G', 'Am', 'F'], lyrics: "When I find myself in times of trouble,\nMother Mary comes to me,\nSpeaking words of wisdom: Let it be.\nAnd in my hour of darkness she is standing right in front of me..." },
-    { id: 7, strummingPattern: 'camp', title: 'Wonderwall', artist: 'Oasis', difficulty: 'Střední', bpm: 88, unlockLesson: 26, chords: ['Em', 'G', 'D', 'A7sus4'], lyrics: "Today is gonna be the day that they're gonna throw it back to you.\nBy now you should've somehow realized what you gotta do.\nI don't believe that anybody feels the way I do about you now." },
-    { id: 8, strummingPattern: 'rock', title: 'Zombie', artist: 'The Cranberries', difficulty: 'Snadná', bpm: 84, unlockLesson: 16, chords: ['Em', 'C', 'G', 'D'], lyrics: "Another head hangs lowly, child is slowly taken.\nAnd the violence caused such silence, who are we mistaken?\nIn your head, in your head, they are fighting..." },
-    { id: 9, strummingPattern: 'waltz', title: 'Hallelujah', artist: 'Leonard Cohen', difficulty: 'Střední', bpm: 58, unlockLesson: 40, chords: ['C', 'Am', 'F', 'G', 'E'], lyrics: "Now I've heard there was a secret chord\nThat David played, and it pleased the Lord,\nBut you don't really care for music, do ya?\nIt goes like this: the fourth, the fifth, the minor fall, the major lift..." },
-    { id: 10, strummingPattern: 'folk', title: 'Stand By Me', artist: 'Ben E. King', difficulty: 'Snadná', bpm: 118, unlockLesson: 10, chords: ['A', 'F#m', 'D', 'E'], lyrics: "When the night has come and the land is dark,\nAnd the moon is the only light we'll see.\nNo, I won't be afraid, oh, I won't be afraid,\nJust as long as you stand, stand by me." },
-    { id: 11, strummingPattern: 'waltz', title: 'House of the Rising Sun', artist: 'The Animals', difficulty: 'Pokročilá', bpm: 78, unlockLesson: 37, chords: ['Am', 'C', 'D', 'F', 'E'], lyrics: "There is a house in New Orleans they call the Rising Sun,\nAnd it's been the ruin of many a poor boy,\nAnd God, I know I'm one." },
-    { id: 12, strummingPattern: 'ballad', title: 'Wish You Were Here', artist: 'Pink Floyd', difficulty: 'Střední', bpm: 60, unlockLesson: 38, chords: ['Em', 'G', 'A7sus4', 'C', 'D'], lyrics: "So, so you think you can tell Heaven from Hell?\nBlue skies from pain?\nCan you tell a green field from a cold steel rail?\nA smile from a veil? Do you think you can tell?" },
-    { id: 13, strummingPattern: 'camp', title: 'Riptide', artist: 'Vance Joy', difficulty: 'Snadná', bpm: 102, unlockLesson: 34, chords: ['Am', 'G', 'C', 'F'], lyrics: "I was scared of dentists and the dark,\nI was scared of pretty girls and starting conversations.\nOh, all my friends are turning green,\nYou're the magician's assistant in their dreams." },
-    { id: 14, strummingPattern: 'basic4', title: 'Hey Jude', artist: 'The Beatles', difficulty: 'Střední', bpm: 74, unlockLesson: 39, chords: ['F', 'C', 'C7', 'Bb'], lyrics: "Hey Jude, don't make it bad,\nTake a sad song and make it better.\nRemember to let her into your heart,\nThen you can start to make it better." },
-    { id: 15, strummingPattern: 'folk', title: 'A Horse with No Name', artist: 'America', difficulty: 'Snadná', bpm: 122, unlockLesson: 6, chords: ['Em', 'D6/9'], lyrics: "On the first part of the journey, I was looking at all the life.\nThere were plants and birds and rocks and things,\nThere was sand and hills and rings.\nThe ocean is a desert with its life underground..." },
-    { id: 16, strummingPattern: 'rock', title: 'Černí andělé', artist: 'Lucie', difficulty: 'Střední', bpm: 124, unlockLesson: 29, chords: ['Em', 'G', 'D', 'C'], lyrics: "Černí andělé v nás křídla rozprostřou,\ntisíc let už bdí a čekaj nad Prahou.\nSex je náš a dělá dobře mně i tobě,\nčerný anděl hlídá nás." },
-    { id: 17, strummingPattern: 'folk', title: 'Tisíc mil', artist: 'Waldemar Matuška', difficulty: 'Snadná', bpm: 90, unlockLesson: 22, chords: ['G', 'Em', 'C', 'D'], lyrics: "V nohách mám už tisíc mil,\nstovky měst a stovky řek,\nnikde klid a nikde cíl,\njenom stín a prach a vděk..." },
-    { id: 18, strummingPattern: 'waltz', title: 'Kometa', artist: 'Jaromír Nohavica', difficulty: 'Střední', bpm: 110, unlockLesson: 20, chords: ['Am', 'Dm', 'E', 'C'], lyrics: "Spatřil jsem kometu, oblohou letěla,\nchtěl jsem jí zazpívat, ona mi zmizela.\nJako srnka, když v křoví zhasne,\njako když rozkvete poupě krásné..." },
-    { id: 19, strummingPattern: 'rock', title: 'Jarošovský pivovar', artist: 'Argema', difficulty: 'Snadná', bpm: 130, unlockLesson: 23, chords: ['G', 'D', 'Em', 'C'], lyrics: "Léta tam stál, stát bude dál,\nten náš slavný pivovar.\nKde se pivo vaří, tam se dobře daří,\ntam je svět náš..." },
-    { id: 20, strummingPattern: 'camp', title: 'Svařené víno', artist: 'Sem Tam', difficulty: 'Snadná', bpm: 98, unlockLesson: 21, chords: ['C', 'F', 'G'], lyrics: "Když venku mrzne, až praští mráz,\nsvařené víno zahřeje nás.\nHřebíček, skořice, plamínek plápolá,\ntenhle večer na kytaru zavolá..." },
-    { id: 21, strummingPattern: 'ballad', title: 'Bláznova ukolébavka', artist: 'Pavel Dobeš', difficulty: 'Snadná', bpm: 100, unlockLesson: 11, chords: ['D', 'A', 'G'], lyrics: "Máš, má ovečko, dávno spát,\ni píseň ptáků už doznává,\nzavři svá očka a nechej si zdát,\no tom, jak tě mám rád..." },
-    { id: 22, strummingPattern: 'rock', title: 'Sweet Home Alabama', artist: 'Lynyrd Skynyrd', difficulty: 'Střední', bpm: 98, unlockLesson: 30, chords: ['D', 'C', 'G'], lyrics: "Big wheels keep on turnin',\nCarry me home to see my kin.\nSingin' songs about the south-land,\nI miss 'ole 'Bama once again and I think it's a sin." },
-    { id: 23, strummingPattern: 'folk', title: 'Take Me Home, Country Roads', artist: 'John Denver', difficulty: 'Snadná', bpm: 82, unlockLesson: 27, chords: ['G', 'Em', 'D', 'C'], lyrics: "Almost Heaven, West Virginia,\nBlue Ridge Mountains, Shenandoah River.\nLife is old there, older than the trees,\nYounger than the mountains, growin' like a breeze." },
-    { id: 24, strummingPattern: 'ballad', title: "Ain't No Sunshine", artist: 'Bill Withers', difficulty: 'Střední', bpm: 78, unlockLesson: 8, chords: ['Am', 'Em', 'G', 'Dm'], lyrics: "Ain't no sunshine when she's gone,\nIt's not warm when she's away.\nAin't no sunshine when she's gone,\nAnd she's always gone too long anytime she goes away." },
-    { id: 25, strummingPattern: 'waltz', title: 'Perfect', artist: 'Ed Sheeran', difficulty: 'Snadná', bpm: 63, unlockLesson: 48, chords: ['G', 'Em', 'C', 'D'], lyrics: "I found a love for me,\nDarling, just dive right in and follow my lead.\nWell, I found a girl, beautiful and sweet,\nOh, I never knew you were the someone waiting for me." }
-  ],
+  // 25 Acoustic Song Repertoire (loaded from js/songs_data.js)
+  SONGS_25: (typeof window !== 'undefined' && Array.isArray(window.SONGS_25)) ? window.SONGS_25 : [],
 
   // Metronome State
   _metroState: {
@@ -2415,7 +2389,7 @@ window.App = {
         <div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 6px;">
           <p class="view-subtitle" style="margin: 0;">
             ${isGod
-              ? 'Správcovský režim: všech 25 skladeb je odemčeno pro náhled akordů i herní dráhu.'
+              ? `Správcovský režim: všech ${this.SONGS_25.length} skladeb je odemčeno pro náhled akordů i herní dráhu.`
               : 'Skladby se odemykají podle dokončených lekcí a zvládnutých akordů.'
             }
           </p>
@@ -2437,6 +2411,7 @@ window.App = {
           <button type="button" class="lessons-filter-btn ${filterDiff === 'all' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'all')">Vše (${this.SONGS_25.length})</button>
           <button type="button" class="lessons-filter-btn ${filterDiff === 'Snadná' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Snadná')">Snadné</button>
           <button type="button" class="lessons-filter-btn ${filterDiff === 'Střední' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Střední')">Střední</button>
+          <button type="button" class="lessons-filter-btn ${filterDiff === 'Pokročilá' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Pokročilá')">Pokročilé</button>
         </div>
       </div>
 
@@ -2457,16 +2432,26 @@ window.App = {
               </div>
               <div style="min-width: 0;">
                 <div class="song-title">${s.title}</div>
-                <div class="song-artist">${s.artist} · ${s.bpm} BPM · ${s.difficulty}</div>
+                <div class="song-artist">
+                  ${s.artist}${s.missingSource
+                    ? ' · Chybí ověřený zdroj'
+                    : ` · ${s.bpm} BPM${s.key ? ` · ${s.key}` : ''}${s.capo > 0 ? ` · Capo ${s.capo}` : ''}${s.timeSignature ? ` · ${s.timeSignature}` : ''} · ${s.difficulty}`
+                  }
+                </div>
               </div>
               <div class="song-chords-inline">
-                ${s.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')}
+                ${s.missingSource
+                  ? `<span class="tag-stamp">Čeká na ruční zadání</span>`
+                  : s.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')
+                }
               </div>
               <div class="song-actions-col">
-                ${isUnlocked
-                  ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
-                     <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
-                  : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`
+                ${s.missingSource
+                  ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Detail</button>`
+                  : (isUnlocked
+                    ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
+                       <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
+                    : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`)
                 }
               </div>
             </div>
@@ -2533,20 +2518,18 @@ window.App = {
     const isGod = this.isGod();
     const { completed } = this.getProgressData();
 
-    const lessonGroups = [
-      { lessonId: 6, title: 'Lekce 6: Akord Em (E moll)' },
-      { lessonId: 8, title: 'Lekce 8: Střídání akordů Em–Am' },
-      { lessonId: 9, title: 'Lekce 9: Akord E dur' },
-      { lessonId: 10, title: 'Lekce 10: Akord A dur' },
-      { lessonId: 11, title: 'Lekce 11: Akord D dur' },
-      { lessonId: 13, title: 'Lekce 13: Akord C dur' },
-      { lessonId: 14, title: 'Lekce 14: Akord G dur' },
-      { lessonId: 15, title: 'Lekce 15: Akordová progrese G–C–D' }
-    ];
+    const uniqueLessonIds = [...new Set(this.SONGS_25.map(s => s.unlockLesson))].sort((a, b) => a - b);
+    const lessonGroups = uniqueLessonIds.map(lessonId => {
+      const info = this.getLessonInfo(lessonId);
+      return {
+        lessonId,
+        title: info ? `Lekce ${lessonId}: ${info.title}` : `Lekce ${lessonId}`
+      };
+    });
 
     const html = `
       <div style="max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
-        <p style="font-size: 0.85rem; margin: 0;">Přehled všech 25 skladeb podle lekce, která je odemkne.</p>
+        <p style="font-size: 0.85rem; margin: 0;">Přehled všech ${this.SONGS_25.length} akustických skladeb podle lekce, která je odemkne.</p>
         ${lessonGroups.map(grp => {
           const songsInGrp = this.SONGS_25.filter(s => s.unlockLesson === grp.lessonId);
           const isLessonDone = isGod || completed.includes(grp.lessonId);
@@ -2559,8 +2542,8 @@ window.App = {
               <div style="display: flex; flex-direction: column; gap: 5px;">
                 ${songsInGrp.map(s => `
                   <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: var(--ink-secondary);">
-                    <span><strong style="color: var(--ink-primary);">${s.title}</strong> · ${s.artist}</span>
-                    <span class="mono" style="font-size: 0.74rem;">${s.chords.join(' ')}</span>
+                    <span><strong style="color: var(--ink-primary);">${s.title}</strong> · ${s.artist}${s.capo > 0 ? ` (Capo ${s.capo})` : ''}</span>
+                    <span class="mono" style="font-size: 0.74rem;">${s.missingSource ? 'Chybí zdroj' : s.chords.join(' ')}</span>
                   </div>
                 `).join('')}
               </div>
@@ -2571,7 +2554,7 @@ window.App = {
     `;
 
     if (window.UI && typeof window.UI.showModal === 'function') {
-      window.UI.showModal('Harmonogram odemykání (25 skladeb)', html, [
+      window.UI.showModal(`Harmonogram odemykání (${this.SONGS_25.length} skladeb)`, html, [
         { text: 'Zavřít', class: 'btn-primary', action: () => { if (window.UI) window.UI.hideModal(); } }
       ]);
     }
@@ -2584,31 +2567,64 @@ window.App = {
     const content = document.getElementById('song-modal-content');
     if (!overlay || !content) return;
 
+    const metaParts = [
+      `SKLADBA ${String(song.id).padStart(2, '0')}`,
+      song.difficulty,
+      song.bpm ? `${song.bpm} BPM` : null,
+      song.key ? `Tónina ${song.key}` : null,
+      song.timeSignature ? `Takt ${song.timeSignature}` : null,
+      song.capo > 0 ? `Capo ${song.capo}. pražec` : (song.capo === 0 ? 'Bez kapodastru' : null)
+    ].filter(Boolean).join(' · ');
+
     content.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: var(--rule-strong);">
         <div>
-          <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">SKLADBA ${String(song.id).padStart(2, '0')} · ${song.difficulty} · ${song.bpm} BPM</div>
+          <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">${metaParts}</div>
           <h2 style="font-size: 1.75rem; margin-top: 4px;">${song.title}</h2>
-          <div style="font-size: 0.92rem; color: var(--ink-secondary);">${song.artist}</div>
+          <div style="font-size: 0.92rem; color: var(--ink-secondary);">${song.artist} · Akustická kytara</div>
         </div>
         <button type="button" class="modal-close-btn" onclick="App.closeSongModal()" aria-label="Zavřít">✕</button>
       </div>
 
-      <div style="margin-bottom: 16px; padding: 12px; border: var(--hairline); background: var(--bg-canvas);">
-        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Použité akordy</div>
-        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          ${song.chords.map(c => `<span class="tag-stamp is-accent">${c}</span>`).join('')}
+      ${song.missingSource ? `
+        <div style="margin-bottom: 16px; padding: 14px; border: 1px solid var(--accent); background: var(--accent-tint); font-size: 0.88rem; line-height: 1.55;">
+          <div class="mono" style="font-size: 0.72rem; color: var(--accent); margin-bottom: 6px;">CHYBÍ OVĚŘENÝ ZDROJ</div>
+          ${song.missingReason || 'Skladba nebyla nalezena v povolených zdrojích a čeká na ruční zadání.'}
         </div>
-      </div>
+      ` : `
+        <div style="margin-bottom: 16px; padding: 12px; border: var(--hairline); background: var(--bg-canvas);">
+          <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Použité akordy${song.capo > 0 ? ` (tvary s Capo ${song.capo})` : ''}</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            ${song.chords.map(c => `<span class="tag-stamp is-accent">${c}</span>`).join('')}
+          </div>
+          ${song.strummingNotation ? `<div style="margin-top: 8px; font-size: 0.82rem; color: var(--ink-secondary);"><strong>Rytmus${song.customStrummingPattern ? ' (unikátní originální vzor)' : ''}:</strong> ${song.strummingNotation}</div>` : ''}
+          ${song.arrangementNote ? `<div style="margin-top: 6px; font-size: 0.82rem; color: var(--ink-secondary);"><strong>Akustická úprava:</strong> ${song.arrangementNote}</div>` : ''}
+        </div>
+      `}
 
       <div style="margin-bottom: 18px;">
-        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Text a akordový průběh</div>
+        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Akordový průběh podle sekcí</div>
         <pre style="background: var(--bg-canvas); border: var(--hairline); padding: 16px; color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
+      </div>
+
+      <div style="margin-bottom: 16px; padding: 10px 12px; border: var(--hairline); background: var(--bg-canvas); font-size: 0.78rem; color: var(--ink-secondary); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+        <div>
+          <span class="mono" style="color: var(--ink-muted);">Zdroj:</span>
+          ${song.sourceUrl
+            ? `<a href="${song.sourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">${song.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').slice(0, 64)}</a>`
+            : '<span>Chybí ověřený zdroj</span>'
+          }
+          ${song.metadataSourceUrl
+            ? ` · <a href="${song.metadataSourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--ink-secondary); text-decoration: underline;">BPM/Metadata</a>`
+            : ''
+          }
+        </div>
+        <span class="tag-stamp ${song.verified ? 'is-ok' : ''}">${song.verified ? 'Ručně ověřeno' : 'Čeká na ruční kontrolu'}</span>
       </div>
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: var(--hairline);">
         <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
-        <button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>
+        ${song.missingSource ? '' : `<button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>`}
       </div>
     `;
 
@@ -2645,6 +2661,10 @@ window.App = {
   },
 
   launchSongPlayer(song) {
+    if (!song || song.missingSource || !song.chords || song.chords.length === 0) {
+      if (song && song.id) this.showSongModal(song.id);
+      return;
+    }
     this._currentPlayingSong = song;
     const overlay = document.getElementById('song-player-overlay');
     const stage = document.getElementById('song-player-stage');
@@ -2661,7 +2681,9 @@ window.App = {
         subEl.textContent = `${song.artist} • ${song.bpm} BPM • Střídání: ${song.chordA} ⇄ ${song.chordB}`;
       } else {
         const uniqueChords = song.chords ? [...new Set(song.chords)] : [];
-        subEl.textContent = `${song.artist} • ${song.bpm} BPM • Akordy: ${uniqueChords.join(', ')}`;
+        const capoStr = song.capo > 0 ? ` • Capo ${song.capo}` : '';
+        const keyStr = song.key ? ` • ${song.key}` : '';
+        subEl.textContent = `${song.artist} • ${song.bpm} BPM${keyStr}${capoStr} • Akordy: ${uniqueChords.join(', ')}`;
       }
     }
 
@@ -2679,8 +2701,19 @@ window.App = {
     if (pauseBtn) pauseBtn.textContent = '⏸ Pozastavit';
 
     const patternSelect = document.getElementById('player-pattern-select');
-    const songPattern = song.strummingPattern || 'camp';
-    if (patternSelect) patternSelect.value = songPattern;
+    if (patternSelect) {
+      const existingCustomOpt = patternSelect.querySelector('option[value="song_custom"]');
+      if (existingCustomOpt) existingCustomOpt.remove();
+      if (song.customStrummingPattern) {
+        const opt = document.createElement('option');
+        opt.value = 'song_custom';
+        opt.textContent = `★ ${song.customStrummingPattern.name}`;
+        patternSelect.insertBefore(opt, patternSelect.firstChild);
+        patternSelect.value = 'song_custom';
+      } else {
+        patternSelect.value = song.strummingPattern || 'camp';
+      }
+    }
 
     if (resultsOverlay) resultsOverlay.style.display = 'none';
 

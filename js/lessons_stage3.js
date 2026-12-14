@@ -360,7 +360,7 @@ window.STAGE3_LESSONS = [
     typeLabel: 'Teorie',
     description: 'Zjisti, jak kapodastr funguje, jak snadno změnit tóninu pro svůj hlas a hrát těžké písně jednoduchými akordy.',
     xpReward: 60,
-    unlockedSongId: 20,
+    unlockedSongId: 36,
     steps: [
       {
         title: 'Co je kapodastr (Capo)?',
@@ -577,7 +577,7 @@ window.STAGE3_LESSONS = [
       },
       {
         question: 'Která česká hospodská hymna skupiny Argema využívá akord H7?',
-        options: ['Jarošovský pivovar', 'Bedna od vodky', 'Stánky', 'Slavíci z Madridu'],
+        options: ['Jarošovský pivovar', 'Bedna od whisky', 'Stánky', 'Slavíci z Madridu'],
         correct: 0,
         explanation: 'Jarošovský pivovar od Argemy je slavná píseň postavená na energickém akordu H7.'
       }
@@ -585,19 +585,19 @@ window.STAGE3_LESSONS = [
   },
   {
     id: 24,
-    title: 'Hospodský jam: Píseň Bedna od vodky',
+    title: 'Hospodský jam: Píseň Bedna od whisky',
     stage: 3,
     stageEmoji: '🍺',
     stageName: 'Hospoda',
     type: 'exercise',
     typeLabel: 'Praxe',
-    description: 'Velké finále 3. etapy! Spoj všechny zvládnuté akordy a rytmy v legendární hospodské hymně.',
+    description: 'Velké finále 3. etapy! Spoj všechny zvládnuté akordy a rytmy v legendární trampské hymně.',
     xpReward: 120,
     practiceWorkout: {
-      title: 'Bedna od vodky: C – F – G – Am',
-      chords: ['C', 'F', 'G', 'Am'],
+      title: 'Bedna od whisky: Am – C – E / D – E – A',
+      chords: ['Am', 'C', 'Am', 'E', 'D', 'E', 'A'],
       strummingPattern: 'camp',
-      bpm: 115,
+      bpm: 129,
       bars: 20
     },
     unlockedSongId: 2,
@@ -606,19 +606,18 @@ window.STAGE3_LESSONS = [
         title: 'Gratulujeme k dosažení finále Hospody!',
         content: `
           <p class="lead">Prošel jsi celou 3. etapou — znáš tóny na hmatníku, akordy Dm, A dur, H7, střídavý bas i třídobý valčík.</p>
-          <p>Nyní tě čeká absolutní vrchol hospodského repertoáru: <strong>Bedna od vodky</strong> od Mikiho Ryvoly. Tato píseň prověřuje tvůj rytmický tah, čistotu akordů C, F (jednoduchý čtyřprstý tvar), G a Am ve svižném tempu.</p>
+          <p>Nyní tě čeká absolutní vrchol trampského a hospodského repertoáru: <strong>Bedna od whisky</strong> od Mikiho Ryvoly (Bratři Ryvolové). Sloka stojí na akordech <strong>Am – C – Am – E</strong> a refrén moduluje do radostné durové trojice <strong>D – E – A</strong>!</p>
         `
       },
       {
-        title: 'Zjednodušený akord F dur (Fmaj7 / mini-F)',
+        title: 'Plynulý přechod ze sloky (Am) do refrénu (A dur)',
         content: `
-          <p>Pokud ještě neovládáš plné barré F dur, použij osvědčený hospodský hmat:</p>
+          <p>Typickým kouzlem <em>Bedny od whisky</em> je závěr sloky, kdy z mollové tóniny <strong>Am</strong> přejdeš na durový akord <strong>A</strong> a rozjedeš refrén:</p>
           <ul class="lesson-list font-mono">
-            <li>1. prst: 1. pražec na 2. struně (B)</li>
-            <li>2. prst: 2. pražec na 3. struně (G)</li>
-            <li>3. prst: 3. pražec na 4. struně (D)</li>
+            <li>Sloka: Am – C – Am – E (poslední takt přechod do A)</li>
+            <li>Refrén: D – E – A (3×) a na závěr zpět D – E – Am</li>
           </ul>
-          <p class="mt-2">Hraj pouze spodní 4 struny (struna D, G, B, e). Zní skvěle a přechod z C dur je bleskový!</p>
+          <p class="mt-2">Drž pevné tempo kolem 129 BPM (při nácviku klidně zpomal v přehrávači na 0.75×).</p>
         `
       },
       {
@@ -630,16 +629,16 @@ window.STAGE3_LESSONS = [
     ],
     quiz: [
       {
-        question: 'Kdo je autorem legendární písně Bedna od vodky?',
+        question: 'Kdo je autorem legendární písně Bedna od whisky?',
         options: ['Miki Ryvola', 'Jan Nedvěd', 'Karel Kryl', 'Jaromír Nohavica'],
         correct: 0,
-        explanation: 'Bednu od vodky napsal v roce 1968 legendární trampský písničkář Miki Ryvola.'
+        explanation: 'Bednu od whisky napsal legendární trampský písničkář Miki Ryvola (Bratři Ryvolové).'
       },
       {
-        question: 'Které akordy tvoří základní sloku písně Bedna od vodky?',
-        options: ['C, F, G, Am', 'Pouze akord D', 'E, H, F#', 'Em, D, C, H7'],
+        question: 'Které akordy tvoří základní sloku písně Bedna od whisky?',
+        options: ['Am, C, E', 'Pouze akord D', 'E, H, F#', 'Em, D, C, H7'],
         correct: 0,
-        explanation: 'Sloka je postavena na známé chytlavé progresi C - F - G - Am.'
+        explanation: 'Sloka se hraje na progrese Am – C – Am – E a v refrénu přechází do D – E – A.'
       },
       {
         question: 'Co je největší výzvou při hraní svižné hospodské písně před publikem?',
