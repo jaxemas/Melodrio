@@ -326,9 +326,9 @@ window.STAGE4_LESSONS = [
         `
       },
       {
-        title: 'Odemkni hit Černí andělé od Lucie!',
+        title: 'Odemkni hit Černí andělé od Lucie (akustická úprava)!',
         content: `
-          <p>Zvládnutí power akordů a rockového tahu ti odemyká legendární český rockový hit <strong>Černí andělé</strong> od kapely Lucie!</p>
+          <p>Se zvládnutím rockového osminového tahu se ti odemyká legendární český hit <strong>Černí andělé</strong> od kapely Lucie — v naší ověřené <strong>akustické úpravě</strong> na otevřené akordy <strong>Am – G – D – A</strong>!</p>
         `
       }
     ],

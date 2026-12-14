@@ -62,6 +62,7 @@ const AudioSynth = (() => {
     'Fm':   [1, 3, 3, 1, 1, 1],
     'Gm':   [3, 5, 5, 3, 3, 3],
     'Cm':   [-1, 3, 5, 5, 4, 3],
+    'C#m':  [-1, 4, 6, 6, 5, 4],
 
     // Základní durové (Major)
     'C':    [-1, 3, 2, 0, 1, 0],
@@ -70,6 +71,7 @@ const AudioSynth = (() => {
     'E':    [0, 2, 2, 1, 0, 0],
     'A':    [-1, 0, 2, 2, 2, 0],
     'F':    [1, 3, 3, 2, 1, 1],
+    'F#':   [2, 4, 4, 3, 2, 2],
     'B':    [-1, 2, 4, 4, 4, 2],
     'H':    [-1, 2, 4, 4, 4, 2], // Czech alias for B
 
@@ -82,15 +84,31 @@ const AudioSynth = (() => {
     'G7':   [3, 2, 0, 0, 0, 1],
     'C7':   [-1, 3, 2, 3, 1, 0],
 
-    // Mollové 7 & Rozšířené akordy (add9, sus4, m7, power akordy)
+    // Mollové 7 & Rozšířené akordy (add9, sus4, m7, maj7, dim, slash)
     'Am7':    [-1, 0, 2, 0, 1, 0],
     'Em7':    [0, 2, 2, 0, 3, 0],
     'Dm7':    [-1, -1, 0, 2, 1, 1],
+    'Fmaj7':  [-1, -1, 3, 2, 1, 0],
+    'Cmaj7':  [-1, 3, 2, 0, 0, 0],
+    'Dmaj7':  [-1, -1, 0, 2, 2, 2],
     'Cadd9':  [-1, 3, 2, 0, 3, 3],
+    'Dsus2':  [-1, -1, 0, 2, 3, 0],
+    'Bsus2':  [-1, 2, 4, 4, 2, 2],
+    'Gsus2':  [3, 0, 0, 2, 3, 3],
     'Dsus4':  [-1, -1, 0, 2, 3, 3],
     'Asus4':  [-1, 0, 2, 2, 3, 0],
     'A7sus4': [-1, 0, 2, 0, 3, 0],
     'D6/9':   [2, 0, 0, 2, 0, 0],
+    'F6':     [-1, -1, 3, 2, 3, 1],
+    'F#6':    [-1, -1, 4, 3, 4, 2],
+    'G6':     [3, -1, 0, 0, 0, 0],
+    'G6/F#':  [2, -1, 0, 0, 0, 0],
+    'G/B':    [-1, 2, 0, 0, 0, 3],
+    'Em/B':   [-1, 2, 2, 0, 0, 0],
+    'D/F#':   [2, -1, 0, 2, 3, 2],
+    'C/G':    [3, 3, 2, 0, 1, 0],
+    'Edim':   [-1, -1, 2, 3, 2, 3],
+    'Cdim':   [-1, 3, 4, 2, 4, -1],
     'Bb':     [-1, 1, 3, 3, 3, 1],
     'E5':     [0, 2, 2, -1, -1, -1],
     'G5':     [3, 5, 5, -1, -1, -1],
@@ -307,11 +325,12 @@ const AudioSynth = (() => {
    * @param {string} chordName
    * @param {number} stringNum 1-6 (1=high E, 6=low E)
    */
-  function pluckChordString(chordName, stringNum) {
+  function pluckChordString(chordName, stringNum, capo = 0) {
     if (stringNum < 1 || stringNum > 6) return null;
+    const capoShift = Math.max(0, parseInt(capo, 10) || 0);
     const shape = CHORD_SHAPES[chordName];
     if (!shape) {
-      playString(stringNum, 0);
+      playString(stringNum, capoShift);
       return { muted: false, stringNum, fret: 0 };
     }
     const idx = 6 - stringNum;
@@ -321,7 +340,7 @@ const AudioSynth = (() => {
       return { muted: true, stringNum, fret: -1 };
     }
     const baseFreq = OPEN_STRINGS[idx].freq;
-    const freq = baseFreq * Math.pow(2, fret / 12);
+    const freq = baseFreq * Math.pow(2, (fret + capoShift) / 12);
     const ac = ensureContext();
     pluckString(freq, ac.currentTime, 1.8, 0.58);
     return { muted: false, stringNum, fret, freq };
@@ -331,10 +350,10 @@ const AudioSynth = (() => {
   /**
    * Play a full chord strum.
    * @param {string} chordName   e.g. 'Em', 'C', 'G'
-   * @param {object} opts        { duration, velocity, speed, direction: 'down'|'up' }
+   * @param {object} opts        { duration, velocity, speed, direction: 'down'|'up', capo }
    */
   function playChord(chordName, opts = {}) {
-    const shape = CHORD_SHAPES[chordName];
+    const shape = Array.isArray(opts.shapeOverride) ? opts.shapeOverride : CHORD_SHAPES[chordName];
     if (!shape) { console.warn('AudioSynth: Unknown chord', chordName); return; }
 
     const ac = ensureContext();
@@ -343,6 +362,7 @@ const AudioSynth = (() => {
     const velocity = opts.velocity || 0.48;
     const strumDelay = opts.strumDelay || 0.016;
     const direction = opts.direction || 'down';
+    const capoShift = Math.max(0, parseInt(opts.capo, 10) || 0);
 
     // Downstroke: sweep low E -> high E (idx 0 -> 5)
     // Upstroke: sweep high E -> low E (idx 5 -> 0)
@@ -355,7 +375,7 @@ const AudioSynth = (() => {
       const fret = shape[idx];
       if (fret < 0) return; // muted string
       const baseFreq = OPEN_STRINGS[idx].freq;
-      const freq = baseFreq * Math.pow(2, fret / 12);
+      const freq = baseFreq * Math.pow(2, (fret + capoShift) / 12);
       const t = now + step * strumDelay;
       const strVel = (direction === 'up') ? velocity * 0.92 : velocity;
       pluckString(freq, t, duration, strVel);

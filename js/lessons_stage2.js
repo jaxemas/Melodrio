@@ -812,10 +812,10 @@ E|---3---| (prostředníček, 3. pražec)
         explanation: 'Ruka pokračuje v plynulém pohybu kyvadla dolů, ale mine struny, takže zazní až úder nahoru na dobu 3-a.'
       },
       {
-        question: 'Která světoznámá rocková píseň využívá akordy Em, C, G a D?',
+        question: 'Která světoznámá píseň využívá 4taktovou progresi Em, C (Cmaj7), G (G6) a D (G6/F#)?',
         options: ['Zombie (The Cranberries)', 'Sweet Child O Mine', 'Yesterday', 'Bohemian Rhapsody'],
         correct: 0,
-        explanation: 'Píseň Zombie od The Cranberries je celá postavená na magické čtveřici Em - C - G - D.'
+        explanation: 'Píseň Zombie od The Cranberries stojí na 4taktové progresi Em – Cmaj7 – G6 – G6/F# (akustická úprava dle JustinGuitar).'
       },
       {
         question: 'Co je základním předpokladem pro dobrý rytmický groove pravé ruky?',

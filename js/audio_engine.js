@@ -40,12 +40,14 @@ const AudioEngine = (() => {
     'Fm':     [1, 3, 3, 1, 1, 1],
     'Gm':     [3, 5, 5, 3, 3, 3],
     'Cm':     [-1, 3, 5, 5, 4, 3],
+    'C#m':    [-1, 4, 6, 6, 5, 4],
     'C':      [-1, 3, 2, 0, 1, 0],
     'G':      [3, 2, 0, 0, 0, 3],
     'D':      [-1, -1, 0, 2, 3, 2],
     'E':      [0, 2, 2, 1, 0, 0],
     'A':      [-1, 0, 2, 2, 2, 0],
     'F':      [1, 3, 3, 2, 1, 1],
+    'F#':     [2, 4, 4, 3, 2, 2],
     'B':      [-1, 2, 4, 4, 4, 2],
     'H':      [-1, 2, 4, 4, 4, 2],
     'Bb':     [-1, 1, 3, 3, 3, 1],
@@ -59,11 +61,27 @@ const AudioEngine = (() => {
     'Am7':    [-1, 0, 2, 0, 1, 0],
     'Em7':    [0, 2, 2, 0, 3, 0],
     'Dm7':    [-1, -1, 0, 2, 1, 1],
+    'Fmaj7':  [-1, -1, 3, 2, 1, 0],
+    'Cmaj7':  [-1, 3, 2, 0, 0, 0],
+    'Dmaj7':  [-1, -1, 0, 2, 2, 2],
     'Cadd9':  [-1, 3, 2, 0, 3, 3],
+    'Dsus2':  [-1, -1, 0, 2, 3, 0],
+    'Bsus2':  [-1, 2, 4, 4, 2, 2],
+    'Gsus2':  [3, 0, 0, 2, 3, 3],
     'Dsus4':  [-1, -1, 0, 2, 3, 3],
     'Asus4':  [-1, 0, 2, 2, 3, 0],
     'A7sus4': [-1, 0, 2, 0, 3, 0],
     'D6/9':   [2, 0, 0, 2, 0, 0],
+    'F6':     [-1, -1, 3, 2, 3, 1],
+    'F#6':    [-1, -1, 4, 3, 4, 2],
+    'G6':     [3, -1, 0, 0, 0, 0],
+    'G6/F#':  [2, -1, 0, 0, 0, 0],
+    'G/B':    [-1, 2, 0, 0, 0, 3],
+    'Em/B':   [-1, 2, 2, 0, 0, 0],
+    'D/F#':   [2, -1, 0, 2, 3, 2],
+    'C/G':    [3, 3, 2, 0, 1, 0],
+    'Edim':   [-1, -1, 2, 3, 2, 3],
+    'Cdim':   [-1, 3, 4, 2, 4, -1],
     'E5':     [0, 2, 2, -1, -1, -1],
     'G5':     [3, 5, 5, -1, -1, -1],
     'A5':     [-1, 0, 2, 2, -1, -1]
@@ -73,12 +91,17 @@ const AudioEngine = (() => {
   const CHORD_ALIAS_TO_CANONICAL = {
     'Hm': 'Bm',
     'hm': 'Bm',
+    'Hmi': 'Bm',
     'H': 'B',
     'h': 'B',
     'H7': 'B7',
     'h7': 'B7',
     'Fism': 'F#m',
-    'fism': 'F#m'
+    'fism': 'F#m',
+    'Ami': 'Am',
+    'Dmi': 'Dm',
+    'Emi': 'Em',
+    'Gmi': 'Gm'
   };
 
   const ROOT_NAME_TO_PC = {
@@ -184,17 +207,19 @@ const AudioEngine = (() => {
         if (pcCounts[pc] > 0) pitchClasses.push(pc);
       }
 
-      // Kvalita akordu (pro důraz na tercii, septimu, sus, power)
-      const suffix = canon.replace(/^[A-GH][#b]?/, '');
+      // Kvalita akordu (pro důraz na tercii, septimu, sus, dim, power)
+      const basePart = canon.split('/')[0];
+      const suffix = basePart.replace(/^[A-GH][#b]?/, '');
       const isPower = suffix === '5';
-      const isSus4 = suffix.includes('sus4');
-      const isMinor = !isPower && !isSus4 && /^m(?!aj)/.test(suffix);
+      const isSus4 = suffix.includes('sus');
+      const isDim = /^dim/.test(suffix);
+      const isMinor = !isPower && !isSus4 && (/^m(?!aj)/.test(suffix) || isDim);
       const isMajor = !isPower && !isSus4 && !isMinor;
-      const isExtended = /7|9|6|add|sus/.test(suffix);
+      const isExtended = /7|9|6|add|sus|dim/.test(suffix);
 
       const expectedThirdPc = isMinor ? (rootPc + 3) % 12 : (isMajor ? (rootPc + 4) % 12 : -1);
       const oppositeThirdPc = isMinor ? (rootPc + 4) % 12 : (isMajor ? (rootPc + 3) % 12 : -1);
-      const fifthPc = (rootPc + 7) % 12;
+      const fifthPc = isDim ? (rootPc + 6) % 12 : (rootPc + 7) % 12;
 
       // Vytvoření váženého 12složkového chroma templatu podle reálného kytarového hmatu
       const template = new Float32Array(12);
@@ -266,9 +291,49 @@ const AudioEngine = (() => {
     return catalog;
   }
 
+  const _transposedChordCache = {};
+
   function getChordInfo(name) {
     buildChordCatalog();
     return _chordByName[name] || _chordByName[canonicalChordName(name)] || null;
+  }
+
+  function getTransposedChordInfo(name, semitones = 0) {
+    const base = getChordInfo(name);
+    const shift = ((parseInt(semitones, 10) || 0) % 12 + 12) % 12;
+    if (!base || shift === 0) return base;
+
+    const cacheKey = `${base.name}@+${shift}`;
+    if (_transposedChordCache[cacheKey]) return _transposedChordCache[cacheKey];
+
+    const rot = (pc) => (pc >= 0 ? (pc + shift) % 12 : -1);
+    const template = new Float32Array(12);
+    for (let pc = 0; pc < 12; pc++) {
+      template[(pc + shift) % 12] = base.template[pc];
+    }
+    const pitchClasses = base.pitchClasses.map(pc => (pc + shift) % 12);
+    const pcWeights = {};
+    Object.keys(base.pcWeights).forEach(k => {
+      pcWeights[(parseInt(k, 10) + shift) % 12] = base.pcWeights[k];
+    });
+
+    const transposed = {
+      ...base,
+      name: `${base.name} (Capo +${shift})`,
+      midiNotes: base.midiNotes.map(m => m + shift),
+      bassMidi: base.bassMidi + shift,
+      bassPc: rot(base.bassPc),
+      rootPc: rot(base.rootPc),
+      pitchClasses,
+      pcSet: new Set(pitchClasses),
+      pcWeights,
+      template,
+      expectedThirdPc: rot(base.expectedThirdPc),
+      oppositeThirdPc: rot(base.oppositeThirdPc),
+      fifthPc: rot(base.fifthPc)
+    };
+    _transposedChordCache[cacheKey] = transposed;
+    return transposed;
   }
 
   // ── 1. Monophonic Pitch Detection (NSDF + Octave Guard) ────────────
@@ -818,10 +883,14 @@ const AudioEngine = (() => {
   /**
    * Cílená verifikace očekávaného akordu pro herní pás (SongPlayer).
    * Kontroluje, zda hráč zahrál cílový akord, nebo jiný akord.
+   * Podporuje transpozici při použití kapodastru (`opts.capo`).
    */
-  function verifyExpectedChord(expectedName, detection) {
+  function verifyExpectedChord(expectedName, detection, opts = {}) {
     const canonExpected = canonicalChordName(expectedName);
-    const expectedObj = getChordInfo(canonExpected);
+    const capo = Math.max(0, parseInt(opts && opts.capo, 10) || 0);
+    const expectedObj = capo > 0
+      ? getTransposedChordInfo(canonExpected, capo)
+      : getChordInfo(canonExpected);
     if (!expectedObj || !detection || !detection.features) {
       return { matched: false, score: 0, playedChord: null, reason: 'no_signal' };
     }
@@ -831,8 +900,9 @@ const AudioEngine = (() => {
     const topName = top ? top.name : null;
     const topScore = top ? top.score : 0;
 
-    // Přímá shoda #1
-    if (topName === canonExpected && expectedScore >= 0.52) {
+    // Přímá shoda #1 (u kapodastru porovnáme transponovaný template přímo proti nejlepšímu kandidátovi)
+    if ((capo === 0 && topName === canonExpected && expectedScore >= 0.52) ||
+        (capo > 0 && expectedScore >= 0.52 && expectedScore >= topScore - 0.02)) {
       return {
         matched: true,
         score: expectedScore,

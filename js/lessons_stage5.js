@@ -523,10 +523,10 @@ window.STAGE5_LESSONS = [
     description: 'Velké finále 5. etapy! Spoj barré akordy, vybrnkávání i dynamiku v mistrovském provedení.',
     xpReward: 150,
     practiceWorkout: {
-      title: 'Hallelujah: C – Am – F – G – E',
-      chords: ['C', 'Am', 'F', 'G', 'E'],
-      strummingPattern: 'waltz',
-      bpm: 58,
+      title: 'Hallelujah: C – Am – F – G – E7',
+      chords: ['C', 'Am', 'F', 'G', 'E7'],
+      strummingPattern: 'sixEight',
+      bpm: 57,
       bars: 24
     },
     unlockedSongId: 9,
@@ -535,7 +535,7 @@ window.STAGE5_LESSONS = [
         title: 'Gratulujeme k dosažení finále Koncertního sálu!',
         content: `
           <p class="lead">Zvládl jsi 5. etapu — nejtěžší technickou zkoušku kytaristy. Pokořil jsi barré F dur, H moll, stavbu akordů, prstové vybrnkávání i kvintový kruh.</p>
-          <p>Nyní vystoupíš před ztichlý koncertní sál a zahraješ jednu z nejdojemnějších písní lidstva: <strong>Hallelujah</strong> od Leonarda Cohena (C, Am, F, G, E) v citlivém 6/8 valčíkovém rozkladu.</p>
+          <p>Nyní vystoupíš před ztichlý koncertní sál a zahraješ jednu z nejdojemnějších písní lidstva: <strong>Hallelujah</strong> od Leonarda Cohena (C, Am, F, G, E7) v citlivém 6/8 rytmu.</p>
         `
       },
       {
