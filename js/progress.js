@@ -829,59 +829,6 @@ window.Progress = {
         </section>
       </div>
     `;
-                  }).join('')}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </section>
-
-      <!-- 5. Sekce nastavení a správy účtu -->
-      <div class="card p-6 bg-surface-2 border border-surface-border mb-8" style="border-radius: 18px;">
-        <h3 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
-          <span>⚙️</span> Nastavení aplikace
-        </h3>
-
-        <div class="settings-grid grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-surface-border">
-          <div>
-            <label class="block text-sm font-bold text-white mb-2" for="setting-volume">
-              Hlasitost zvuků a kytarových efektů: <span id="volume-val-display" class="text-accent">${savedVolume}%</span>
-            </label>
-            <input type="range" id="setting-volume" min="0" max="100" value="${savedVolume}" class="w-full cursor-pointer accent-primary">
-            <p class="text-xs text-muted mt-1">Nastavuje hlasitost přehrávání akordů, tónů a zvukových efektů.</p>
-          </div>
-
-          <div class="flex flex-col justify-center">
-            <label class="flex items-center gap-3 cursor-pointer">
-              <input type="checkbox" id="setting-sound-toggle" ${soundEnabled ? 'checked' : ''} class="w-5 h-5 accent-primary cursor-pointer">
-              <span class="font-bold text-white text-sm">Povolit zvukové efekty aplikace</span>
-            </label>
-            <p class="text-xs text-muted mt-2 ml-8">Povoluje zvuky kliknutí, úspěšného kvízu, postupu na nový level a fanfáry.</p>
-          </div>
-        </div>
-
-        <div class="danger-zone pt-6 flex flex-wrap justify-between items-center gap-4">
-          <div>
-            <h4 class="text-sm font-bold text-error mb-1">Nebezpečná zóna: Resetování postupu</h4>
-            <p class="text-xs text-muted mb-0">Chceš začít svou kytarovou cestu znovu od nuly? Můžeš smazat veškerý postup.</p>
-          </div>
-          <button class="btn btn-ghost text-error border border-error/40 hover:bg-error/10" id="btn-reset-progress">
-            ⚠️ Resetovat veškerý postup
-          </button>
-        </div>
-
-        <div class="pt-6 mt-6 border-t border-surface-border flex flex-wrap justify-between items-center gap-4">
-          <div>
-            <h4 class="text-sm font-bold text-white mb-1">Odhlášení z aplikace</h4>
-            <p class="text-xs text-muted mb-0">Odhlásí aktuálního uživatele na tomto počítači.</p>
-          </div>
-          <button class="btn btn-danger btn-sm" id="btn-profile-logout" style="border-radius: 8px; font-weight: 700;">
-            Odhlásit se 🚪
-          </button>
-        </div>
-      </div>
-    `;
 
     // Ovládací prvky nastavení
     const volumeSlider = document.getElementById('setting-volume');
