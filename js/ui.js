@@ -22,17 +22,18 @@ window.UI = {
     toast.className = `toast toast-${type} animate-slideInUp`;
 
     const iconMap = {
-      success: '✅',
-      error: '❌',
-      info: 'ℹ️'
+      success: window.Icons ? window.Icons.svg('check', 16) : '✓',
+      error: window.Icons ? window.Icons.svg('x', 16) : '✕',
+      info: window.Icons ? window.Icons.svg('info', 16) : 'i'
     };
-    const icon = iconMap[type] || 'ℹ️';
+    const icon = iconMap[type] || iconMap.info;
+    const iconColor = type === 'success' ? 'var(--semantic-ok)' : type === 'error' ? 'var(--semantic-err)' : 'var(--accent)';
 
     toast.innerHTML = `
-      <div class="toast-content" style="display: flex; align-items: center; gap: 0.75rem; width: 100%;">
-        <span class="toast-icon" style="font-size: 1.25rem; flex-shrink: 0;">${icon}</span>
-        <span class="toast-text" style="flex: 1; font-size: 0.95rem; line-height: 1.4; color: #f8fafc;">${message}</span>
-        <button class="toast-close-btn" aria-label="Zavřít" style="background: none; border: none; color: #94a3b8; font-size: 1.25rem; cursor: pointer; padding: 0.2rem 0.4rem; line-height: 1; border-radius: 4px; transition: color 0.2s;">&times;</button>
+      <div class="toast-content" style="display: flex; align-items: center; gap: 0.7rem; width: 100%;">
+        <span class="toast-icon" style="color: ${iconColor}; display: inline-flex; flex-shrink: 0;">${icon}</span>
+        <span class="toast-text" style="flex: 1; font-size: 0.88rem; line-height: 1.45; color: var(--ink-primary);">${message}</span>
+        <button class="toast-close-btn" aria-label="Zavřít" style="background: none; border: none; color: var(--ink-muted); font-size: 1.15rem; cursor: pointer; padding: 0.15rem 0.35rem; line-height: 1;">&times;</button>
       </div>
     `;
 
@@ -114,8 +115,8 @@ window.UI = {
 
     // Header with title and close X
     header.innerHTML = `
-      <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: #f8fafc;">${title}</h3>
-      <button id="modal-close-x" class="modal-close-btn" aria-label="Zavřít" style="background: none; border: none; color: #94a3b8; font-size: 1.5rem; cursor: pointer; padding: 0.2rem 0.5rem; line-height: 1; border-radius: 6px; transition: color 0.2s;">&times;</button>
+      <h3 style="margin: 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; color: var(--ink-primary);">${title}</h3>
+      <button id="modal-close-x" class="modal-close-btn" aria-label="Zavřít">&times;</button>
     `;
 
     const closeX = document.getElementById('modal-close-x');
@@ -241,29 +242,27 @@ window.UI = {
       container.innerHTML = '';
     }
 
-    const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EC4899', '#A78BFA', '#60A5FA', '#34D399'];
-    const pieceCount = Math.floor(Math.random() * 31) + 55; // 55 to 85 pieces
+    const colors = ['#C94722', '#E5A932', '#2E8B57', '#F6ECD8', '#D4941E', '#8C3E2B'];
+    const pieceCount = Math.floor(Math.random() * 20) + 36; // 36 to 55 paper slips
 
     for (let i = 0; i < pieceCount; i++) {
       const piece = document.createElement('div');
-      const size = Math.floor(Math.random() * 7) + 6; // 6-12px
+      const size = Math.floor(Math.random() * 6) + 5;
       const color = colors[Math.floor(Math.random() * colors.length)];
-      const startX = Math.random() * 100; // 0 - 100vw
-      const duration = (Math.random() * 1.8 + 1.2).toFixed(2); // 1.2s - 3.0s
-      const delay = (Math.random() * 0.4).toFixed(2);
-      const isCircle = Math.random() > 0.5;
+      const startX = Math.random() * 100;
+      const duration = (Math.random() * 1.6 + 1.2).toFixed(2);
+      const delay = (Math.random() * 0.35).toFixed(2);
 
       piece.style.cssText = `
         position: absolute;
         top: -15px;
         left: ${startX}vw;
         width: ${size}px;
-        height: ${size * (isCircle ? 1 : 1.6)}px;
+        height: ${size * 1.5}px;
         background-color: ${color};
-        border-radius: ${isCircle ? '50%' : '2px'};
-        opacity: 0.95;
-        box-shadow: 0 0 4px ${color}88;
-        animation: confettiFall ${duration}s cubic-bezier(0.25, 0.46, 0.45, 0.94) ${delay}s forwards;
+        border-radius: 1px;
+        opacity: 0.92;
+        animation: confettiFall ${duration}s linear ${delay}s forwards;
       `;
       container.appendChild(piece);
     }
