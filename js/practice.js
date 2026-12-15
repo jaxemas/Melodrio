@@ -2,7 +2,7 @@
  * Melodrio Phase 2 — Practice, Chord/Note Training, Fingerpicking & Mistake Tracker
  *
  * Provides:
- *  1. Interaktivní atlas akordů (27 akordů) & hmatník s přehráváním zvuku přes AudioSynth
+ *  1. Interaktivní atlas akordů (55 akordů) & hmatník s přehráváním zvuku přes AudioSynth
  *  2. Vybrnkávání jednotlivých strun (String Plucking Deck) & Test čistoty tónů
  *  3. Kytarová akademie úderů a vybrnkávání prsty (P-I-M-A vzory)
  *  4. Trenažér střídání 2 akordů pro budování svalové paměti
