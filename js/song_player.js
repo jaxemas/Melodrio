@@ -190,8 +190,9 @@ const SongPlayer = (() => {
   let _rightDirCount = 0;
   let _dirEvaluatedCount = 0;
   let _mistakes = [];
-  let _feedbackQueue = [];
-  let _hitRipples = [];
+  let _activeFeedback = null; // Single-slot calm judgment indicator (never stacks or blocks notes)
+  let _hitLineFlash = null;   // Subtle hit-line & receptor color pulse
+  let _hitRipples = [];       // Tight per-string receptor ring pulses (max 2)
 
   let _metronomeEnabled = true;
   let _lastClickBeat = -999;
@@ -441,9 +442,9 @@ const SongPlayer = (() => {
     g.fillRect(0, 0, w, h);
 
     const hitLineX = Math.round(w * HIT_LINE_X_PERCENT);
-    const topMargin = Math.max(80, Math.round(h * 0.14));
+    const topMargin = Math.max(88, Math.round(h * 0.145));
     const bottomMargin = Math.max(40, Math.round(h * 0.07));
-    const stringAreaTop = topMargin + 42;
+    const stringAreaTop = topMargin + 44;
     const stringAreaBottom = h - bottomMargin - 15;
     const stringSpacing = (stringAreaBottom - stringAreaTop) / 5;
 
@@ -548,13 +549,39 @@ const SongPlayer = (() => {
       g.fillText(s.name, badgeX, y);
     }
 
-    // 5. Target / Hit Line (Crisp Vermilion Architectural Rule — zero purple laser glow)
+    // 5. Target / Hit Line (Crisp Vermilion Architectural Rule + subtle hit-flash)
+    const nowSec = performance.now() / 1000;
+    let lineFlashAlpha = 0;
+    let lineFlashColor = null;
+    if (_hitLineFlash) {
+      const flashAge = nowSec - _hitLineFlash.spawnTime;
+      const flashDur = _hitLineFlash.kind === 'miss' ? 0.16 : 0.22;
+      if (flashAge > flashDur) {
+        _hitLineFlash = null;
+      } else {
+        lineFlashAlpha = 1 - (flashAge / flashDur);
+        lineFlashColor = _hitLineFlash.color;
+      }
+    }
+
     g.strokeStyle = '#C83E2B';
     g.lineWidth = 2.5;
     g.beginPath();
     g.moveTo(hitLineX, stringAreaTop - 25);
     g.lineTo(hitLineX, stringAreaBottom + 25);
     g.stroke();
+
+    if (lineFlashColor && lineFlashAlpha > 0) {
+      g.save();
+      g.strokeStyle = lineFlashColor;
+      g.globalAlpha = lineFlashAlpha * (_hitLineFlash.kind === 'miss' ? 0.55 : 0.85);
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.moveTo(hitLineX, stringAreaTop - 25);
+      g.lineTo(hitLineX, stringAreaBottom + 25);
+      g.stroke();
+      g.restore();
+    }
 
     // Target Receptors on each string
     for (let i = 0; i < 6; i++) {
@@ -570,6 +597,20 @@ const SongPlayer = (() => {
       g.beginPath();
       g.arc(hitLineX, y, 11, 0, Math.PI * 2);
       g.stroke();
+
+      if (lineFlashColor && lineFlashAlpha > 0) {
+        const activeOnString = !_hitLineFlash.frets || _hitLineFlash.frets[i] >= 0;
+        if (activeOnString) {
+          g.save();
+          g.strokeStyle = lineFlashColor;
+          g.globalAlpha = lineFlashAlpha * 0.9;
+          g.lineWidth = 2.4;
+          g.beginPath();
+          g.arc(hitLineX, y, 11, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+        }
+      }
     }
 
     let activeTarget = null;
@@ -580,7 +621,9 @@ const SongPlayer = (() => {
       }
     }
 
-    const cueY = Math.max(22, Math.round(stringAreaTop - 85));
+    const headerBandBottom = stringAreaTop - 74;
+    const cueY = Math.max(22, Math.min(38, Math.round(headerBandBottom * 0.5)));
+    let cueRightX = hitLineX + 76;
     if (activeTarget) {
       const isHitNow = Math.abs(activeTarget.time - _songTime) <= GOOD_WINDOW;
       const isDown = (activeTarget.direction === 'down');
@@ -599,15 +642,16 @@ const SongPlayer = (() => {
       const totalContentW = labelW + chordW + arrowW;
       const boxW = Math.max(120, totalContentW + 24);
       const boxH = 30;
-      const boxX = Math.round(hitLineX - boxW / 2);
+      const boxX = Math.max(12, Math.round(hitLineX - boxW / 2));
+      cueRightX = boxX + boxW;
 
       g.fillStyle = '#1E1C19';
-      roundRect(g, boxX, cueY - 15, boxW, boxH, 2);
+      roundRect(g, boxX, cueY - 15, boxW, boxH, 4);
       g.fill();
 
       g.strokeStyle = cueColor;
       g.lineWidth = isHitNow ? 2 : 1.2;
-      roundRect(g, boxX, cueY - 15, boxW, boxH, 2);
+      roundRect(g, boxX, cueY - 15, boxW, boxH, 4);
       g.stroke();
 
       // Render text parts
@@ -635,22 +679,26 @@ const SongPlayer = (() => {
       g.fillText('🎯 ZÁSAHOVÁ ČÁRA', hitLineX, cueY);
     }
 
-    // 6. Hit Ripple Waves
-    const nowSec = performance.now() / 1000;
+    // 6. Tight Per-String Receptor Ring Pulses (never obscures incoming notes)
     _hitRipples = _hitRipples.filter(r => {
       const age = nowSec - r.spawn;
-      if (age > 0.45) return false;
-      const progress = age / 0.45;
-      const radius = 16 + progress * 55;
-      const alpha = (1 - progress) * 0.75;
+      if (age > 0.26) return false;
+      const progress = age / 0.26;
+      const radius = 12 + progress * 14;
+      const alpha = (1 - progress) * 0.48;
 
+      g.save();
       g.strokeStyle = r.color;
       g.globalAlpha = alpha;
-      g.lineWidth = 3.5 * (1 - progress);
-      g.beginPath();
-      g.arc(r.x, r.y, radius, 0, Math.PI * 2);
-      g.stroke();
-      g.globalAlpha = 1;
+      g.lineWidth = 2.2 * (1 - progress * 0.5);
+      for (let i = 0; i < 6; i++) {
+        if (r.frets && r.frets[i] < 0) continue;
+        const y = snap(stringAreaTop + i * stringSpacing);
+        g.beginPath();
+        g.arc(hitLineX, y, radius, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.restore();
       return true;
     });
 
@@ -669,26 +717,20 @@ const SongPlayer = (() => {
       drawCountdownOverlay(g, w, h, hitLineX, stringAreaTop, stringAreaBottom);
     }
 
-    // 9. Floating Feedback Texts (PERFEKTNÍ! / DOBŘE! / MIMO!)
-    _feedbackQueue = _feedbackQueue.filter(fb => {
-      const age = nowSec - fb.spawnTime;
-      if (age > 1.15) return false;
-      const progress = age / 1.15;
-      const opacity = Math.max(0, 1 - progress);
-      const yOffset = progress * 52;
-      const scale = 1 + progress * 0.25;
-
-      g.save();
-      g.globalAlpha = opacity;
-      g.fillStyle = fb.color;
-      g.shadowColor = fb.color;
-      g.shadowBlur = 14;
-      g.font = `900 ${Math.round(fb.size * scale)}px "Segoe UI", sans-serif`;
-      g.textAlign = 'center';
-      g.fillText(fb.text, fb.x, fb.y - yOffset);
-      g.restore();
-      return true;
-    });
+    // 9. Single-Slot Calm Judgment Pill (Fixed in top header strip, zero overlap with notes)
+    if (_activeFeedback) {
+      const age = nowSec - _activeFeedback.spawnTime;
+      const totalLife = 0.85;
+      if (age > totalLife) {
+        _activeFeedback = null;
+      } else {
+        const enterT = Math.min(1, age / 0.08);
+        const fadeOut = age > 0.58 ? Math.max(0, 1 - (age - 0.58) / (totalLife - 0.58)) : 1;
+        const alpha = enterT * fadeOut;
+        const slideX = (1 - enterT) * 6;
+        drawJudgmentPill(g, cueRightX + 14 + slideX, cueY, _activeFeedback, alpha, w);
+      }
+    }
 
     // 9b. Live Microphone HUD Badge on Highway (bottom-left)
     if (_micEnabled) {
@@ -697,6 +739,64 @@ const SongPlayer = (() => {
 
     // 10. Sync HTML Header HUD (Score, Combo, Progress, Time)
     updateHTMLHUD();
+  }
+
+  function drawJudgmentPill(g, x, centerY, fb, alpha, canvasW) {
+    if (alpha <= 0.01) return;
+
+    const pillH = 28;
+    const countText = fb.count > 1 ? `×${fb.count}` : '';
+
+    g.save();
+    g.globalAlpha = alpha;
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
+
+    g.font = '700 12.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    const labelW = g.measureText(fb.text).width;
+
+    let countW = 0;
+    if (countText) {
+      g.font = '700 11.5px "JetBrains Mono", monospace';
+      countW = g.measureText(countText).width + 8;
+    }
+
+    const padLeft = 22; // status dot + gap
+    const padRight = 12;
+    const pillW = Math.ceil(padLeft + labelW + countW + padRight);
+    const pillX = Math.round(Math.min(x, canvasW - pillW - 14));
+    const pillY = Math.round(centerY - pillH / 2);
+
+    // Matte studio pill surface (zero neon glow)
+    g.fillStyle = '#1E1814';
+    roundRect(g, pillX, pillY, pillW, pillH, 6);
+    g.fill();
+
+    // Crisp colored border
+    g.strokeStyle = fb.color;
+    g.lineWidth = 1.4;
+    roundRect(g, pillX, pillY, pillW, pillH, 6);
+    g.stroke();
+
+    // Status dot
+    g.fillStyle = fb.color;
+    g.beginPath();
+    g.arc(pillX + 11, centerY, 3.6, 0, Math.PI * 2);
+    g.fill();
+
+    // Main judgment text
+    g.fillStyle = fb.textColor || '#F7EFE0';
+    g.font = '700 12.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    g.fillText(fb.text, pillX + padLeft, centerY + 0.5);
+
+    // Optional quiet repeat counter (e.g. ×3)
+    if (countText) {
+      g.fillStyle = '#AD9A80';
+      g.font = '700 11.5px "JetBrains Mono", monospace';
+      g.fillText(countText, pillX + padLeft + labelW + 7, centerY + 0.5);
+    }
+
+    g.restore();
   }
 
   function drawLiveMicOverlay(g, w, h, hitLineX) {
@@ -1062,7 +1162,8 @@ const SongPlayer = (() => {
           time: note.time,
           type: 'miss',
         });
-        spawnFeedback('Mimo!', '#EF4444', 18);
+        spawnFeedback('Mimo', '#EF4444', 'miss');
+        triggerHitVisual('#EF4444', 'miss', note.frets);
       }
     }
 
@@ -1137,30 +1238,18 @@ const SongPlayer = (() => {
       const dirBonus = matchedDir ? 50 : 0;
       _score += (100 + dirBonus) * (1 + Math.floor(_combo / 10));
 
-      const fbText = matchedDir ? `PERFEKTNÍ SMĚR! ${closest.arrow}` : 'PERFEKTNÍ!';
-      spawnFeedback(fbText, '#10B981', 24);
+      const fbText = matchedDir ? `Perfektní ${closest.arrow}` : 'Perfektní';
+      spawnFeedback(fbText, '#10B981', 'perfect');
       if (typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('perfect');
-
-      _hitRipples.push({
-        x: hitLineX,
-        y: h / 2,
-        color: '#10B981',
-        spawn: performance.now() / 1000,
-      });
+      triggerHitVisual('#10B981', 'perfect', closest.frets);
     } else if (dt <= GOOD_WINDOW) {
       closest.judgement = 'good';
       _goodCount++;
       _combo++;
       _score += 50 * (1 + Math.floor(_combo / 10));
-      spawnFeedback('DOBŘE!', '#38BDF8', 20);
+      spawnFeedback('Dobře', '#38BDF8', 'good');
       if (typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('good');
-
-      _hitRipples.push({
-        x: hitLineX,
-        y: h / 2,
-        color: '#38BDF8',
-        spawn: performance.now() / 1000,
-      });
+      triggerHitVisual('#38BDF8', 'good', closest.frets);
     }
 
     if (_combo > _maxCombo) _maxCombo = _combo;
@@ -1372,10 +1461,10 @@ const SongPlayer = (() => {
       });
 
       const msg = isSingleString
-        ? (playedLabel ? `ŠPATNÝ TÓN (${playedLabel})` : 'NEČISTÝ TÓN')
-        : (playedLabel ? `ŠPATNÝ AKORD (${playedLabel} místo ${note.chord})` : `NEČISTÝ AKORD (${note.chord})`);
-      spawnFeedback(msg, '#EF4444', 19);
-      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#EF4444', spawn: performance.now() / 1000 });
+        ? (playedLabel ? `Špatný tón · ${playedLabel}` : 'Nečistý tón')
+        : (playedLabel ? `Jiný akord · ${playedLabel} → ${note.chord}` : `Nečistý akord · ${note.chord}`);
+      spawnFeedback(msg, '#EF4444', 'miss');
+      triggerHitVisual('#EF4444', 'miss', note.frets);
       return;
     }
 
@@ -1408,15 +1497,15 @@ const SongPlayer = (() => {
           time: note.time,
           type: 'wrong_dir',
         });
-        spawnFeedback(`ŠPATNÝ SMĚR! (měl být ${note.arrow})`, '#F59E0B', 20);
+        spawnFeedback(`Špatný směr · ${note.arrow}`, '#F59E0B', 'warn');
       } else {
         note.judgement = 'good';
         _goodCount++;
         _combo++;
         _score += 35 * (1 + Math.floor(_combo / 10));
-        spawnFeedback(`POZOR SMĚR! Měl být ${note.arrow}`, '#F59E0B', 19);
+        spawnFeedback(`Pozor směr · ${note.arrow}`, '#F59E0B', 'warn');
       }
-      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#F59E0B', spawn: performance.now() / 1000 });
+      triggerHitVisual('#F59E0B', 'warn', note.frets);
       if (_combo > _maxCombo) _maxCombo = _combo;
       return;
     }
@@ -1429,10 +1518,10 @@ const SongPlayer = (() => {
       const dirBonus = dirMatched ? 50 : 0;
       _score += (100 + dirBonus) * (1 + Math.floor(_combo / 10));
       const fbText = dirMatched
-        ? `PERFEKTNÍ SMĚR! ${note.chord} ${note.arrow}`
-        : `PERFEKTNÍ! ${note.chord}`;
-      spawnFeedback(fbText, '#10B981', 23);
-      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#10B981', spawn: performance.now() / 1000 });
+        ? `Perfektní · ${note.chord} ${note.arrow}`
+        : `Perfektní · ${note.chord}`;
+      spawnFeedback(fbText, '#10B981', 'perfect');
+      triggerHitVisual('#10B981', 'perfect', note.frets);
     } else {
       note.judgement = 'good';
       _goodCount++;
@@ -1440,8 +1529,8 @@ const SongPlayer = (() => {
       const dirBonus = dirMatched ? 25 : 0;
       _score += (50 + dirBonus) * (1 + Math.floor(_combo / 10));
       const timingHint = absDt > 0.17 ? (signedDt < 0 ? ' (brzy)' : ' (pozdě)') : '';
-      spawnFeedback(`DOBŘE! ${note.chord}${timingHint}`, '#38BDF8', 20);
-      _hitRipples.push({ x: hitLineX, y: h / 2, color: '#38BDF8', spawn: performance.now() / 1000 });
+      spawnFeedback(`Dobře · ${note.chord}${timingHint}`, '#38BDF8', 'good');
+      triggerHitVisual('#38BDF8', 'good', note.frets);
     }
 
     if (_combo > _maxCombo) _maxCombo = _combo;
@@ -1512,17 +1601,43 @@ const SongPlayer = (() => {
     _onMicStateChange = cb || null;
   }
 
-  function spawnFeedback(text, color, size = 20) {
-    const { w, h } = getCanvasSize();
-    const hitLineX = Math.round(w * HIT_LINE_X_PERCENT);
-    _feedbackQueue.push({
+  function spawnFeedback(text, color, kind = 'perfect') {
+    const nowSec = performance.now() / 1000;
+    const textColors = {
+      perfect: '#6ED49B',
+      good: '#7DD3FC',
+      warn: '#F2C15A',
+      miss: '#F48882',
+    };
+
+    if (
+      _activeFeedback &&
+      _activeFeedback.kind === kind &&
+      _activeFeedback.text === text &&
+      nowSec - _activeFeedback.spawnTime < 1.25
+    ) {
+      _activeFeedback.count += 1;
+      _activeFeedback.spawnTime = nowSec;
+      return;
+    }
+
+    _activeFeedback = {
       text,
       color,
-      x: hitLineX + 60,
-      y: Math.round(h * 0.44),
-      size: size,
-      spawnTime: performance.now() / 1000,
-    });
+      textColor: textColors[kind] || '#F7EFE0',
+      kind,
+      count: 1,
+      spawnTime: nowSec,
+    };
+  }
+
+  function triggerHitVisual(color, kind, frets = null) {
+    const nowSec = performance.now() / 1000;
+    _hitLineFlash = { color, kind, frets, spawnTime: nowSec };
+    if (kind !== 'miss') {
+      _hitRipples.push({ color, frets, spawn: nowSec });
+      if (_hitRipples.length > 2) _hitRipples.shift();
+    }
   }
 
   // ── Song Lifecycle ───────────────────────────────────────────────────
@@ -1549,7 +1664,8 @@ const SongPlayer = (() => {
     _dirEvaluatedCount = 0;
     _pendingMicNotes = [];
     _mistakes = [];
-    _feedbackQueue = [];
+    _activeFeedback = null;
+    _hitLineFlash = null;
     _hitRipples = [];
     _lastClickBeat = -999;
     _lastRibbonSlotIdx = -1;

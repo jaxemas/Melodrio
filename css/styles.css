@@ -267,28 +267,28 @@ img, svg {
 }
 
 /* --------------------------------------------------------------------------
-   4. Login Screen — Warm Walnut Studio Split
+   4. Login Screen — Warm Walnut Studio Split (Full-Viewport)
    -------------------------------------------------------------------------- */
 #login-screen {
   min-height: 100vh;
+  width: 100%;
   background-color: var(--bg-canvas);
 }
 
 .login-shell {
   min-height: 100vh;
-  max-width: 1360px;
-  margin: 0 auto;
+  width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(380px, 470px);
+  grid-template-columns: minmax(0, 1.38fr) minmax(440px, 0.92fr);
 }
 
 .login-editorial {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: clamp(28px, 4.5vw, 56px) clamp(24px, 4.5vw, 64px);
+  padding: clamp(28px, 4.2vh, 56px) clamp(32px, 5vw, 96px);
   border-right: var(--hairline);
-  gap: var(--space-6);
+  gap: clamp(20px, 3vh, 36px);
 }
 
 .login-colophon {
@@ -313,12 +313,12 @@ img, svg {
 }
 
 .login-masthead {
-  margin-top: var(--space-6);
+  margin-top: clamp(20px, 3vh, 36px);
 }
 
 .login-title {
   font-family: var(--font-display);
-  font-size: clamp(3rem, 6vw, 4.8rem);
+  font-size: clamp(3.2rem, 5.2vw, 5.4rem);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 0.98;
@@ -327,19 +327,23 @@ img, svg {
 }
 
 .login-subtitle {
-  max-width: 52ch;
-  font-size: 1.02rem;
+  max-width: 62ch;
+  font-size: clamp(1rem, 1.1vw, 1.15rem);
   line-height: 1.66;
   color: var(--ink-secondary);
 }
 
 .login-specimen {
   padding: var(--space-2) 0;
+  display: flex;
+  align-items: center;
 }
 
 .specimen-svg {
   width: 100%;
   height: auto;
+  max-height: 40vh;
+  display: block;
 }
 
 .login-ledger {
@@ -354,8 +358,8 @@ img, svg {
 .ledger-item {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 14px 16px;
+  gap: 4px;
+  padding: clamp(14px, 1.8vh, 20px) clamp(16px, 2vw, 24px);
   border-bottom: var(--hairline);
 }
 
@@ -374,7 +378,7 @@ img, svg {
 }
 
 .ledger-val {
-  font-size: var(--text-sm);
+  font-size: clamp(0.875rem, 0.95vw, 0.975rem);
   font-weight: 600;
   color: var(--ink-primary);
 }
@@ -383,17 +387,18 @@ img, svg {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(24px, 4vw, 48px);
+  padding: clamp(28px, 4.2vh, 56px) clamp(28px, 4vw, 64px);
   background-color: var(--bg-inset);
 }
 
 .login-card {
   width: 100%;
+  max-width: 500px;
   background-color: var(--bg-surface);
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
-  padding: var(--space-6);
+  padding: clamp(24px, 3vh, 36px) clamp(24px, 2.8vw, 38px);
 }
 
 .login-header {
@@ -404,13 +409,13 @@ img, svg {
 
 .login-card-title {
   font-family: var(--font-display);
-  font-size: 1.65rem;
+  font-size: clamp(1.65rem, 1.8vw, 1.95rem);
   font-weight: 700;
   margin-bottom: 4px;
 }
 
 .login-card-note {
-  font-size: var(--text-xs);
+  font-size: clamp(0.8rem, 0.85vw, 0.875rem);
   color: var(--ink-muted);
 }
 
