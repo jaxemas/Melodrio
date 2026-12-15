@@ -84,19 +84,25 @@ const AudioSynth = (() => {
     'G7':   [3, 2, 0, 0, 0, 1],
     'C7':   [-1, 3, 2, 3, 1, 0],
 
-    // Mollové 7 & Rozšířené akordy (add9, sus4, m7, maj7, dim, slash)
+    // Mollové 7 & Rozšířené akordy (add9, sus2, sus4, m7, maj7, 6, dim, slash)
     'Am7':    [-1, 0, 2, 0, 1, 0],
     'Em7':    [0, 2, 2, 0, 3, 0],
     'Dm7':    [-1, -1, 0, 2, 1, 1],
+    'Bm7':    [-1, 2, 4, 2, 3, 2],
+    'F#m7':   [2, 4, 2, 2, 2, 2],
     'Fmaj7':  [-1, -1, 3, 2, 1, 0],
     'Cmaj7':  [-1, 3, 2, 0, 0, 0],
     'Dmaj7':  [-1, -1, 0, 2, 2, 2],
+    'Gmaj7':  [3, 2, 0, 0, 0, 2],
+    'Amaj7':  [-1, 0, 2, 1, 2, 0],
     'Cadd9':  [-1, 3, 2, 0, 3, 3],
+    'Asus2':  [-1, 0, 2, 2, 0, 0],
     'Dsus2':  [-1, -1, 0, 2, 3, 0],
     'Bsus2':  [-1, 2, 4, 4, 2, 2],
     'Gsus2':  [3, 0, 0, 2, 3, 3],
     'Dsus4':  [-1, -1, 0, 2, 3, 3],
     'Asus4':  [-1, 0, 2, 2, 3, 0],
+    'Esus4':  [0, 2, 2, 2, 0, 0],
     'A7sus4': [-1, 0, 2, 0, 3, 0],
     'D6/9':   [2, 0, 0, 2, 0, 0],
     'F6':     [-1, -1, 3, 2, 3, 1],
@@ -325,10 +331,10 @@ const AudioSynth = (() => {
    * @param {string} chordName
    * @param {number} stringNum 1-6 (1=high E, 6=low E)
    */
-  function pluckChordString(chordName, stringNum, capo = 0) {
+  function pluckChordString(chordName, stringNum, capo = 0, shapeOverride = null) {
     if (stringNum < 1 || stringNum > 6) return null;
     const capoShift = Math.max(0, parseInt(capo, 10) || 0);
-    const shape = CHORD_SHAPES[chordName];
+    const shape = Array.isArray(shapeOverride) ? shapeOverride : CHORD_SHAPES[chordName];
     if (!shape) {
       playString(stringNum, capoShift);
       return { muted: false, stringNum, fret: 0 };
@@ -390,12 +396,14 @@ const AudioSynth = (() => {
    * @param {object} opts { pattern: 'pima'|'camp'|'ballad'|'pinch'|'check_clean', tempo: 1.0, onPluck: (str, finger) => void }
    */
   function arpeggiateChord(chordName, opts = {}) {
-    const shape = CHORD_SHAPES[chordName];
+    const shape = Array.isArray(opts.shapeOverride) ? opts.shapeOverride : CHORD_SHAPES[chordName];
     if (!shape) return [];
 
     const patternId = opts.pattern || 'full';
     const tempo = Math.max(0.4, Math.min(2.5, opts.tempo || 1.0));
     const onPluck = opts.onPluck || null;
+    const capoShift = Math.max(0, parseInt(opts.capo, 10) || 0);
+    const shapeOverride = Array.isArray(opts.shapeOverride) ? opts.shapeOverride : null;
 
     // Collect all playable (unmuted) strings from lowest to highest
     const playable = [];
@@ -506,7 +514,7 @@ const AudioSynth = (() => {
 
     sequence.forEach(step => {
       setTimeout(() => {
-        pluckChordString(chordName, step.str);
+        pluckChordString(chordName, step.str, capoShift, shapeOverride);
         if (typeof onPluck === 'function') {
           onPluck(step.str, step.finger);
         }

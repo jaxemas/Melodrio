@@ -381,6 +381,397 @@ const Practice = (() => {
       shape: [-1, 0, 2, 2, 3, 0],
       tip: 'Krásný vznášivý akord, který se často střídá s A dur a A moll v baladách.'
     },
+    {
+      name: 'Asus2',
+      fullName: 'A sus 2',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['asus2'],
+      rootString: 5,
+      fingers: [
+        { string: 4, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 3, fret: 2, finger: 2, label: 'Prostředník (2)' }
+      ],
+      openStrings: [1, 2, 5],
+      mutedStrings: [6],
+      shape: [-1, 0, 2, 2, 0, 0],
+      tip: 'Velmi snadný a vzdušný akustický akord — stačí zvednout 3. prst z A dur.'
+    },
+    {
+      name: 'Esus4',
+      fullName: 'E sus 4',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['esus4'],
+      rootString: 6,
+      fingers: [
+        { string: 5, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 4, fret: 2, finger: 3, label: 'Prsteník (3)' },
+        { string: 3, fret: 2, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [1, 2, 6],
+      mutedStrings: [],
+      shape: [0, 2, 2, 2, 0, 0],
+      tip: 'Dramatický průtahový akord, který se přirozeně rozvádí do E dur.'
+    },
+    {
+      name: 'Dsus2',
+      fullName: 'D sus 2',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['dsus2'],
+      rootString: 4,
+      fingers: [
+        { string: 3, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 2, fret: 3, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [1, 4],
+      mutedStrings: [5, 6],
+      shape: [-1, -1, 0, 2, 3, 0],
+      tip: 'Otevřený, zasněný zvuk bez tercie. Používá se mj. v akustické úpravě Aerials.'
+    },
+    {
+      name: 'A7sus4',
+      fullName: 'A7 sus 4',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['a7sus4'],
+      rootString: 5,
+      fingers: [
+        { string: 4, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 2, fret: 3, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [1, 3, 5],
+      mutedStrings: [6],
+      shape: [-1, 0, 2, 0, 3, 0],
+      tip: 'Typický moderní akustický akord z písní Wonderwall a Wish You Were Here.'
+    },
+    {
+      name: 'Dmaj7',
+      fullName: 'D maj 7',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['dmaj7'],
+      rootString: 4,
+      fingers: [
+        { string: 3, fret: 2, finger: 1, label: 'Ukazovák (minibarré)' },
+        { string: 2, fret: 2, finger: 1, label: 'Ukazovák (minibarré)' },
+        { string: 1, fret: 2, finger: 1, label: 'Ukazovák (minibarré)' }
+      ],
+      openStrings: [4],
+      mutedStrings: [5, 6],
+      shape: [-1, -1, 0, 2, 2, 2],
+      tip: 'Klíčový akord akustické verze Everlong (Foo Fighters). Přitlač jedním ukazovákem spodní 3 struny na 2. pražci.'
+    },
+    {
+      name: 'Cmaj7',
+      fullName: 'C maj 7',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['cmaj7'],
+      rootString: 5,
+      fingers: [
+        { string: 4, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 5, fret: 3, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [1, 2, 3],
+      mutedStrings: [6],
+      shape: [-1, 3, 2, 0, 0, 0],
+      tip: 'C dur bez ukazováku! Využívá se v akustické verzi Zombie (The Cranberries) i v baladách.'
+    },
+    {
+      name: 'Fmaj7',
+      fullName: 'F maj 7',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['fmaj7'],
+      rootString: 4,
+      fingers: [
+        { string: 2, fret: 1, finger: 1, label: 'Ukazovák (1)' },
+        { string: 3, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 4, fret: 3, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [1],
+      mutedStrings: [5, 6],
+      shape: [-1, -1, 3, 2, 1, 0],
+      tip: 'Snadná a nádherně znějící akustická alternativa k F dur (použitá v Let It Be a Riptide).'
+    },
+    {
+      name: 'Gmaj7',
+      fullName: 'G maj 7',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Střední',
+      aliases: ['gmaj7'],
+      rootString: 6,
+      fingers: [
+        { string: 5, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 1, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 6, fret: 3, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [2, 3, 4],
+      mutedStrings: [],
+      shape: [3, 2, 0, 0, 0, 2],
+      tip: 'Snový, teplý akord ideální pro akustický folk a indie rock.'
+    },
+    {
+      name: 'Amaj7',
+      fullName: 'A maj 7',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['amaj7'],
+      rootString: 5,
+      fingers: [
+        { string: 3, fret: 1, finger: 1, label: 'Ukazovák (1)' },
+        { string: 4, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 2, fret: 2, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [1, 5],
+      mutedStrings: [6],
+      shape: [-1, 0, 2, 1, 2, 0],
+      tip: 'Jemný, romantický akord v tónině A dur. Snadno se drží v pohodlném trojúhelníku.'
+    },
+    {
+      name: 'Gsus2',
+      fullName: 'G sus 2',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Střední',
+      aliases: ['gsus2'],
+      rootString: 6,
+      fingers: [
+        { string: 3, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 6, fret: 3, finger: 2, label: 'Prostředník (2)' },
+        { string: 2, fret: 3, finger: 3, label: 'Prsteník (3)' },
+        { string: 1, fret: 3, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [4, 5],
+      mutedStrings: [],
+      shape: [3, 0, 0, 2, 3, 3],
+      tip: 'Zvonivý akustický akord z akustické úpravy Everlong (Foo Fighters).'
+    },
+    {
+      name: 'D6/9',
+      fullName: 'D6/9 (s basem F#)',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['d6/9', 'd6'],
+      rootString: 6,
+      fingers: [
+        { string: 6, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 3, fret: 2, finger: 2, label: 'Prostředník (2)' }
+      ],
+      openStrings: [1, 2, 4, 5],
+      mutedStrings: [],
+      shape: [2, 0, 0, 2, 0, 0],
+      tip: 'Legendární dvouprstý akord ze skladby A Horse with No Name — prsty se jen rozkročí z Em na 6. a 3. strunu.'
+    },
+    {
+      name: 'G6',
+      fullName: 'G6 (otevřený hmat)',
+      category: 'Mollové 7 & Rozšířené',
+      catKey: 'rozsirene',
+      difficulty: 'Lehká',
+      aliases: ['g6'],
+      rootString: 6,
+      fingers: [
+        { string: 6, fret: 3, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [1, 2, 3, 4],
+      mutedStrings: [5],
+      shape: [3, -1, 0, 0, 0, 0],
+      tip: 'Jednoprstý akustický hmat z Zombie (The Cranberries); v Rose na kolejích se hraje i posuvně v 5. poloze.'
+    },
+    {
+      name: 'G6/F#',
+      fullName: 'G6 s basem F#',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Lehká',
+      aliases: ['g6/f#'],
+      rootString: 6,
+      fingers: [
+        { string: 6, fret: 2, finger: 2, label: 'Prostředník (2)' }
+      ],
+      openStrings: [1, 2, 3, 4],
+      mutedStrings: [5],
+      shape: [2, -1, 0, 0, 0, 0],
+      tip: 'Jediný posun prstu z 3. na 2. pražec z akordu G6 — charakteristický basový sestup v akustické verzi Zombie.'
+    },
+    {
+      name: 'D/F#',
+      fullName: 'D dur s basem F#',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Střední',
+      aliases: ['d/f#'],
+      rootString: 6,
+      fingers: [
+        { string: 6, fret: 2, finger: 1, label: 'Ukazovák / Palec' },
+        { string: 3, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 1, fret: 2, finger: 3, label: 'Prsteník (3)' },
+        { string: 2, fret: 3, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [4],
+      mutedStrings: [5],
+      shape: [2, -1, 0, 2, 3, 2],
+      tip: 'Plynulý basový přechod mezi G dur a Em (např. Hey Jude, Wonderwall, Perfect).'
+    },
+    {
+      name: 'G/B',
+      fullName: 'G dur s basem H (B)',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Lehká',
+      aliases: ['g/b', 'g/h'],
+      rootString: 5,
+      fingers: [
+        { string: 5, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 1, fret: 3, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [2, 3, 4],
+      mutedStrings: [6],
+      shape: [-1, 2, 0, 0, 0, 3],
+      tip: 'Elegantní přechodový akord s basem H na 5. struně — zásadní v akustické verzi Aerials.'
+    },
+    {
+      name: 'Em/B',
+      fullName: 'E moll s basem H (B)',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Lehká',
+      aliases: ['em/b', 'em/h'],
+      rootString: 5,
+      fingers: [
+        { string: 5, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 4, fret: 2, finger: 3, label: 'Prsteník (3)' }
+      ],
+      openStrings: [1, 2, 3],
+      mutedStrings: [6],
+      shape: [-1, 2, 2, 0, 0, 0],
+      tip: 'Klasický tvar Em hraný od 5. struny (bez tlustého E). Vytváří sestupný bas C → Em/B → Am v Aerials.'
+    },
+    {
+      name: 'C/G',
+      fullName: 'C dur s basem G',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Střední',
+      aliases: ['c/g'],
+      rootString: 6,
+      fingers: [
+        { string: 2, fret: 1, finger: 1, label: 'Ukazovák (1)' },
+        { string: 4, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 6, fret: 3, finger: 3, label: 'Prsteník (3)' },
+        { string: 5, fret: 3, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [1, 3],
+      mutedStrings: [],
+      shape: [3, 3, 2, 0, 1, 0],
+      tip: 'Plnější, mohutnější C dur s hlubokým basem G na 6. struně (Let It Be, Wish You Were Here).'
+    },
+    {
+      name: 'F6',
+      fullName: 'F6 (táborákový posuvný)',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Střední',
+      aliases: ['f6'],
+      rootString: 4,
+      fingers: [
+        { string: 1, fret: 1, finger: 1, label: 'Ukazovák (1)' },
+        { string: 3, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 4, fret: 3, finger: 3, label: 'Prsteník (3)' },
+        { string: 2, fret: 3, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [],
+      mutedStrings: [5, 6],
+      shape: [-1, -1, 3, 2, 3, 1],
+      tip: 'Ikonický čtyřprstý hmat z Rosy na kolejích od Wabiho Daňka — stejným tvarem kloužeš na F#6 a G6.'
+    },
+    {
+      name: 'F#6',
+      fullName: 'Fis 6 (posuvný)',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Střední',
+      aliases: ['f#6', 'fis6'],
+      rootString: 4,
+      fingers: [
+        { string: 1, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 3, fret: 3, finger: 2, label: 'Prostředník (2)' },
+        { string: 4, fret: 4, finger: 3, label: 'Prsteník (3)' },
+        { string: 2, fret: 4, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [],
+      mutedStrings: [5, 6],
+      shape: [-1, -1, 4, 3, 4, 2],
+      tip: 'Tvar F6 posunutý o 1 pražec výš — průchozí akord v Rose na kolejích.'
+    },
+    {
+      name: 'Edim',
+      fullName: 'E zmenšený (Edim)',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Střední',
+      aliases: ['edim'],
+      rootString: 4,
+      fingers: [
+        { string: 4, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 2, fret: 2, finger: 2, label: 'Prostředník (2)' },
+        { string: 3, fret: 3, finger: 3, label: 'Prsteník (3)' },
+        { string: 1, fret: 3, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [],
+      mutedStrings: [5, 6],
+      shape: [-1, -1, 2, 3, 2, 3],
+      tip: 'Charakteristický zmenšený přechodový akord ze Stánků od Nedvědů.'
+    },
+    {
+      name: 'Cdim',
+      fullName: 'C zmenšený (Cdim)',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Střední',
+      aliases: ['cdim'],
+      rootString: 5,
+      fingers: [
+        { string: 3, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 5, fret: 3, finger: 2, label: 'Prostředník (2)' },
+        { string: 4, fret: 4, finger: 3, label: 'Prsteník (3)' },
+        { string: 2, fret: 4, finger: 4, label: 'Malíček (4)' }
+      ],
+      openStrings: [],
+      mutedStrings: [1, 6],
+      shape: [-1, 3, 4, 2, 4, -1],
+      tip: 'Napínavý zmenšený přechodový akord ze sloky Rosy na kolejích (mezi Am a F6).'
+    },
+    {
+      name: 'E5',
+      fullName: 'E5 (Akustický kvintakord)',
+      category: 'Slash & Speciální',
+      catKey: 'slash',
+      difficulty: 'Lehká',
+      aliases: ['e5'],
+      rootString: 6,
+      fingers: [
+        { string: 5, fret: 2, finger: 1, label: 'Ukazovák (1)' },
+        { string: 4, fret: 2, finger: 2, label: 'Prostředník (2)' }
+      ],
+      openStrings: [6],
+      mutedStrings: [1, 2, 3],
+      shape: [0, 2, 2, -1, -1, -1],
+      tip: 'Surový, úderný kvintakord bez tercie — přesně tak ho hraje Kurt Cobain ve sloce About a Girl.'
+    },
 
     // ── Barré & Pokročilé akordy ───────────────────────
     {
@@ -525,7 +916,129 @@ const Practice = (() => {
       openStrings: [],
       mutedStrings: [6],
       shape: [-1, 3, 5, 5, 4, 3],
-      tip: 'C moll od 5. struny na 3. pražci. Tvar Am posunutý s barré na 3. pražec.'
+      tip: 'C moll od 5. struny na 3. pražci. Tvar Am posunutý s barré na 3. pražec (Creep – Radiohead).'
+    },
+    {
+      name: 'Bsus2',
+      fullName: 'H sus 2 (Bsus2)',
+      category: 'Barré / Pokročilé',
+      catKey: 'barre',
+      difficulty: 'Střední',
+      aliases: ['hsus2', 'bsus2'],
+      rootString: 5,
+      fingers: [
+        { string: 5, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 4, fret: 4, finger: 3, label: 'Prsteník (3)' },
+        { string: 3, fret: 4, finger: 4, label: 'Malíček (4)' },
+        { string: 2, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 1, fret: 2, finger: 1, label: 'Ukazovák (Barré)' }
+      ],
+      openStrings: [],
+      mutedStrings: [6],
+      shape: [-1, 2, 4, 4, 2, 2],
+      tip: 'Klíčový barré akord v akustické verzi Everlong (Foo Fighters) — jednodušší než B dur, stačí ukazovák na 2. pražci a dva prsty na 4. pražci.'
+    },
+    {
+      name: 'C#m',
+      fullName: 'Cis moll (C#m)',
+      category: 'Barré / Pokročilé',
+      catKey: 'barre',
+      difficulty: 'Těžká',
+      aliases: ['c#m', 'cism'],
+      rootString: 5,
+      fingers: [
+        { string: 5, fret: 4, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 4, fret: 6, finger: 3, label: 'Prsteník (3)' },
+        { string: 3, fret: 6, finger: 4, label: 'Malíček (4)' },
+        { string: 2, fret: 5, finger: 2, label: 'Prostředník (2)' },
+        { string: 1, fret: 4, finger: 1, label: 'Ukazovák (Barré)' }
+      ],
+      openStrings: [],
+      mutedStrings: [6],
+      shape: [-1, 4, 6, 6, 5, 4],
+      tip: 'Barré akord od 5. struny na 4. pražci (tvar Am). Zní v refrénu About a Girl od Nirvany.'
+    },
+    {
+      name: 'F#',
+      fullName: 'Fis dur (F#)',
+      category: 'Barré / Pokročilé',
+      catKey: 'barre',
+      difficulty: 'Těžká',
+      aliases: ['f#', 'fis'],
+      rootString: 6,
+      fingers: [
+        { string: 6, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 5, fret: 4, finger: 3, label: 'Prsteník (3)' },
+        { string: 4, fret: 4, finger: 4, label: 'Malíček (4)' },
+        { string: 3, fret: 3, finger: 2, label: 'Prostředník (2)' },
+        { string: 2, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 1, fret: 2, finger: 1, label: 'Ukazovák (Barré)' }
+      ],
+      openStrings: [],
+      mutedStrings: [],
+      shape: [2, 4, 4, 3, 2, 2],
+      tip: 'Tvar F dur posunutý o 1 pražec výš na 2. pražec. Použitý v refrénu About a Girl.'
+    },
+    {
+      name: 'Bb',
+      fullName: 'B dur (Bb / A#)',
+      category: 'Barré / Pokročilé',
+      catKey: 'barre',
+      difficulty: 'Těžká',
+      aliases: ['bb', 'a#', 'bdur_flat'],
+      rootString: 5,
+      fingers: [
+        { string: 5, fret: 1, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 4, fret: 3, finger: 2, label: 'Prostředník (2)' },
+        { string: 3, fret: 3, finger: 3, label: 'Prsteník (3)' },
+        { string: 2, fret: 3, finger: 4, label: 'Malíček (4)' },
+        { string: 1, fret: 1, finger: 1, label: 'Ukazovák (Barré)' }
+      ],
+      openStrings: [],
+      mutedStrings: [6],
+      shape: [-1, 1, 3, 3, 3, 1],
+      tip: 'Častý akord v tónině F dur. Tvar A dur s barré ukazovákem na 1. pražci.'
+    },
+    {
+      name: 'Bm7',
+      fullName: 'H moll 7 (Bm7 / Hm7)',
+      category: 'Barré / Pokročilé',
+      catKey: 'barre',
+      difficulty: 'Střední',
+      aliases: ['hm7', 'bm7'],
+      rootString: 5,
+      fingers: [
+        { string: 5, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 4, fret: 4, finger: 3, label: 'Prsteník (3)' },
+        { string: 3, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 2, fret: 3, finger: 2, label: 'Prostředník (2)' },
+        { string: 1, fret: 2, finger: 1, label: 'Ukazovák (Barré)' }
+      ],
+      openStrings: [],
+      mutedStrings: [6],
+      shape: [-1, 2, 4, 2, 3, 2],
+      tip: 'Snadnější a měkčí barré alternativa k Bm (Hm) — bez malíčku, krásný jazzově-folkový zvuk.'
+    },
+    {
+      name: 'F#m7',
+      fullName: 'Fis moll 7 (F#m7)',
+      category: 'Barré / Pokročilé',
+      catKey: 'barre',
+      difficulty: 'Střední',
+      aliases: ['f#m7', 'fism7'],
+      rootString: 6,
+      fingers: [
+        { string: 6, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 5, fret: 4, finger: 3, label: 'Prsteník (3)' },
+        { string: 4, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 3, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 2, fret: 2, finger: 1, label: 'Ukazovák (Barré)' },
+        { string: 1, fret: 2, finger: 1, label: 'Ukazovák (Barré)' }
+      ],
+      openStrings: [],
+      mutedStrings: [],
+      shape: [2, 4, 2, 2, 2, 2],
+      tip: 'Vzdušnější verze F#m s jediným prsteníkem navíc k barré ukazováku na 2. pražci.'
     }
   ];
 
@@ -549,10 +1062,10 @@ const Practice = (() => {
         <div class="view-header">
           <div class="view-header-row">
             <h1>Trénink a atlas akordů</h1>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('#/songs')">Repertoár 25 skladeb →</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('#/songs')">Repertoár ${(window.App && window.App.SONGS_25) ? window.App.SONGS_25.length : 37} skladeb →</button>
           </div>
           <p class="view-subtitle">
-            Atlas 27 akordů s interaktivním hmatníkem, přechody mezi dvěma akordy, P-I-M-A vybrnkávání a opakování 48 lekcí.
+            Atlas ${CHORD_LIBRARY.length} akordů s interaktivním hmatníkem, přechody mezi dvěma akordy, P-I-M-A vybrnkávání a opakování 48 lekcí.
           </p>
         </div>
 
@@ -665,11 +1178,12 @@ const Practice = (() => {
   function renderAtlasTab(container) {
     const chord = _selectedChord;
     const categories = [
-      { key: 'all', label: 'Vše (27)' },
+      { key: 'all', label: `Vše (${CHORD_LIBRARY.length})` },
       { key: 'durove', label: 'Durové' },
       { key: 'mollove', label: 'Mollové' },
       { key: 'septakordy', label: 'Dominantní 7' },
       { key: 'rozsirene', label: 'Rozšířené' },
+      { key: 'slash', label: 'Slash & Speciální' },
       { key: 'barre', label: 'Barré' }
     ];
 
@@ -678,7 +1192,7 @@ const Practice = (() => {
         <div class="practice-chord-sidebar">
           <div class="panel-head" style="margin-bottom: 10px; padding-bottom: 8px;">
             <strong style="font-size: 0.88rem;">Knihovna akordů</strong>
-            <span class="mono" style="font-size: 0.72rem; color: var(--ink-muted);">27 hmatů</span>
+            <span class="mono" style="font-size: 0.72rem; color: var(--ink-muted);">${CHORD_LIBRARY.length} hmatů</span>
           </div>
 
           <input
@@ -865,9 +1379,52 @@ const Practice = (() => {
     // Silent execution: pure acoustic guitar tones only!
   }
 
-  function pluckSingleString(chordName, stringNum) {
+  function getChordData(chordName, shapeOverride = null) {
+    const base = CHORD_LIBRARY.find(c =>
+      c.name === chordName ||
+      (c.aliases && c.aliases.some(a => a.toLowerCase() === String(chordName || '').toLowerCase()))
+    );
+    if (!Array.isArray(shapeOverride)) {
+      if (base) return base;
+      const synthShape = (typeof AudioSynth !== 'undefined' && AudioSynth.CHORD_SHAPES)
+        ? AudioSynth.CHORD_SHAPES[chordName]
+        : null;
+      if (!synthShape) return null;
+      shapeOverride = synthShape;
+    }
+
+    // Build chord descriptor from custom voicing shapeOverride [E2, A2, D3, G3, B3, E4]
+    const fingers = [];
+    const openStrings = [];
+    const mutedStrings = [];
+    let rootString = 6;
+    for (let i = 0; i < 6; i++) {
+      const strNum = 6 - i;
+      const fret = shapeOverride[i];
+      if (fret < 0) mutedStrings.push(strNum);
+      else if (fret === 0) openStrings.push(strNum);
+      else fingers.push({ string: strNum, fret, finger: '●', label: `${fret}. pražec` });
+    }
+    for (let i = 0; i < 6; i++) {
+      if (shapeOverride[i] >= 0) { rootString = 6 - i; break; }
+    }
+    return {
+      name: chordName,
+      fullName: base ? `${base.fullName} (alternativní poloha)` : chordName,
+      category: base ? base.category : 'Akustický hmat',
+      difficulty: base ? base.difficulty : 'Střední',
+      rootString,
+      fingers,
+      openStrings,
+      mutedStrings,
+      shape: shapeOverride,
+      tip: base ? base.tip : 'Klikni na libovolnou strunu v diagramu pro kontrolu čistoty tónu.'
+    };
+  }
+
+  function pluckSingleString(chordName, stringNum, capo = 0, shapeOverride = null) {
     if (typeof AudioSynth === 'undefined') return;
-    AudioSynth.pluckChordString(chordName, stringNum);
+    AudioSynth.pluckChordString(chordName, stringNum, capo, shapeOverride);
     flashPluckingString(stringNum);
   }
 
@@ -893,12 +1450,16 @@ const Practice = (() => {
 
   /**
    * Render Warm Rosewood Acoustic Fretboard SVG (on sunlit parchment plate).
+   * Supports higher fret positions (startFret > 1) and optional capo/voicing callbacks.
    */
-  function renderFretboardSvg(chord) {
-    const width = 460;
-    const height = 240;
-    const maxFret = Math.max(4, ...chord.fingers.map(f => f.fret));
-    const frets = Math.min(6, Math.max(4, maxFret));
+  function renderFretboardSvg(chord, opts = {}) {
+    const width = opts.width || 460;
+    const height = opts.height || 240;
+    const frettedVals = chord.fingers.map(f => f.fret).filter(f => f > 0);
+    const minFret = frettedVals.length > 0 ? Math.min(...frettedVals) : 1;
+    const maxFret = frettedVals.length > 0 ? Math.max(...frettedVals) : 4;
+    const startFret = maxFret > 5 ? Math.max(1, minFret - 1) : 1;
+    const frets = Math.max(4, Math.min(6, maxFret - startFret + 1));
     const leftMargin = 58;
     const rightMargin = 24;
     const topMargin = 38;
@@ -907,29 +1468,39 @@ const Practice = (() => {
     const fretWidth = (width - leftMargin - rightMargin) / frets;
     const stringHeight = (height - topMargin - bottomMargin) / 5;
     const stringNames = ['E', 'A', 'D', 'G', 'H', 'e'];
+    const capoShift = Math.max(0, parseInt(opts.capo, 10) || 0);
+    const shapeArg = Array.isArray(opts.shapeOverride) ? `, [${opts.shapeOverride.join(',')}]` : '';
+    const safeName = String(chord.name || '').replace(/'/g, "\\'");
+    const pluckCall = (strNum) => `Practice.pluckSingleString('${safeName}', ${strNum}, ${capoShift}${shapeArg})`;
 
     let svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width: 100%; height: auto; font-family: 'JetBrains Mono', monospace; user-select: none;">`;
 
     // Warm rosewood fingerboard
     svg += `<rect x="${leftMargin}" y="${topMargin - 8}" width="${width - leftMargin - rightMargin}" height="${height - topMargin - bottomMargin + 16}" fill="#4B2E1E" rx="4" stroke="#241A14" stroke-width="2" />`;
 
-    // Pearloid fret inlays (fret 3 & 5)
-    for (let f = 1; f <= frets; f++) {
-      if (f === 3 || f === 5) {
-        const ix = leftMargin + (f - 0.5) * fretWidth;
+    // Pearloid fret inlays (frets 3, 5, 7, 9)
+    for (let i = 0; i < frets; i++) {
+      const actualFret = startFret + i;
+      if (actualFret === 3 || actualFret === 5 || actualFret === 7 || actualFret === 9) {
+        const ix = leftMargin + (i + 0.5) * fretWidth;
         const iy = topMargin + 2.5 * stringHeight;
         svg += `<circle cx="${ix}" cy="${iy}" r="5.5" fill="#F6ECD8" opacity="0.55" />`;
       }
     }
 
-    // Bone nut
-    svg += `<rect x="${leftMargin - 6}" y="${topMargin - 8}" width="7" height="${height - topMargin - bottomMargin + 16}" fill="#241A14" rx="1" />`;
+    // Bone nut (only when viewing from 1st fret; otherwise subtle fret bar)
+    if (startFret === 1) {
+      svg += `<rect x="${leftMargin - 6}" y="${topMargin - 8}" width="7" height="${height - topMargin - bottomMargin + 16}" fill="#241A14" rx="1" />`;
+    } else {
+      svg += `<line x1="${leftMargin}" y1="${topMargin - 7}" x2="${leftMargin}" y2="${topMargin + 5 * stringHeight + 7}" stroke="#C9A25B" stroke-width="2.6" />`;
+    }
 
     // Brass fret wires
-    for (let f = 1; f <= frets; f++) {
-      const x = leftMargin + f * fretWidth;
+    for (let i = 0; i < frets; i++) {
+      const actualFret = startFret + i;
+      const x = leftMargin + (i + 1) * fretWidth;
       svg += `<line x1="${x}" y1="${topMargin - 7}" x2="${x}" y2="${topMargin + 5 * stringHeight + 7}" stroke="#C9A25B" stroke-width="2.2" />`;
-      svg += `<text x="${x - fretWidth / 2}" y="${height - 9}" fill="#4A3A2E" font-size="11" font-weight="700" text-anchor="middle">${f}. pražec</text>`;
+      svg += `<text x="${x - fretWidth / 2}" y="${height - 9}" fill="#4A3A2E" font-size="11" font-weight="700" text-anchor="middle">${actualFret}. pražec</text>`;
     }
 
     // Bronze strings (6 to 1)
@@ -938,14 +1509,14 @@ const Practice = (() => {
       const thickness = 1.1 + (5 - s) * 0.34;
       const stringNum = 6 - s;
 
-      svg += `<rect x="${leftMargin}" y="${y - 12}" width="${width - leftMargin - rightMargin}" height="24" fill="transparent" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})" />`;
+      svg += `<rect x="${leftMargin}" y="${y - 12}" width="${width - leftMargin - rightMargin}" height="24" fill="transparent" style="cursor: pointer;" onclick="${pluckCall(stringNum)}" />`;
       svg += `<line id="fret-str-line-${stringNum}" data-original-width="${thickness}" x1="${leftMargin}" y1="${y}" x2="${width - rightMargin}" y2="${y}" stroke="#E5D3B3" stroke-width="${thickness}" opacity="0.9" style="pointer-events: none;" />`;
-      svg += `<text x="${leftMargin - 20}" y="${y + 4}" fill="#241A14" font-size="12" font-weight="700" text-anchor="middle" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})">${stringNames[s]}</text>`;
+      svg += `<text x="${leftMargin - 20}" y="${y + 4}" fill="#241A14" font-size="12" font-weight="700" text-anchor="middle" style="cursor: pointer;" onclick="${pluckCall(stringNum)}">${stringNames[s]}</text>`;
 
       if (chord.mutedStrings.includes(stringNum)) {
         svg += `<text x="${leftMargin - 40}" y="${y + 5}" fill="#C83C34" font-size="14" font-weight="700" text-anchor="middle">×</text>`;
       } else if (chord.openStrings.includes(stringNum)) {
-        svg += `<circle cx="${leftMargin - 40}" cy="${y}" r="5.5" fill="none" stroke="#2E8B57" stroke-width="2.2" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${stringNum})" />`;
+        svg += `<circle cx="${leftMargin - 40}" cy="${y}" r="5.5" fill="none" stroke="#2E8B57" stroke-width="2.2" style="cursor: pointer;" onclick="${pluckCall(stringNum)}" />`;
       }
     }
 
@@ -953,10 +1524,11 @@ const Practice = (() => {
     for (const f of chord.fingers) {
       const sIdx = 6 - f.string;
       const y = topMargin + sIdx * stringHeight;
-      const x = leftMargin + (f.fret - 0.5) * fretWidth;
+      const relFret = f.fret - startFret + 1;
+      const x = leftMargin + (relFret - 0.5) * fretWidth;
 
-      svg += `<circle cx="${x}" cy="${y}" r="13" fill="#C94722" stroke="#F6ECD8" stroke-width="2" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${f.string})" />`;
-      svg += `<text x="${x}" y="${y + 4.5}" fill="#FFFBF4" font-size="12" font-weight="700" text-anchor="middle" style="cursor: pointer;" onclick="Practice.pluckSingleString('${chord.name}', ${f.string})">${f.finger}</text>`;
+      svg += `<circle cx="${x}" cy="${y}" r="13" fill="#C94722" stroke="#F6ECD8" stroke-width="2" style="cursor: pointer;" onclick="${pluckCall(f.string)}" />`;
+      svg += `<text x="${x}" y="${y + 4.5}" fill="#FFFBF4" font-size="12" font-weight="700" text-anchor="middle" style="cursor: pointer;" onclick="${pluckCall(f.string)}">${f.finger}</text>`;
     }
 
     svg += `</svg>`;
@@ -1623,6 +2195,8 @@ const Practice = (() => {
     setTransBars,
     setTransTempo,
     startTransitionWorkout,
+    getChordData,
+    renderFretboardSvg,
     CHORD_LIBRARY
   };
 })();
