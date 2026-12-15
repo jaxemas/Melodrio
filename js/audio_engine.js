@@ -931,13 +931,15 @@ const AudioEngine = (() => {
   }
 
   /**
-   * Cílená verifikace očekávaného akordu pro herní pás (SongPlayer).
+   * Cílená verifikace očekávaného akordu pro ladičku i herní pás (SongPlayer).
    * Kontroluje, zda hráč zahrál cílový akord, nebo jiný akord.
-   * Podporuje transpozici při použití kapodastru (`opts.capo`).
+   * Podporuje transpozici při použití kapodastru (`opts.capo`),
+   * herní toleranci (`opts.mode === 'gameplay'`) a seznam akordů skladby (`opts.allowedChords`).
    */
   function verifyExpectedChord(expectedName, detection, opts = {}) {
     const canonExpected = canonicalChordName(expectedName);
     const capo = Math.max(0, parseInt(opts && opts.capo, 10) || 0);
+    const isGameplay = !!(opts && opts.mode === 'gameplay');
     const expectedObj = capo > 0
       ? getTransposedChordInfo(canonExpected, capo)
       : getChordInfo(canonExpected);
@@ -945,14 +947,29 @@ const AudioEngine = (() => {
       return { matched: false, score: 0, playedChord: null, reason: 'no_signal' };
     }
 
-    const expectedScore = scoreChordCandidate(expectedObj, detection.features);
+    const features = detection.features;
+    const expectedScore = scoreChordCandidate(expectedObj, features);
     const top = detection.candidates && detection.candidates[0] ? detection.candidates[0] : null;
     const topName = top ? top.name : null;
     const topScore = top ? top.score : 0;
+    const gap = topScore - expectedScore;
 
-    // Přímá shoda #1 (u kapodastru porovnáme transponovaný template přímo proti nejlepšímu kandidátovi)
-    if ((capo === 0 && topName === canonExpected && expectedScore >= 0.52) ||
-        (capo > 0 && expectedScore >= 0.52 && expectedScore >= topScore - 0.02)) {
+    // Kontrola jasného rozporu dur ↔ moll (např. E místo Em, A místo Am, Dm místo D)
+    let oppositeThirdConflict = false;
+    if (expectedObj.expectedThirdPc >= 0 && expectedObj.oppositeThirdPc >= 0 && features.chromaDisplay) {
+      const exp3 = features.chromaDisplay[expectedObj.expectedThirdPc] || 0;
+      const opp3 = features.chromaDisplay[expectedObj.oppositeThirdPc] || 0;
+      const oppMin = isGameplay ? 0.24 : 0.48;
+      const oppRatio = isGameplay ? 2.1 : 1.45;
+      if (opp3 > oppMin && opp3 > exp3 * oppRatio) {
+        oppositeThirdConflict = true;
+      }
+    }
+
+    // Přímá shoda #1
+    const exactMinScore = isGameplay ? 0.40 : 0.52;
+    if ((capo === 0 && topName === canonExpected && expectedScore >= exactMinScore) ||
+        (capo > 0 && expectedScore >= exactMinScore && expectedScore >= topScore - (isGameplay ? 0.05 : 0.02))) {
       return {
         matched: true,
         score: expectedScore,
@@ -961,25 +978,67 @@ const AudioEngine = (() => {
       };
     }
 
-    // Blízká shoda (např. Em vs Em7/Em/B nebo C vs Cadd9/C/G, kde rozdíl skóre je nepatrný
-    // a cílový akord má vysoké skóre + správnou tercii)
-    const gap = topScore - expectedScore;
-    if (expectedScore >= 0.56 && gap <= 0.085) {
-      // Ověř, že nedošlo k záměně dur/moll (např. E místo Em)
-      let oppositeThirdConflict = false;
-      if (expectedObj.expectedThirdPc >= 0 && expectedObj.oppositeThirdPc >= 0) {
-        const exp3 = detection.features.chromaDisplay[expectedObj.expectedThirdPc];
-        const opp3 = detection.features.chromaDisplay[expectedObj.oppositeThirdPc];
-        if (opp3 > 0.48 && opp3 > exp3 * 1.45) {
-          oppositeThirdConflict = true;
+    // Blízká shoda (např. Em vs Em7/G6 nebo C vs Cadd9/C/G, případně mírně nedomačkaná struna)
+    const closeMinScore = isGameplay ? 0.42 : 0.56;
+    const closeMaxGap = isGameplay ? 0.15 : 0.085;
+    if (expectedScore >= closeMinScore && gap <= closeMaxGap && !oppositeThirdConflict) {
+      return {
+        matched: true,
+        score: expectedScore,
+        playedChord: expectedName,
+        reason: 'close_match'
+      };
+    }
+
+    // Herní mód: přirozená tolerance pro reálnou akustickou kytaru, notebookový mikrofon a začátečníky
+    if (isGameplay && !oppositeThirdConflict && features.chromaDisplay && features.l1 > 1e-7) {
+      // 1) Porovnání proti akordům, které se skutečně hrají v dané skladbě
+      //    (zabrání tomu, aby okrajové akordy jako D6/9, G6, Em7 přebily cílový akord)
+      if (Array.isArray(opts.allowedChords) && opts.allowedChords.length > 0 && expectedScore >= 0.35) {
+        let bestOtherSongScore = 0;
+        for (let i = 0; i < opts.allowedChords.length; i++) {
+          const otherCanon = canonicalChordName(opts.allowedChords[i]);
+          if (!otherCanon || otherCanon === canonExpected) continue;
+          const otherObj = capo > 0
+            ? getTransposedChordInfo(otherCanon, capo)
+            : getChordInfo(otherCanon);
+          if (!otherObj) continue;
+          const s = scoreChordCandidate(otherObj, features);
+          if (s > bestOtherSongScore) bestOtherSongScore = s;
+        }
+        if (expectedScore >= bestOtherSongScore - 0.055 && gap <= 0.22) {
+          return {
+            matched: true,
+            score: expectedScore,
+            playedChord: expectedName,
+            reason: 'song_pool_match'
+          };
         }
       }
-      if (!oppositeThirdConflict) {
+
+      // 2) Částečná / lehce nedokonalá shoda (např. 1 tlumená nebo drnčící struna)
+      let presentTones = 0;
+      let inEnergy = 0;
+      for (let i = 0; i < expectedObj.pitchClasses.length; i++) {
+        const pc = expectedObj.pitchClasses[i];
+        if ((features.chromaDisplay[pc] || 0) >= 0.16) presentTones++;
+        if (features.chromaRaw) inEnergy += features.chromaRaw[pc] || 0;
+      }
+      const inRatio = inEnergy / features.l1;
+      const rootStrength = features.chromaDisplay[expectedObj.rootPc] || 0;
+      const minTonesNeeded = Math.min(2, expectedObj.pitchClasses.length);
+
+      if (
+        expectedScore >= 0.35 &&
+        presentTones >= minTonesNeeded &&
+        (rootStrength >= 0.20 || inRatio >= 0.50) &&
+        gap <= 0.21
+      ) {
         return {
           matched: true,
           score: expectedScore,
           playedChord: expectedName,
-          reason: 'close_match'
+          reason: 'tolerant_match'
         };
       }
     }
@@ -987,7 +1046,7 @@ const AudioEngine = (() => {
     return {
       matched: false,
       score: expectedScore,
-      playedChord: (topScore >= 0.50 && topName) ? topName : null,
+      playedChord: (topScore >= (isGameplay ? 0.44 : 0.50) && topName) ? topName : null,
       reason: topName ? 'wrong_chord' : 'unclear'
     };
   }
@@ -1293,16 +1352,17 @@ const AudioEngine = (() => {
     const fastMetrics = extractFastFrameMetrics(_magBufFast, sr, _fastAnalyser.fftSize);
 
     // Adaptivní šumové dno (učí se pomalu, když není ostrý úder)
-    const rmsGate = Math.min(0.06, Math.max(0.010 / _sensitivity, _noiseFloorRms * (2.3 / Math.sqrt(_sensitivity))));
-    const fluxThresh = Math.max(0.08 / _sensitivity, _fluxBaseline * (2.6 / Math.sqrt(_sensitivity)));
+    // Jemnější práh zachytí i měkčí údery nahoru při doznívajících strunách
+    const rmsGate = Math.min(0.055, Math.max(0.0075 / _sensitivity, _noiseFloorRms * (1.95 / Math.sqrt(_sensitivity))));
+    const fluxThresh = Math.max(0.055 / _sensitivity, _fluxBaseline * (2.05 / Math.sqrt(_sensitivity)));
 
     const isMetronomeBlank = (now - _lastMetronomeClickAt) < 48;
     const rmsRatio = _prevFastRms > 1e-5 ? (fastRms / _prevFastRms) : 0;
 
     const strongOnset =
       fastRms >= rmsGate &&
-      (flux >= fluxThresh || (rmsRatio >= 1.75 && fastRms >= rmsGate * 1.35)) &&
-      (!isMetronomeBlank || fastRms >= rmsGate * 2.8);
+      (flux >= fluxThresh || (rmsRatio >= 1.38 && fastRms >= rmsGate * 1.15)) &&
+      (!isMetronomeBlank || fastRms >= rmsGate * 2.4);
 
     if (strongOnset && (now - _lastOnsetAt) >= _refractoryMs) {
       // Pokud dobíhal předchozí úder, uzavři ho předčasně
