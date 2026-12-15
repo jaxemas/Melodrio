@@ -1064,9 +1064,6 @@ const Practice = (() => {
             <h1>Trénink a atlas akordů</h1>
             <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('#/songs')">Repertoár ${(window.App && window.App.SONGS_25) ? window.App.SONGS_25.length : 37} skladeb →</button>
           </div>
-          <p class="view-subtitle">
-            Atlas ${CHORD_LIBRARY.length} akordů s interaktivním hmatníkem, přechody mezi dvěma akordy, P-I-M-A vybrnkávání a opakování 48 lekcí.
-          </p>
         </div>
 
         <div class="practice-tabs" role="tablist" aria-label="Režimy tréninku">

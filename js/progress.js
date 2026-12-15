@@ -808,16 +808,6 @@ window.Progress = {
 
             <div class="settings-row">
               <div>
-                <div style="font-size: 0.9rem; font-weight: 600; color: var(--semantic-err-text);">Resetovat studijní postup</div>
-                <p style="font-size: 0.8rem; margin: 2px 0 0;">Smaže dokončené lekce, XP a odznaky tohoto účtu.</p>
-              </div>
-              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-progress">
-                Resetovat postup
-              </button>
-            </div>
-
-            <div class="settings-row">
-              <div>
                 <div style="font-size: 0.9rem; font-weight: 600;">Odhlášení</div>
                 <p style="font-size: 0.8rem; margin: 2px 0 0;">Odhlásí aktuální profil na tomto zařízení.</p>
               </div>
@@ -834,7 +824,6 @@ window.Progress = {
     const volumeSlider = document.getElementById('setting-volume');
     const volumeDisplay = document.getElementById('volume-val-display');
     const soundToggle = document.getElementById('setting-sound-toggle');
-    const resetBtn = document.getElementById('btn-reset-progress');
     const logoutBtn = document.getElementById('btn-profile-logout');
 
     if (logoutBtn) {
@@ -862,55 +851,6 @@ window.Progress = {
         localStorage.setItem('melodrio_sound_enabled', enabled ? 'true' : 'false');
         if (window.Sounds) {
           window.Sounds.enabled = enabled;
-        }
-      });
-    }
-
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        if (window.UI && typeof window.UI.showModal === 'function') {
-          window.UI.showModal(
-            'Resetovat veškerý postup?',
-            `
-              <p class="text-white mb-2">Opravdu si přeješ smazat veškerý svůj postup, získané body XP, dokončené lekce i odznaky?</p>
-              <p class="text-error font-bold mb-0">Tuto akci nelze vzít zpět!</p>
-            `,
-            [
-              {
-                text: 'Zrušit',
-                action: () => {
-                  if (window.UI && typeof window.UI.hideModal === 'function') {
-                    window.UI.hideModal();
-                  }
-                }
-              },
-              {
-                text: 'Ano, smazat vše',
-                danger: true,
-                action: () => {
-                  window.Progress.initializeForNewUser();
-                  if (window.UI && typeof window.UI.hideModal === 'function') {
-                    window.UI.hideModal();
-                  }
-                  if (window.UI && typeof window.UI.showToast === 'function') {
-                    window.UI.showToast('Veškerý postup byl úspěšně vymazán.', 'info');
-                  }
-                  window.Progress.renderProfile();
-                  if (window.App && typeof window.App.renderSidebar === 'function') {
-                    window.App.renderSidebar();
-                  }
-                  if (window.App && typeof window.App.renderDashboard === 'function') {
-                    window.App.renderDashboard();
-                  }
-                }
-              }
-            ]
-          );
-        } else {
-          if (confirm('Opravdu si přeješ smazat veškerý postup?')) {
-            window.Progress.initializeForNewUser();
-            window.Progress.renderProfile();
-          }
         }
       });
     }

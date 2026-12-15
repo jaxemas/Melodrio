@@ -1117,9 +1117,6 @@ const Tuner = (() => {
       }
     }
 
-    if (_els.bannerSubtitle) {
-      _els.bannerSubtitle.textContent = `${tuning.fullName} ${tuning.pattern} (A4 = 440 Hz) i polyfonní rozpoznávání akordů a směru úderu.`;
-    }
     if (_els.tuningDesc) {
       _els.tuningDesc.textContent = `${tuning.pattern} — ${tuning.description}`;
     }
@@ -1228,10 +1225,7 @@ const Tuner = (() => {
     container.innerHTML = `
       <div class="tuner-page">
         <div class="tuner-banner">
-          <div>
-            <h1>Chromatická ladička & Akordy</h1>
-            <p id="tuner-banner-subtitle">${activeTuning.fullName} ${activeTuning.pattern} (A4 = 440 Hz) i polyfonní rozpoznávání akordů a směru úderu.</p>
-          </div>
+          <h1>Chromatická ladička & Akordy</h1>
           <span class="view-count-meta">Mikrofon · 8192-FFT · ±50 centů</span>
         </div>
 
@@ -1378,7 +1372,6 @@ const Tuner = (() => {
     `;
 
     _els = {
-      bannerSubtitle: document.getElementById('tuner-banner-subtitle'),
       tuningDesc: document.getElementById('tuner-tuning-desc'),
       stringsGrid: document.getElementById('tuner-strings-grid'),
       calBtn: document.getElementById('tuner-cal-btn'),

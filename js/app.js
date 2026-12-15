@@ -574,50 +574,6 @@ window.App = {
       `;
     }
 
-    // 2b. Render #dashboard-god-panel (Archival brass admin console)
-    const godPanelContainer = document.getElementById('dashboard-god-panel');
-    if (godPanelContainer) {
-      if (this.isGod()) {
-        godPanelContainer.innerHTML = `
-          <div class="god-panel">
-            <div class="god-panel-head">
-              <div>
-                <h3 class="god-panel-title">Správcovská konzole</h3>
-                <p style="font-size: 0.82rem; color: var(--ink-secondary); margin-top: 2px;">
-                  Plný přístup ke všem 48 lekcím, ${this.SONGS_25.length} skladbám, 16 odznakům a testovacím stavům.
-                </p>
-              </div>
-              <span class="god-panel-tag">SPRÁVCE · GOD MODE</span>
-            </div>
-
-            <div class="god-panel-controls" style="margin-bottom: 12px;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godUnlockAllLessons()">Odemknout 48 lekcí</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godCompleteAllLessons()">Dokončit 48 lekcí</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godSetMaxXP()">Nastavit 12 500 XP</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godUnlockBadges()">Odemknout 16 odznaků</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godToggleStreak()">Přepnout sérii (0/1)</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.godResetProgress()">Resetovat postup</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.testGodAscension()">Přehrát God animaci</button>
-            </div>
-
-            <div class="god-panel-controls" style="padding-top: 10px; border-top: 1px solid rgba(138, 101, 24, 0.22);">
-              <label for="god-lesson-jump-select" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-secondary);">Skok na lekci:</label>
-              <select id="god-lesson-jump-select" class="god-select">
-                ${Array.from({ length: 48 }, (_, i) => i + 1).map(id => {
-                  const lesson = window.Lessons && window.Lessons.getLesson(id);
-                  const title = lesson ? lesson.title : `Lekce ${id}`;
-                  return `<option value="${id}">${String(id).padStart(2, '0')} · ${title}</option>`;
-                }).join('')}
-              </select>
-              <button type="button" class="btn btn-primary btn-sm" onclick="App.godJumpSelectedLesson()">Otevřít lekci →</button>
-            </div>
-          </div>
-        `;
-      } else {
-        godPanelContainer.innerHTML = '';
-      }
-    }
-
     this.renderMissionHub();
     this.renderStoryMap();
     this.renderDashboardSidebar();
@@ -966,19 +922,6 @@ window.App = {
           </a>
         </div>
       </div>
-
-      ${isGod ? `
-      <div class="dashboard-companion-card">
-        <div class="companion-head">
-          <span class="companion-title">Rychlý správce</span>
-          <span class="companion-meta" style="color: var(--semantic-gold);">GOD</span>
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <button type="button" class="btn btn-secondary btn-sm" style="flex: 1;" onclick="App.godSetMaxXP()">Max XP</button>
-          <button type="button" class="btn btn-secondary btn-sm" style="flex: 1;" onclick="App.godToggleStreak()">Série</button>
-        </div>
-      </div>
-      ` : ''}
     `;
   },
   continueCurrentLesson() {
@@ -1779,168 +1722,6 @@ window.App = {
       if (window.UI) {
         window.UI.showToast(enabled ? 'Zvuky byly zapnuty.' : 'Zvuky byly vypnuty.', 'info');
       }
-    }
-  },
-  /**
-   * God Mode / Admin Action: replay the golden God ascension animation.
-   */
-  testGodAscension() {
-    if (!this.isGod()) return;
-    if (!window.UI || typeof window.UI.playGodAscension !== 'function') return;
-
-    let avatar = '👑';
-    if (window.Auth && typeof window.Auth.getUser === 'function') {
-      const user = window.Auth.getUser();
-      if (user && user.avatar) avatar = user.avatar;
-    }
-
-    if (window.Sounds && typeof window.Sounds.playGodAscension === 'function') {
-      window.Sounds.playGodAscension();
-    }
-    window.UI.playGodAscension({ avatar });
-  },
-
-  /**
-   * God Mode / Admin Action: Unlock all 15 lessons
-   */
-  godUnlockAllLessons() {
-    const all = Array.from({ length: 48 }, (_, i) => i + 1);
-    localStorage.setItem('melodrio_completed_lessons', JSON.stringify(all));
-    if (window.Progress && typeof window.Progress.initGodMode === 'function') {
-      window.Progress.initGodMode();
-    }
-    if (window.UI) {
-      window.UI.showToast('🔓 Všech 48 lekcí bylo odemčeno a zpřístupněno!', 'success');
-      window.UI.showConfetti();
-    }
-    this.renderDashboard();
-    this.renderSidebar();
-  },
-
-  /**
-   * God Mode / Admin Action: Complete all 15 lessons with max XP
-   */
-  godCompleteAllLessons() {
-    const all = Array.from({ length: 48 }, (_, i) => i + 1);
-    localStorage.setItem('melodrio_completed_lessons', JSON.stringify(all));
-    localStorage.setItem('melodrio_xp', '12500');
-    if (window.Progress && typeof window.Progress.initGodMode === 'function') {
-      window.Progress.initGodMode();
-    }
-    if (window.UI) {
-      window.UI.showToast('✅ Všech 48 lekcí dokončeno se 100% skóre!', 'success');
-      window.UI.showConfetti();
-    }
-    this.renderDashboard();
-    this.renderSidebar();
-  },
-
-  /**
-   * God Mode / Admin Action: Set maximum XP (10 000 XP - Olymp)
-   */
-  godSetMaxXP() {
-    localStorage.setItem('melodrio_xp', '12500');
-    if (window.Progress && window.Progress.state) {
-      window.Progress.state.xp = 12500;
-      if (typeof window.Progress.save === 'function') {
-        window.Progress.save();
-      }
-    }
-    if (window.UI) {
-      window.UI.showToast('⭐ Nastaveno 12 500 XP – dosažena hodnost Bůh kytary!', 'success');
-      window.UI.showConfetti();
-    }
-    this.renderDashboard();
-    this.renderSidebar();
-  },
-
-  /**
-   * God Mode / Admin Action: Unlock all 16 badges
-   */
-  godUnlockBadges() {
-    const allBadgeIds = [
-      'first_chord', 'streak_3', 'streak_7', 'streak_30',
-      'garage_master', 'open_mic', 'stage_virtuoso',
-      'speed_demon', 'tuner_pro', 'ear_master',
-      'repertoire_5', 'repertoire_15', 'repertoire_25',
-      'xp_500', 'xp_2000', 'god_guitar'
-    ];
-    localStorage.setItem('melodrio_badges', JSON.stringify(allBadgeIds));
-    if (window.Progress && window.Progress.state) {
-      window.Progress.state.badges = allBadgeIds;
-      if (typeof window.Progress.save === 'function') {
-        window.Progress.save();
-      }
-    }
-    if (window.UI) {
-      window.UI.showToast('🏆 Všech 16 odznaků bylo úspěšně odemčeno!', 'success');
-      window.UI.showConfetti();
-    }
-    this.renderDashboard();
-  },
-
-  /**
-   * God Mode / Admin Action: Toggle streak (0 ↔ 1 den)
-   */
-  godToggleStreak() {
-    let current = 0;
-    if (window.Progress && typeof window.Progress.getStreak === 'function') {
-      current = window.Progress.getStreak();
-    } else {
-      const s = this.getProgressData().streak;
-      current = typeof s === 'number' ? s : 0;
-    }
-    const targetStreak = current === 0 ? 1 : 0;
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const streakObj = {
-      current: targetStreak,
-      lastDate: targetStreak === 1 ? todayStr : null,
-      best: targetStreak
-    };
-    try {
-      localStorage.setItem('melodrio_streak', JSON.stringify(streakObj));
-    } catch (e) {}
-
-    if (window.Progress) {
-      const pData = window.Progress._getdata();
-      pData.streak = streakObj;
-      window.Progress._save(pData);
-    }
-
-    this.renderDashboard();
-    this.renderSidebar();
-    if (window.UI) {
-      window.UI.showToast(`🔥 Denní série přepnuta na: ${this.formatStreak(targetStreak)}`, 'success');
-    }
-  },
-
-  /**
-   * God Mode / Admin Action: Reset progress for testing
-   */
-  godResetProgress() {
-    if (window.Progress && typeof window.Progress.resetProgress === 'function') {
-      window.Progress.resetProgress();
-    } else {
-      localStorage.removeItem('melodrio_xp');
-      localStorage.removeItem('melodrio_completed_lessons');
-      localStorage.removeItem('melodrio_badges');
-      localStorage.setItem('melodrio_streak', JSON.stringify({ current: 0, lastDate: null, best: 0 }));
-    }
-    if (window.UI) {
-      window.UI.showToast('🔄 Postup byl resetován na výchozí hodnoty.', 'info');
-    }
-    this.renderDashboard();
-    this.renderSidebar();
-  },
-
-  /**
-   * God Mode / Admin Action: Jump to selected lesson
-   */
-  godJumpSelectedLesson() {
-    const select = document.getElementById('god-lesson-jump-select');
-    if (select && select.value) {
-      window.location.hash = `#/lesson/${select.value}`;
     }
   },
 
@@ -3113,21 +2894,13 @@ window.App = {
           <h1>Repertoár skladeb</h1>
           <span class="view-count-meta">${unlockedCount} / ${this.SONGS_25.length} odemčeno</span>
         </div>
-        <div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 6px;">
-          <p class="view-subtitle" style="margin: 0;">
-            ${isGod
-              ? `Správcovský režim: všech ${this.SONGS_25.length} skladeb je odemčeno pro náhled akordů i herní dráhu.`
-              : 'Skladby se odemykají podle dokončených lekcí a zvládnutých akordů.'
-            }
-          </p>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-accent btn-sm" onclick="App.pickRandomSong()" title="Vybere náhodnou skladbu z aktuálního filtru">
-              🎲 Náhodná píseň
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
-              Harmonogram odemykání
-            </button>
-          </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+          <button type="button" class="btn btn-accent btn-sm" onclick="App.pickRandomSong()" title="Vybere náhodnou skladbu z aktuálního filtru">
+            🎲 Náhodná píseň
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
+            Harmonogram odemykání
+          </button>
         </div>
       </div>
 
