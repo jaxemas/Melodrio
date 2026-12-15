@@ -15,14 +15,111 @@ const Tuner = (() => {
 
   const A4 = 440;
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B', 'H'];
-  const STRINGS = [
-    { num: 6, name: 'E', octave: 2, midi: 40, freq: 82.41, label: 'E2' },
-    { num: 5, name: 'A', octave: 2, midi: 45, freq: 110.00, label: 'A2' },
-    { num: 4, name: 'D', octave: 3, midi: 50, freq: 146.83, label: 'D3' },
-    { num: 3, name: 'G', octave: 3, midi: 55, freq: 196.00, label: 'G3' },
-    { num: 2, name: 'H', octave: 3, midi: 59, freq: 246.94, label: 'H3' },
-    { num: 1, name: 'E', octave: 4, midi: 64, freq: 329.63, label: 'E4' }
+  const TUNING_STORAGE_KEY = 'melodrio_tuner_tuning';
+  const STANDARD_MIDIS = [40, 45, 50, 55, 59, 64]; // struny 6 → 1
+
+  function buildTuningStrings(midis) {
+    return midis.map((midi, idx) => {
+      const num = 6 - idx;
+      const name = NOTE_NAMES[((midi % 12) + 12) % 12];
+      const octave = Math.floor(midi / 12) - 1;
+      const freq = A4 * Math.pow(2, (midi - 69) / 12);
+      const shift = midi - STANDARD_MIDIS[idx];
+      return {
+        num,
+        name,
+        octave,
+        midi,
+        freq,
+        label: `${name}${octave}`,
+        shift
+      };
+    });
+  }
+
+  const TUNINGS = [
+    {
+      id: 'standard',
+      name: 'Standard',
+      fullName: 'Standardní ladění',
+      pattern: 'E–A–D–G–H–e',
+      description: 'Klasické kytarové ladění pro většinu písní a lekcí.',
+      strings: buildTuningStrings([40, 45, 50, 55, 59, 64])
+    },
+    {
+      id: 'drop_d',
+      name: 'Drop D',
+      fullName: 'Drop D',
+      pattern: 'D–A–D–G–H–e',
+      description: '6. struna podladěná o celý tón (E → D). Hluboký bas pro Everlong (Acoustic) i moderní folk.',
+      strings: buildTuningStrings([38, 45, 50, 55, 59, 64])
+    },
+    {
+      id: 'eb_standard',
+      name: '½ tónu níž (Eb)',
+      fullName: 'Eb Standard (½ tónu níž)',
+      pattern: 'D#–G#–C#–F#–B–d#',
+      description: 'Všechny struny o půltón níž. Měkčí dohmat a příjemnější tónina pro zpěv (Nirvana, Green Day).',
+      strings: buildTuningStrings([39, 44, 49, 54, 58, 63])
+    },
+    {
+      id: 'dadgad',
+      name: 'DADGAD',
+      fullName: 'DADGAD',
+      pattern: 'D–A–D–G–A–d',
+      description: 'Akustické a keltské fingerstyle ladění (6., 2. a 1. struna o tón níž).',
+      strings: buildTuningStrings([38, 45, 50, 55, 57, 62])
+    },
+    {
+      id: 'open_g',
+      name: 'Open G',
+      fullName: 'Open G',
+      pattern: 'D–G–D–G–H–d',
+      description: 'Prázdné struny zní jako akord G dur — skvělé pro blues, folk a slide kytaru.',
+      strings: buildTuningStrings([38, 43, 50, 55, 59, 62])
+    }
   ];
+
+  function loadSavedTuningId() {
+    try {
+      const saved = localStorage.getItem(TUNING_STORAGE_KEY);
+      if (saved && TUNINGS.some(t => t.id === saved)) return saved;
+    } catch (e) { /* ignore storage errors */ }
+    return 'standard';
+  }
+
+  let _tuningId = loadSavedTuningId();
+
+  function getActiveTuning() {
+    return TUNINGS.find(t => t.id === _tuningId) || TUNINGS[0];
+  }
+
+  function getActiveStrings() {
+    return getActiveTuning().strings;
+  }
+
+  function formatShiftBadge(shift) {
+    if (!shift) return '';
+    if (shift === -1) return '−½ tónu';
+    if (shift === -2) return '−1 tón';
+    if (shift === 1) return '+½ tónu';
+    if (shift === 2) return '+1 tón';
+    return shift < 0 ? `${shift} půlt.` : `+${shift} půlt.`;
+  }
+
+  function renderStringsButtonsHtml() {
+    return getActiveStrings().map(st => {
+      const badge = formatShiftBadge(st.shift);
+      const shiftHint = badge ? ` (${badge} oproti Standardu)` : '';
+      return `
+        <button type="button" class="tuner-string-btn${st.shift ? ' is-altered' : ''}" id="tuner-string-${st.num}" onclick="Tuner.selectString(${st.num})" title="${st.num}. struna – ${st.label} (${st.freq.toFixed(2)} Hz)${shiftHint}">
+          ${badge ? `<span class="tuner-string-shift">${badge}</span>` : ''}
+          <strong style="font-size: 1.05rem;">${st.name}<span class="tuner-string-oct">${st.octave}</span></strong>
+          <span class="tuner-string-freq">${st.num}. · ${st.freq.toFixed(1)} Hz</span>
+        </button>
+      `;
+    }).join('');
+  }
 
   const QUICK_CHORDS = ['Em', 'Am', 'Dm', 'C', 'G', 'D', 'E', 'A', 'F', 'B7', 'Em7', 'Cadd9'];
 
@@ -631,16 +728,21 @@ const Tuner = (() => {
       }
     }
 
+    const activeStrings = getActiveStrings();
     const activeString = _target ? _target.num : (() => {
       if (!_hasSignal || _noteMidi == null) return null;
-      const match = STRINGS.find(s => s.midi === _noteMidi);
+      const match = activeStrings.find(s => s.midi === _noteMidi);
       if (match) return match.num;
       const pitchClass = ((_noteMidi % 12) + 12) % 12;
-      const sameClass = STRINGS.find(s => ((s.midi % 12) + 12) % 12 === pitchClass);
-      return sameClass ? sameClass.num : null;
+      const sameClass = activeStrings.filter(s => ((s.midi % 12) + 12) % 12 === pitchClass);
+      if (sameClass.length) {
+        sameClass.sort((a, b) => Math.abs(a.midi - _noteMidi) - Math.abs(b.midi - _noteMidi));
+        return sameClass[0].num;
+      }
+      return null;
     })();
 
-    STRINGS.forEach(st => {
+    activeStrings.forEach(st => {
       const btn = document.getElementById(`tuner-string-${st.num}`);
       if (!btn) return;
       const isActive = st.num === activeString;
@@ -974,8 +1076,47 @@ const Tuner = (() => {
     }
   }
 
+  function setTuning(tuningId) {
+    const tuning = TUNINGS.find(t => t.id === tuningId);
+    if (!tuning) return;
+    _tuningId = tuning.id;
+    try {
+      localStorage.setItem(TUNING_STORAGE_KEY, _tuningId);
+    } catch (e) { /* ignore storage errors */ }
+
+    // Pokud byla zacílená konkrétní struna, přemapuj ji na stejné číslo struny v novém ladění
+    if (_target) {
+      _target = tuning.strings.find(s => s.num === _target.num) || null;
+      if (_target && _hasSignal && _freq > 0) {
+        _cents = clamp(1200 * Math.log2(_freq / _target.freq), -600, 600);
+        _displayCents = clamp(_cents, -GAUGE_MAX_CENTS, GAUGE_MAX_CENTS);
+      }
+    }
+
+    if (_els.bannerSubtitle) {
+      _els.bannerSubtitle.textContent = `${tuning.fullName} ${tuning.pattern} (A4 = 440 Hz) i polyfonní rozpoznávání akordů a směru úderu.`;
+    }
+    if (_els.tuningDesc) {
+      _els.tuningDesc.textContent = `${tuning.pattern} — ${tuning.description}`;
+    }
+    if (_els.stringsGrid) {
+      _els.stringsGrid.innerHTML = renderStringsButtonsHtml();
+    }
+    TUNINGS.forEach(t => {
+      const btn = document.getElementById(`tuner-tuning-btn-${t.id}`);
+      if (btn) btn.classList.toggle('is-active', t.id === _tuningId);
+    });
+
+    _readoutCache = { note: '', freq: '', cents: '', status: '', band: '' };
+    _history = [];
+    updateReadouts(true);
+    drawGauge();
+    drawHistory();
+    if (_els.autoBtn) _els.autoBtn.classList.toggle('is-target', !_target);
+  }
+
   function selectString(num) {
-    const st = STRINGS.find(s => s.num === num);
+    const st = getActiveStrings().find(s => s.num === num);
     if (!st) return;
     _target = (_target && _target.num === num) ? null : st;
     if (_hasSignal && _freq > 0) {
@@ -1058,12 +1199,14 @@ const Tuner = (() => {
     _targetChord = null;
     resetDetectionState();
 
+    const activeTuning = getActiveTuning();
+
     container.innerHTML = `
       <div class="tuner-page">
         <div class="tuner-banner">
           <div>
             <h1>Chromatická ladička & Akordy</h1>
-            <p>Standardní ladění E–A–D–G–H–e (A4 = 440 Hz) i polyfonní rozpoznávání akordů a směru úderu.</p>
+            <p id="tuner-banner-subtitle">${activeTuning.fullName} ${activeTuning.pattern} (A4 = 440 Hz) i polyfonní rozpoznávání akordů a směru úderu.</p>
           </div>
           <span class="view-count-meta">Mikrofon · 8192-FFT · ±50 centů</span>
         </div>
@@ -1117,6 +1260,21 @@ const Tuner = (() => {
             </div>
 
             <div id="tuner-strings-wrap">
+              <div class="tuner-tuning-section">
+                <div class="tuner-strings-head" style="margin-bottom: 8px;">
+                  <h3>Ladění kytary</h3>
+                  <span class="mono" style="font-size: 0.74rem; color: var(--ink-muted);" id="tuner-tuning-desc">${activeTuning.pattern} — ${activeTuning.description}</span>
+                </div>
+                <div class="tuner-tuning-presets" role="group" aria-label="Volba ladění kytary">
+                  ${TUNINGS.map(t => `
+                    <button type="button" class="tuner-tuning-pill ${t.id === activeTuning.id ? 'is-active' : ''}" id="tuner-tuning-btn-${t.id}" onclick="Tuner.setTuning('${t.id}')" title="${t.fullName} (${t.pattern})">
+                      <span>${t.name}</span>
+                      <span class="tuner-tuning-pill-pattern">${t.pattern}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
               <div class="tuner-strings-head">
                 <h3>Referenční struny</h3>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -1125,13 +1283,8 @@ const Tuner = (() => {
                 </div>
               </div>
 
-              <div class="tuner-strings">
-                ${STRINGS.map(st => `
-                  <button type="button" class="tuner-string-btn" id="tuner-string-${st.num}" onclick="Tuner.selectString(${st.num})" title="${st.num}. struna – ${st.freq.toFixed(2)} Hz">
-                    <strong style="font-size: 1.05rem;">${st.name}</strong>
-                    <span style="font-size: 0.7rem; opacity: 0.8;">${st.num}. · ${st.freq.toFixed(1)} Hz</span>
-                  </button>
-                `).join('')}
+              <div class="tuner-strings" id="tuner-strings-grid">
+                ${renderStringsButtonsHtml()}
               </div>
             </div>
           </div>
@@ -1196,6 +1349,9 @@ const Tuner = (() => {
     `;
 
     _els = {
+      bannerSubtitle: document.getElementById('tuner-banner-subtitle'),
+      tuningDesc: document.getElementById('tuner-tuning-desc'),
+      stringsGrid: document.getElementById('tuner-strings-grid'),
       micBtn: document.getElementById('tuner-mic-btn'),
       levelFill: document.getElementById('tuner-level-fill'),
       modeNoteBtn: document.getElementById('tuner-mode-note'),
@@ -1308,6 +1464,9 @@ const Tuner = (() => {
     startMic,
     stopMic,
     setMode,
+    setTuning,
+    getTuning: () => getActiveTuning(),
+    getTunings: () => TUNINGS.map(t => ({ id: t.id, name: t.name, fullName: t.fullName, pattern: t.pattern, description: t.description })),
     selectString,
     setAuto,
     selectTargetChord,
@@ -1318,6 +1477,7 @@ const Tuner = (() => {
     getState: () => ({
       running: _running,
       mode: _mode,
+      tuning: _tuningId,
       freq: _freq,
       cents: _cents,
       note: _noteMidi != null ? noteLabel(_noteMidi) : null,
