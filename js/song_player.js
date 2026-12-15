@@ -194,7 +194,8 @@ const SongPlayer = (() => {
   let _hitLineFlash = null;   // Subtle hit-line & receptor color pulse
   let _hitRipples = [];       // Tight per-string receptor ring pulses (max 2)
 
-  let _metronomeEnabled = true;
+  let _metronomeEnabled = false;
+  let _soundEnabled = false;
   let _lastClickBeat = -999;
   let _lastRibbonSlotIdx = -1;
   let _onFinish = null;
@@ -489,13 +490,14 @@ const SongPlayer = (() => {
       g.stroke();
       g.setLineDash([]);
 
-      // Measure Badge
+      // Measure Badge (cleanly below low E string so it never collides with chord badges)
       if (isDownbeat) {
         const measureNum = Math.floor(b / _beatsPerMeasure) + 1;
-        g.fillStyle = 'rgba(148, 163, 184, 0.75)';
-        g.font = 'bold 11px "Segoe UI", sans-serif';
+        g.fillStyle = 'rgba(173, 154, 128, 0.72)';
+        g.font = '600 11px "JetBrains Mono", monospace';
         g.textAlign = 'center';
-        g.fillText('Takt ' + measureNum, bx, stringAreaTop - 20);
+        g.textBaseline = 'middle';
+        g.fillText('Takt ' + measureNum, bx, stringAreaBottom + 28);
       }
     }
 
@@ -709,7 +711,7 @@ const SongPlayer = (() => {
 
       if (rawX < -120 || rawX > w + 140) continue;
 
-      drawChordCard(g, snap(rawX), stringAreaTop, stringSpacing, note);
+      drawChordCard(g, snap(rawX), stringAreaTop, stringAreaBottom, stringSpacing, note);
     }
 
     // 8. Visual Animated Countdown (Before song start: _songTime < 0)
@@ -853,11 +855,10 @@ const SongPlayer = (() => {
     g.restore();
   }
 
-  // ── Render Individual Chord Card with Directional Arrows ─────────────
-  function drawChordCard(g, x, stringAreaTop, stringSpacing, note) {
+  // ── Render Individual Chord Card (Proposal 1: Compact Bold Badge + Thick Strum Arrow) ──
+  function drawChordCard(g, x, stringAreaTop, stringAreaBottom, stringSpacing, note) {
     const frets = note.frets || [0, 0, 0, 0, 0, 0];
     const isDown = (note.direction === 'down');
-    const isUp = (note.direction === 'up');
 
     let alpha = 1.0;
     if (note.hit) alpha = 0.28;
@@ -869,110 +870,136 @@ const SongPlayer = (() => {
     // Active vertical string range
     let minIdx = -1;
     let maxIdx = -1;
+    let activeCount = 0;
     for (let i = 0; i < 6; i++) {
       if (frets[i] >= 0) {
         if (minIdx === -1) minIdx = i;
         maxIdx = i;
+        activeCount++;
       }
     }
-    if (minIdx === -1) { minIdx = 0; maxIdx = 5; }
-
-    const topY = snap(stringAreaTop + minIdx * stringSpacing - 18);
-    const botY = snap(stringAreaTop + maxIdx * stringSpacing + 18);
-    const cardW = 42;
-    const cardX = snap(x - cardW / 2);
+    if (minIdx === -1) { minIdx = 0; maxIdx = 5; activeCount = 6; }
 
     // Color theme based on stroke direction & timing judgement
-    let themeColor = isDown ? '#10B981' : '#38BDF8'; // Emerald for Down, Cyan for Up
+    let themeColor = isDown ? '#10B981' : '#38BDF8'; // Emerald for Down, Sky Blue for Up
     if (note.judgement === 'perfect') themeColor = '#10B981';
     else if (note.judgement === 'good') themeColor = '#38BDF8';
     else if (note.judgement === 'wrong_dir') themeColor = '#F59E0B';
     else if (note.judgement === 'miss' || note.judgement === 'wrong_chord') themeColor = '#EF4444';
 
-    // 1. Unified Chord & Strumming Direction Pill (Top)
-    // Clean, minimalist: Chord name + Large Arrow (no text labels!)
-    const pillW = Math.max(46, ((note.chord || '?').length * 9) + 14);
-    const pillH = 48;
-    const pillY = snap(topY - pillH - 8);
+    // 1. Clean Chord Badge (Top — bigger bold chord name, NO small arrow inside)
+    const chordLabel = note.chord || '?';
+    g.font = '800 19px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    const textW = g.measureText(chordLabel).width;
+    const pillW = Math.max(52, Math.ceil(textW) + 22);
+    const pillH = 36;
+    const pillY = snap(stringAreaTop - 16 - pillH - 10);
     const pillX = snap(x - pillW / 2);
 
-    // Main dark pill
-    g.fillStyle = '#0F172A';
-    roundRect(g, pillX, pillY, pillW, pillH, 8);
+    // 2. Subtle vertical column rail connecting chord badge across the fretboard
+    const railW = 42;
+    const railX = snap(x - railW / 2);
+    const railTop = pillY + pillH;
+    const railBot = snap(stringAreaBottom + 16);
+    g.fillStyle = themeColor + '12';
+    roundRect(g, railX, railTop, railW, railBot - railTop, 8);
+    g.fill();
+
+    // Main dark matte chord card
+    g.fillStyle = '#1E1814';
+    roundRect(g, pillX, pillY, pillW, pillH, 7);
     g.fill();
 
     g.strokeStyle = themeColor;
-    g.lineWidth = note.accent ? 2.5 : 1.8;
-    roundRect(g, pillX, pillY, pillW, pillH, 8);
+    g.lineWidth = note.accent ? 2.6 : 2.0;
+    roundRect(g, pillX, pillY, pillW, pillH, 7);
     g.stroke();
 
-    // Chord Name (Top of pill)
-    g.fillStyle = '#FFFFFF';
-    g.font = '900 15px "Segoe UI", sans-serif';
+    // Bold Chord Name (centered cleanly inside badge)
+    g.fillStyle = '#F7EFE0';
+    g.font = '800 19px "Plus Jakarta Sans", "Segoe UI", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(note.chord || '?', x, pillY + 14);
+    g.fillText(chordLabel, x, pillY + pillH / 2 + 0.5);
 
-    // Large Strumming Arrow Icon (Bottom of pill, bold and clear!)
-    const arrowChar = isDown ? '↓' : '↑';
-    g.fillStyle = themeColor;
-    g.font = '900 24px "Segoe UI", sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(arrowChar, x, pillY + 34);
+    // 3. Thick Solid Strum Arrow across active strings (or single fret puck for 1-string riffs)
+    if (activeCount >= 2) {
+      const yTop = snap(stringAreaTop + minIdx * stringSpacing);
+      const yBot = snap(stringAreaTop + maxIdx * stringSpacing);
+      const spanH = Math.max(28, yBot - yTop);
+      const shaftHalfW = note.accent ? 7.5 : 6.5;
+      const headHalfW = note.accent ? 17.5 : 15.5;
+      const headH = Math.min(26, Math.max(16, Math.round(spanH * 0.24)));
 
-    // 2. Vertical Card Beam connecting active strings
-    g.fillStyle = 'rgba(30, 41, 59, 0.45)';
-    roundRect(g, cardX, topY, cardW, botY - topY, 8);
-    g.fill();
-
-    // Beam Border
-    g.strokeStyle = themeColor + '60';
-    g.lineWidth = note.accent ? 2.0 : 1.2;
-    roundRect(g, cardX, topY, cardW, botY - topY, 8);
-    g.stroke();
-
-    // 3. String Fret Pucks (Circles on each active string - large & clear!)
-    for (let i = 0; i < 6; i++) {
-      const fret = frets[i];
-      const y = snap(stringAreaTop + i * stringSpacing);
-
-      if (fret >= 0) {
-        const puckRadius = 17; // Larger diameter (34px) for high visibility
-
-        // Outer Ring matching stroke theme
-        g.fillStyle = themeColor;
-        g.beginPath();
-        g.arc(x, y, puckRadius, 0, Math.PI * 2);
-        g.fill();
-
-        // Inner Core
-        g.fillStyle = '#0B1120';
-        g.beginPath();
-        g.arc(x, y, puckRadius - 2.8, 0, Math.PI * 2);
-        g.fill();
-
-        // Fret Number (Significantly larger & bolder!)
-        if (fret === 0) {
-          g.fillStyle = '#CBD5E1';
-          g.font = '900 16px "Segoe UI", sans-serif';
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.fillText('0', x, y);
-        } else {
-          g.fillStyle = '#FFFFFF';
-          g.font = '900 18px "Segoe UI", sans-serif';
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.fillText(String(fret), x, y);
-        }
+      g.beginPath();
+      if (isDown) {
+        const yStart = yTop - 4;
+        const yTip = yBot + 10;
+        const yNeck = yTip - headH;
+        g.moveTo(x - shaftHalfW, yStart);
+        g.lineTo(x + shaftHalfW, yStart);
+        g.lineTo(x + shaftHalfW, yNeck);
+        g.lineTo(x + headHalfW, yNeck);
+        g.lineTo(x, yTip);
+        g.lineTo(x - headHalfW, yNeck);
+        g.lineTo(x - shaftHalfW, yNeck);
       } else {
-        // Muted String (Clean Red ✕)
-        g.fillStyle = '#EF4444';
-        g.font = '900 18px "Segoe UI", sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText('✕', x, y);
+        const yStart = yBot + 4;
+        const yTip = yTop - 10;
+        const yNeck = yTip + headH;
+        g.moveTo(x - shaftHalfW, yStart);
+        g.lineTo(x + shaftHalfW, yStart);
+        g.lineTo(x + shaftHalfW, yNeck);
+        g.lineTo(x + headHalfW, yNeck);
+        g.lineTo(x, yTip);
+        g.lineTo(x - headHalfW, yNeck);
+        g.lineTo(x - shaftHalfW, yNeck);
+      }
+      g.closePath();
+
+      g.fillStyle = themeColor;
+      g.fill();
+      g.strokeStyle = '#151412';
+      g.lineWidth = 1.5;
+      g.lineJoin = 'miter';
+      g.stroke();
+    } else {
+      // Single-string riff / pluck fallback: keep crisp fret puck on that 1 string
+      const y = snap(stringAreaTop + minIdx * stringSpacing);
+      const fret = frets[minIdx];
+      const puckRadius = 16;
+
+      g.fillStyle = themeColor;
+      g.beginPath();
+      g.arc(x, y, puckRadius, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#151412';
+      g.beginPath();
+      g.arc(x, y, puckRadius - 2.8, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#F7EFE0';
+      g.font = '800 16px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(fret), x, y + 0.5);
+    }
+
+    // 4. Crisp Red Vector × on Muted Strings
+    g.strokeStyle = '#EF4444';
+    g.lineWidth = 2.8;
+    g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      if (frets[i] < 0) {
+        const y = snap(stringAreaTop + i * stringSpacing);
+        const r = 6;
+        g.beginPath();
+        g.moveTo(x - r, y - r);
+        g.lineTo(x + r, y + r);
+        g.moveTo(x + r, y - r);
+        g.lineTo(x - r, y + r);
+        g.stroke();
       }
     }
 
@@ -1215,7 +1242,7 @@ const SongPlayer = (() => {
 
     if (!closest) {
       // Off-beat strum
-      if (inputType === 'strum' || inputType === 'down' || inputType === 'up') {
+      if (_soundEnabled && (inputType === 'strum' || inputType === 'down' || inputType === 'up')) {
         if (typeof AudioSynth !== 'undefined') {
           AudioSynth.playClick(false);
         }
@@ -1240,7 +1267,7 @@ const SongPlayer = (() => {
 
       const fbText = matchedDir ? `Perfektní ${closest.arrow}` : 'Perfektní';
       spawnFeedback(fbText, '#10B981', 'perfect');
-      if (typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('perfect');
+      if (_soundEnabled && typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('perfect');
       triggerHitVisual('#10B981', 'perfect', closest.frets);
     } else if (dt <= GOOD_WINDOW) {
       closest.judgement = 'good';
@@ -1248,14 +1275,14 @@ const SongPlayer = (() => {
       _combo++;
       _score += 50 * (1 + Math.floor(_combo / 10));
       spawnFeedback('Dobře', '#38BDF8', 'good');
-      if (typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('good');
+      if (_soundEnabled && typeof AudioSynth !== 'undefined') AudioSynth.playFeedback('good');
       triggerHitVisual('#38BDF8', 'good', closest.frets);
     }
 
     if (_combo > _maxCombo) _maxCombo = _combo;
 
-    // Play synthesized guitar sound (jen při klávesnici, aby mikrofon neposlouchal reproduktor)
-    if (!_micEnabled && typeof AudioSynth !== 'undefined') {
+    // Play synthesized guitar sound (jen když uživatel zapne Zvuk a není aktivní mikrofon)
+    if (_soundEnabled && !_micEnabled && typeof AudioSynth !== 'undefined') {
       if ((inputType === 'strum' || inputType === 'down' || inputType === 'up') && closest.chord) {
         const shapeOverride = (_song && _song.chordVoicings && Array.isArray(_song.chordVoicings[closest.chord]))
           ? _song.chordVoicings[closest.chord]
@@ -1787,7 +1814,11 @@ const SongPlayer = (() => {
   function getTempo() { return _tempo; }
 
   function setMetronome(enabled) {
-    _metronomeEnabled = enabled;
+    _metronomeEnabled = !!enabled;
+  }
+
+  function setSoundEnabled(enabled) {
+    _soundEnabled = !!enabled;
   }
 
   // ── Mistake Persistence ──────────────────────────────────────────────
@@ -1889,6 +1920,9 @@ const SongPlayer = (() => {
     setTempo,
     getTempo,
     setMetronome,
+    isMetronomeEnabled: () => _metronomeEnabled,
+    setSoundEnabled,
+    isSoundEnabled: () => _soundEnabled,
     setStrummingPattern,
     getStrummingPattern,
     getStrummingPatterns,

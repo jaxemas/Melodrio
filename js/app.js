@@ -3379,7 +3379,8 @@ window.App = {
      ========================================================================== */
 
   _currentPlayingSong: null,
-  _playerMetronomeEnabled: true,
+  _playerMetronomeEnabled: false,
+  _playerSoundEnabled: false,
 
   launchSongPlayerById(songId) {
     const sId = parseInt(songId, 10);
@@ -3465,6 +3466,13 @@ window.App = {
       SongPlayer.setOnMicStateChange((st) => this.updatePlayerMicUI(st));
     }
     this.updatePlayerMicUI({ running: SongPlayer.isMicEnabled ? SongPlayer.isMicEnabled() : false, starting: false });
+
+    // Sync optional Metronome & Sound toggles (both default OFF on highway)
+    SongPlayer.setMetronome(this._playerMetronomeEnabled);
+    if (typeof SongPlayer.setSoundEnabled === 'function') {
+      SongPlayer.setSoundEnabled(this._playerSoundEnabled);
+    }
+    this.updatePlayerAudioControlsUI();
 
     // Start playback
     SongPlayer.startSong(song, (result) => {
@@ -3571,23 +3579,54 @@ window.App = {
     }
   },
 
-  togglePlayerMetronome() {
-    this._playerMetronomeEnabled = !this._playerMetronomeEnabled;
-    SongPlayer.setMetronome(this._playerMetronomeEnabled);
-    const label = document.getElementById('player-metro-label');
-    if (label) {
-      label.textContent = `Metronom: ${this._playerMetronomeEnabled ? 'Zapnuto' : 'Vypnuto'}`;
+  updatePlayerAudioControlsUI() {
+    const metroBtn = document.getElementById('player-metro-toggle');
+    const metroLabel = document.getElementById('player-metro-label');
+    if (metroLabel) {
+      metroLabel.textContent = `Metronom: ${this._playerMetronomeEnabled ? 'Zapnuto' : 'Vypnuto'}`;
+    }
+    if (metroBtn) {
+      metroBtn.classList.toggle('btn-primary', this._playerMetronomeEnabled);
+      metroBtn.classList.toggle('btn-ghost', !this._playerMetronomeEnabled);
+      metroBtn.setAttribute('aria-pressed', this._playerMetronomeEnabled ? 'true' : 'false');
+    }
+
+    const audioBtn = document.getElementById('player-audio-toggle');
+    const audioLabel = document.getElementById('player-audio-label');
+    if (audioLabel) {
+      audioLabel.textContent = `Zvuk: ${this._playerSoundEnabled ? 'Zapnuto' : 'Vypnuto'}`;
+    }
+    if (audioBtn) {
+      audioBtn.classList.toggle('btn-primary', this._playerSoundEnabled);
+      audioBtn.classList.toggle('btn-ghost', !this._playerSoundEnabled);
+      audioBtn.setAttribute('aria-pressed', this._playerSoundEnabled ? 'true' : 'false');
     }
   },
 
-  togglePlayerAudio() {
-    if (typeof AudioSynth !== 'undefined') {
-      const isMuted = AudioSynth.toggleMute();
-      const label = document.getElementById('player-audio-label');
-      if (label) {
-        label.textContent = isMuted ? 'Zvuk: Vypnuto' : 'Zvuk: Zapnuto';
+  togglePlayerMetronome() {
+    this._playerMetronomeEnabled = !this._playerMetronomeEnabled;
+    SongPlayer.setMetronome(this._playerMetronomeEnabled);
+    if (this._playerMetronomeEnabled && typeof AudioSynth !== 'undefined') {
+      if (typeof AudioSynth.isMuted === 'function' && AudioSynth.isMuted()) {
+        AudioSynth.toggleMute();
       }
+      AudioSynth.ensureContext();
     }
+    this.updatePlayerAudioControlsUI();
+  },
+
+  togglePlayerAudio() {
+    this._playerSoundEnabled = !this._playerSoundEnabled;
+    if (typeof SongPlayer.setSoundEnabled === 'function') {
+      SongPlayer.setSoundEnabled(this._playerSoundEnabled);
+    }
+    if (this._playerSoundEnabled && typeof AudioSynth !== 'undefined') {
+      if (typeof AudioSynth.isMuted === 'function' && AudioSynth.isMuted()) {
+        AudioSynth.toggleMute();
+      }
+      AudioSynth.ensureContext();
+    }
+    this.updatePlayerAudioControlsUI();
   },
 
   setPlayerStrummingPattern(patternId) {
