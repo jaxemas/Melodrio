@@ -2365,20 +2365,334 @@ window.App = {
     if (content) this.renderGodPractice(content);
   },
 
-  renderSongsCatalog(container, query = '', filterDiff = 'all') {
+  _songsFilterState: {
+    query: '',
+    difficulty: 'all',
+    smart: 'all'
+  },
+  _lastRandomSongId: null,
+
+  _getFavoritesStorageKey() {
+    const user = (typeof Auth !== 'undefined' && Auth.getCurrentUser) ? Auth.getCurrentUser() : null;
+    const uname = (user && user.username) ? user.username : 'guest';
+    return `melodrio_fav_songs_${uname}`;
+  },
+
+  getFavoriteSongIds() {
+    try {
+      const raw = localStorage.getItem(this._getFavoritesStorageKey());
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.map(Number) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  toggleFavoriteSong(songId) {
+    const id = parseInt(songId, 10);
+    if (!id) return;
+    const favs = new Set(this.getFavoriteSongIds());
+    if (favs.has(id)) favs.delete(id);
+    else favs.add(id);
+    try {
+      localStorage.setItem(this._getFavoritesStorageKey(), JSON.stringify([...favs]));
+    } catch {}
+
+    // Refresh catalog list & filter counts without closing open modal
+    const view = document.getElementById('view-songs');
+    if (view && document.getElementById('songs-catalog-list')) {
+      this._refreshSongsCatalogUI();
+    }
+    // Update star button inside open modal if matching song
+    const modalFavBtn = document.getElementById(`song-modal-fav-btn-${id}`);
+    if (modalFavBtn) {
+      const isFav = favs.has(id);
+      modalFavBtn.textContent = isFav ? '★ V oblíbených' : '☆ Oblíbená';
+      modalFavBtn.classList.toggle('btn-accent', isFav);
+      modalFavBtn.classList.toggle('btn-secondary', !isFav);
+    }
+  },
+
+  isCzechSong(song) {
+    if (!song) return false;
+    const src = String(song.sourceUrl || '').toLowerCase();
+    return src.includes('velkyzpevnik.cz') || src.includes('pisnicky-akordy.cz');
+  },
+
+  getUserKnownChordsSet() {
+    const isGod = this.isGod();
+    if (isGod) return null; // null = all chords mastered
+    const { completed } = this.getProgressData();
+    const known = new Set();
+    const lessonChordMap = {
+      6: ['Em'],
+      7: ['Am'],
+      9: ['E'],
+      10: ['A'],
+      11: ['D'],
+      13: ['C'],
+      14: ['G'],
+      18: ['Dm'],
+      19: ['A', 'D', 'G'],
+      23: ['B7', 'H7'],
+      26: ['Em7', 'Cadd9', 'Dsus4', 'Asus4', 'A7sus4', 'Am7', 'Dm7', 'Dsus2', 'Asus2', 'Esus4', 'Dmaj7', 'Cmaj7', 'Fmaj7', 'Gmaj7', 'Amaj7', 'Gsus2', 'D6/9', 'G6'],
+      34: ['F'],
+      35: ['Bm', 'Hm', 'B', 'H', 'F#m', 'Fm', 'Gm', 'Cm', 'Bb', 'Bsus2', 'C#m', 'F#', 'Bm7', 'F#m7']
+    };
+    completed.forEach(lid => {
+      if (lessonChordMap[lid]) lessonChordMap[lid].forEach(c => known.add(c));
+    });
+    if (typeof window !== 'undefined' && Array.isArray(window.LESSONS_DATA)) {
+      window.LESSONS_DATA.forEach(l => {
+        if (completed.includes(l.id) && l.practiceWorkout && Array.isArray(l.practiceWorkout.chords)) {
+          l.practiceWorkout.chords.forEach(c => known.add(c));
+        }
+      });
+    }
+    return known;
+  },
+
+  _getFilteredSongs(state = this._songsFilterState) {
     const isGod = this.isGod();
     const { completed } = this.getProgressData();
-    let filtered = this.SONGS_25;
+    const favs = new Set(this.getFavoriteSongIds());
+    const knownChords = this.getUserKnownChordsSet();
 
-    if (query.trim()) {
-      const q = query.toLowerCase().trim();
-      filtered = filtered.filter(s => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q) || s.chords.some(c => c.toLowerCase().includes(q)));
+    let list = this.SONGS_25.slice();
+    const q = (state.query || '').toLowerCase().trim();
+    if (q) {
+      list = list.filter(s =>
+        s.title.toLowerCase().includes(q) ||
+        s.artist.toLowerCase().includes(q) ||
+        (s.key && s.key.toLowerCase().includes(q)) ||
+        (s.chords || []).some(c => c.toLowerCase().includes(q))
+      );
     }
-    if (filterDiff !== 'all') {
-      filtered = filtered.filter(s => s.difficulty === filterDiff);
+    if (state.difficulty && state.difficulty !== 'all') {
+      list = list.filter(s => s.difficulty === state.difficulty);
+    }
+    switch (state.smart) {
+      case 'czech':
+        list = list.filter(s => this.isCzechSong(s));
+        break;
+      case 'intl':
+        list = list.filter(s => !this.isCzechSong(s));
+        break;
+      case 'nocapo':
+        list = list.filter(s => !s.capo || s.capo === 0);
+        break;
+      case 'capo':
+        list = list.filter(s => s.capo > 0);
+        break;
+      case 'custom_rhythm':
+        list = list.filter(s => !!s.customStrummingPattern);
+        break;
+      case 'favorites':
+        list = list.filter(s => favs.has(s.id));
+        break;
+      case 'playable':
+        list = list.filter(s => {
+          if (s.missingSource) return false;
+          if (isGod) return true;
+          const unlocked = completed.includes(s.unlockLesson);
+          const chordsOk = knownChords === null || (s.chords && s.chords.length > 0 && s.chords.every(c => knownChords.has(c)));
+          return unlocked || chordsOk;
+        });
+        break;
+    }
+    return list;
+  },
+
+  setSongsSearchQuery(val) {
+    this._songsFilterState.query = val || '';
+    this._refreshSongsCatalogUI();
+  },
+
+  setSongsDifficultyFilter(diff) {
+    this._songsFilterState.difficulty = diff || 'all';
+    this._refreshSongsCatalogUI();
+  },
+
+  setSongsSmartFilter(smart) {
+    this._songsFilterState.smart = smart || 'all';
+    this._refreshSongsCatalogUI();
+  },
+
+  resetSongsFilters() {
+    this._songsFilterState = { query: '', difficulty: 'all', smart: 'all' };
+    const input = document.getElementById('songs-search-input');
+    if (input) input.value = '';
+    this._refreshSongsCatalogUI();
+  },
+
+  pickRandomSong() {
+    const isGod = this.isGod();
+    const { completed } = this.getProgressData();
+    let pool = this._getFilteredSongs().filter(s => !s.missingSource && (isGod || completed.includes(s.unlockLesson)));
+    if (pool.length === 0) {
+      pool = this.SONGS_25.filter(s => !s.missingSource && (isGod || completed.includes(s.unlockLesson)));
+    }
+    if (pool.length === 0) {
+      if (window.UI && typeof window.UI.showToast === 'function') {
+        window.UI.showToast('Zatím nemáš odemčenou žádnou skladbu. Dokonči první lekce!', 'info');
+      }
+      return;
+    }
+    if (pool.length > 1 && this._lastRandomSongId) {
+      const alt = pool.filter(s => s.id !== this._lastRandomSongId);
+      if (alt.length > 0) pool = alt;
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    this._lastRandomSongId = chosen.id;
+    this.showSongModal(chosen.id);
+  },
+
+  _renderSongsSmartFilterPills() {
+    const favs = new Set(this.getFavoriteSongIds());
+    const all = this.SONGS_25;
+    const czechCount = all.filter(s => this.isCzechSong(s)).length;
+    const intlCount = all.length - czechCount;
+    const noCapoCount = all.filter(s => !s.capo || s.capo === 0).length;
+    const capoCount = all.filter(s => s.capo > 0).length;
+    const customCount = all.filter(s => !!s.customStrummingPattern).length;
+    const favCount = all.filter(s => favs.has(s.id)).length;
+    const active = this._songsFilterState.smart;
+
+    const pills = [
+      { id: 'all', label: 'Všechny typy' },
+      { id: 'czech', label: `České táborovky (${czechCount})` },
+      { id: 'intl', label: `Zahraniční (${intlCount})` },
+      { id: 'nocapo', label: `Bez kapodastru (${noCapoCount})` },
+      { id: 'capo', label: `S kapodastrem (${capoCount})` },
+      { id: 'custom_rhythm', label: `Unikátní rytmus (${customCount})` },
+      { id: 'favorites', label: `★ Oblíbené (${favCount})` },
+      { id: 'playable', label: '✓ Umím zahrát' }
+    ];
+
+    return pills.map(p => `
+      <button
+        type="button"
+        class="lessons-filter-btn ${active === p.id ? 'active' : ''}"
+        style="font-size: 0.76rem; padding: 5px 10px;"
+        onclick="App.setSongsSmartFilter('${p.id}')"
+      >${p.label}</button>
+    `).join('');
+  },
+
+  _renderSongsListHtml(filtered) {
+    const isGod = this.isGod();
+    const { completed } = this.getProgressData();
+    const favs = new Set(this.getFavoriteSongIds());
+
+    if (filtered.length === 0) {
+      return `
+        <div style="padding: 36px 20px; text-align: center; border: var(--hairline); background: var(--bg-canvas);">
+          <div style="font-size: 1.05rem; font-weight: 600; color: var(--ink-primary); margin-bottom: 6px;">
+            Žádná skladba neodpovídá zvoleným filtrům
+          </div>
+          <p style="font-size: 0.86rem; color: var(--ink-secondary); margin: 0 0 14px 0;">
+            ${this._songsFilterState.smart === 'favorites'
+              ? 'Zatím nemáš žádné oblíbené skladby — klikni na hvězdičku ☆ u libovolné písničky.'
+              : 'Zkus změnit hledaný výraz nebo zrušit aktivní filtry.'
+            }
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.resetSongsFilters()">Zrušit všechny filtry</button>
+        </div>
+      `;
     }
 
+    return filtered.map(s => {
+      const isUnlocked = isGod || completed.includes(s.unlockLesson);
+      const isFav = favs.has(s.id);
+      const sleeveColors = ['#C94722', '#2E8B57', '#B57C19', '#6D3B26', '#1B6E68'];
+      const sleeveBg = isUnlocked ? sleeveColors[(s.id - 1) % sleeveColors.length] : '#3B3026';
+      return `
+        <div
+          class="song-card ${isUnlocked ? 'unlocked' : 'locked'}"
+          onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
+          style="cursor: pointer;"
+        >
+          <div class="vinyl-thumb" aria-hidden="true">
+            <div class="vinyl-sleeve" style="background-color: ${sleeveBg};">${String(s.id).padStart(2, '0')}</div>
+            <div class="vinyl-disc"></div>
+          </div>
+          <div style="min-width: 0;">
+            <div class="song-title" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span>${s.title}</span>
+              ${s.customStrummingPattern ? `<span class="tag-stamp" style="font-size: 0.64rem; padding: 1px 5px;" title="Skladba má vlastní ověřený rytmický vzor">★ Rytmus</span>` : ''}
+            </div>
+            <div class="song-artist">
+              ${s.artist}${s.missingSource
+                ? ' · Chybí ověřený zdroj'
+                : ` · ${s.bpm} BPM${s.key ? ` · ${s.key}` : ''}${s.capo > 0 ? ` · Capo ${s.capo}` : ''}${s.timeSignature ? ` · ${s.timeSignature}` : ''} · ${s.difficulty}`
+              }
+            </div>
+          </div>
+          <div class="song-chords-inline">
+            ${s.missingSource
+              ? `<span class="tag-stamp">Čeká na ruční zadání</span>`
+              : s.chords.map(c => {
+                  const safeC = c.replace(/'/g, "\\'");
+                  return isUnlocked
+                    ? `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Zobrazit hmat a přehrát ${c}" onclick="event.stopPropagation(); App.showSongModal(${s.id}, '${safeC}')">${c}</button>`
+                    : `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Přehrát akord ${c}" onclick="event.stopPropagation(); App.previewSongChordSound('${safeC}', ${s.capo || 0})">${c}</button>`;
+                }).join('')
+            }
+          </div>
+          <div class="song-actions-col">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              style="padding: 4px 8px; font-size: 1rem; line-height: 1; color: ${isFav ? '#E5A932' : 'var(--ink-muted)'};"
+              title="${isFav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}"
+              aria-label="${isFav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}"
+              onclick="event.stopPropagation(); App.toggleFavoriteSong(${s.id})"
+            >${isFav ? '★' : '☆'}</button>
+            ${s.missingSource
+              ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Detail</button>`
+              : (isUnlocked
+                ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
+                   <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
+                : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`)
+            }
+          </div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  _refreshSongsCatalogUI() {
+    const filtered = this._getFilteredSongs();
+    const listEl = document.getElementById('songs-catalog-list');
+    if (listEl) listEl.innerHTML = this._renderSongsListHtml(filtered);
+
+    const smartEl = document.getElementById('songs-smart-pills');
+    if (smartEl) smartEl.innerHTML = this._renderSongsSmartFilterPills();
+
+    const diffWrap = document.getElementById('songs-diff-pills');
+    if (diffWrap) {
+      diffWrap.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-diff') === this._songsFilterState.difficulty);
+      });
+    }
+
+    const matchEl = document.getElementById('songs-match-count');
+    if (matchEl) {
+      matchEl.textContent = filtered.length === this.SONGS_25.length
+        ? `Zobrazeno všech ${this.SONGS_25.length} skladeb`
+        : `Zobrazeno ${filtered.length} z ${this.SONGS_25.length} skladeb`;
+    }
+  },
+
+  renderSongsCatalog(container, query = null, filterDiff = null) {
+    if (query !== null) this._songsFilterState.query = query;
+    if (filterDiff !== null) this._songsFilterState.difficulty = filterDiff;
+
+    const isGod = this.isGod();
+    const { completed } = this.getProgressData();
+    const filtered = this._getFilteredSongs();
     const unlockedCount = isGod ? this.SONGS_25.length : this.SONGS_25.filter(s => completed.includes(s.unlockLesson)).length;
+    const diff = this._songsFilterState.difficulty;
 
     container.innerHTML = `
       <div class="view-header">
@@ -2393,75 +2707,48 @@ window.App = {
               : 'Skladby se odemykají podle dokončených lekcí a zvládnutých akordů.'
             }
           </p>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
-            Harmonogram odemykání
-          </button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-accent btn-sm" onclick="App.pickRandomSong()" title="Vybere náhodnou skladbu z aktuálního filtru">
+              🎲 Náhodná píseň
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
+              Harmonogram odemykání
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="songs-toolbar">
+      <div class="songs-toolbar" style="margin-bottom: 10px;">
         <input
           type="text"
+          id="songs-search-input"
           class="songs-search-input"
-          placeholder="Hledat píseň, interpreta nebo akord…"
-          value="${query}"
-          oninput="App.renderSongsCatalog(document.getElementById('view-songs'), this.value, '${filterDiff}')"
+          placeholder="Hledat píseň, interpreta, tóninu nebo akord…"
+          value="${this._songsFilterState.query.replace(/"/g, '&quot;')}"
+          oninput="App.setSongsSearchQuery(this.value)"
         >
-        <div class="songs-filter-pills">
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'all' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'all')">Vše (${this.SONGS_25.length})</button>
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'Snadná' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Snadná')">Snadné</button>
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'Střední' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Střední')">Střední</button>
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'Pokročilá' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Pokročilá')">Pokročilé</button>
+        <div class="songs-filter-pills" id="songs-diff-pills">
+          <button type="button" data-diff="all" class="lessons-filter-btn ${diff === 'all' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('all')">Vše (${this.SONGS_25.length})</button>
+          <button type="button" data-diff="Snadná" class="lessons-filter-btn ${diff === 'Snadná' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('Snadná')">Snadné</button>
+          <button type="button" data-diff="Střední" class="lessons-filter-btn ${diff === 'Střední' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('Střední')">Střední</button>
+          <button type="button" data-diff="Pokročilá" class="lessons-filter-btn ${diff === 'Pokročilá' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('Pokročilá')">Pokročilé</button>
         </div>
       </div>
 
-      <div class="songs-catalog-list">
-        ${filtered.map(s => {
-          const isUnlocked = isGod || completed.includes(s.unlockLesson);
-          const sleeveColors = ['#C94722', '#2E8B57', '#B57C19', '#6D3B26', '#1B6E68'];
-          const sleeveBg = isUnlocked ? sleeveColors[(s.id - 1) % sleeveColors.length] : '#3B3026';
-          return `
-            <div
-              class="song-card ${isUnlocked ? 'unlocked' : 'locked'}"
-              onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
-              style="cursor: pointer;"
-            >
-              <div class="vinyl-thumb" aria-hidden="true">
-                <div class="vinyl-sleeve" style="background-color: ${sleeveBg};">${String(s.id).padStart(2, '0')}</div>
-                <div class="vinyl-disc"></div>
-              </div>
-              <div style="min-width: 0;">
-                <div class="song-title">${s.title}</div>
-                <div class="song-artist">
-                  ${s.artist}${s.missingSource
-                    ? ' · Chybí ověřený zdroj'
-                    : ` · ${s.bpm} BPM${s.key ? ` · ${s.key}` : ''}${s.capo > 0 ? ` · Capo ${s.capo}` : ''}${s.timeSignature ? ` · ${s.timeSignature}` : ''} · ${s.difficulty}`
-                  }
-                </div>
-              </div>
-              <div class="song-chords-inline">
-                ${s.missingSource
-                  ? `<span class="tag-stamp">Čeká na ruční zadání</span>`
-                  : s.chords.map(c => {
-                      const safeC = c.replace(/'/g, "\\'");
-                      return isUnlocked
-                        ? `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Zobrazit hmat a přehrát ${c}" onclick="event.stopPropagation(); App.showSongModal(${s.id}, '${safeC}')">${c}</button>`
-                        : `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Přehrát akord ${c}" onclick="event.stopPropagation(); App.previewSongChordSound('${safeC}', ${s.capo || 0})">${c}</button>`;
-                    }).join('')
-                }
-              </div>
-              <div class="song-actions-col">
-                ${s.missingSource
-                  ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Detail</button>`
-                  : (isUnlocked
-                    ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
-                       <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
-                    : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`)
-                }
-              </div>
-            </div>
-          `;
-        }).join('')}
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+        <div id="songs-smart-pills" style="display: flex; gap: 6px; flex-wrap: wrap;">
+          ${this._renderSongsSmartFilterPills()}
+        </div>
+        <span id="songs-match-count" class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">
+          ${filtered.length === this.SONGS_25.length
+            ? `Zobrazeno všech ${this.SONGS_25.length} skladeb`
+            : `Zobrazeno ${filtered.length} z ${this.SONGS_25.length} skladeb`
+          }
+        </span>
+      </div>
+
+      <div id="songs-catalog-list" class="songs-catalog-list">
+        ${this._renderSongsListHtml(filtered)}
       </div>
 
       <div id="song-modal-overlay" class="song-modal-overlay" style="display: none;" onclick="if(event.target === this) App.closeSongModal();">
@@ -2638,9 +2925,15 @@ window.App = {
         <span class="tag-stamp ${song.verified ? 'is-ok' : ''}">${song.verified ? 'Ručně ověřeno' : 'Čeká na ruční kontrolu'}</span>
       </div>
 
-      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: var(--hairline);">
-        <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
-        ${song.missingSource ? '' : `<button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>`}
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 14px; border-top: var(--hairline); flex-wrap: wrap;">
+        ${(() => {
+          const isFav = this.getFavoriteSongIds().includes(song.id);
+          return `<button type="button" id="song-modal-fav-btn-${song.id}" class="btn ${isFav ? 'btn-accent' : 'btn-secondary'} btn-sm" onclick="App.toggleFavoriteSong(${song.id})">${isFav ? '★ V oblíbených' : '☆ Oblíbená'}</button>`;
+        })()}
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
+          ${song.missingSource ? '' : `<button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>`}
+        </div>
       </div>
     `;
 
