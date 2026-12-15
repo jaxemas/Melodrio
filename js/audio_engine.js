@@ -305,7 +305,32 @@ const AudioEngine = (() => {
 
   function getChordInfo(name) {
     buildChordCatalog();
-    return _chordByName[name] || _chordByName[canonicalChordName(name)] || null;
+    const direct = _chordByName[name] || _chordByName[canonicalChordName(name)];
+    if (direct) return direct;
+
+    // Dynamický fallback pro libovolný transponovaný akord (např. Eb, C#7, Abm, Bbm)
+    if (typeof name === 'string') {
+      const m = name.trim().match(/^([A-GH][#b]?)([^/]*)(?:\/([A-GH][#b]?))?$/);
+      if (m) {
+        const rootPc = ROOT_NAME_TO_PC[m[1]];
+        const qual = (m[2] || '').trim();
+        if (rootPc != null) {
+          const baseByQual = {
+            '': 'C', 'm': 'Am', '7': 'A7', 'm7': 'Am7', 'maj7': 'Cmaj7',
+            'sus2': 'Asus2', 'sus4': 'Asus4', '7sus4': 'A7sus4', 'add9': 'Cadd9',
+            '6': 'G6', '6/9': 'D6/9', 'dim': 'Edim', '5': 'E5'
+          };
+          const baseName = baseByQual[qual] || (/^m(?!aj)/i.test(qual) ? 'Am' : 'C');
+          const baseObj = _chordByName[baseName];
+          if (baseObj) {
+            const shift = ((rootPc - baseObj.rootPc) % 12 + 12) % 12;
+            const transposed = getTransposedChordInfo(baseObj.name, shift);
+            if (transposed) return { ...transposed, name };
+          }
+        }
+      }
+    }
+    return null;
   }
 
   function getTransposedChordInfo(name, semitones = 0) {

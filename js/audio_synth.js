@@ -323,6 +323,90 @@ const AudioSynth = (() => {
     noiseNode.stop(t + noiseLen + 0.01);
   }
 
+  const _ENHARMONIC_ROOT = {
+    'Db': 'C#', 'D#': 'Eb', 'Gb': 'F#', 'Ab': 'G#', 'A#': 'Bb', 'H': 'B'
+  };
+  const _ROOT_TO_PC = {
+    'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
+    'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8,
+    'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'H': 11
+  };
+  // Movable guitar shapes rooted on E-string (pc=4) or A-string (pc=9)
+  const _MOVABLE_E = {
+    '':      [0, 2, 2, 1, 0, 0],
+    'm':     [0, 2, 2, 0, 0, 0],
+    '7':     [0, 2, 0, 1, 0, 0],
+    'm7':    [0, 2, 0, 0, 0, 0],
+    'maj7':  [0, 2, 1, 1, 0, 0],
+    'sus4':  [0, 2, 2, 2, 0, 0],
+    '7sus4': [0, 2, 0, 2, 0, 0],
+    '6':     [0, 2, 2, 1, 2, 0],
+    '5':     [0, 2, 2, -1, -1, -1]
+  };
+  const _MOVABLE_A = {
+    '':      [-1, 0, 2, 2, 2, 0],
+    'm':     [-1, 0, 2, 2, 1, 0],
+    '7':     [-1, 0, 2, 0, 2, 0],
+    'm7':    [-1, 0, 2, 0, 1, 0],
+    'maj7':  [-1, 0, 2, 1, 2, 0],
+    'sus2':  [-1, 0, 2, 2, 0, 0],
+    'sus4':  [-1, 0, 2, 2, 3, 0],
+    '7sus4': [-1, 0, 2, 0, 3, 0],
+    'add9':  [-1, 0, 2, 4, 2, 0],
+    'dim':   [-1, 0, 1, 2, 1, -1],
+    '6':     [-1, 0, 2, 2, 2, 2],
+    '6/9':   [-1, 0, 2, 2, 2, 2],
+    '5':     [-1, 0, 2, 2, -1, -1]
+  };
+
+  function resolveChordShape(chordName) {
+    if (!chordName || typeof chordName !== 'string') return null;
+    const raw = chordName.trim();
+    if (CHORD_SHAPES[raw]) return CHORD_SHAPES[raw];
+
+    const m = raw.match(/^([A-GH][#b]?)([^/]*)(?:\/([A-GH][#b]?))?$/);
+    if (!m) return null;
+
+    const normRoot = _ENHARMONIC_ROOT[m[1]] || m[1];
+    const quality = (m[2] || '').trim();
+    const normBass = m[3] ? (_ENHARMONIC_ROOT[m[3]] || m[3]) : null;
+
+    const candidates = [];
+    if (normBass) candidates.push(`${normRoot}${quality}/${normBass}`);
+    candidates.push(`${normRoot}${quality}`);
+    for (const c of candidates) {
+      if (CHORD_SHAPES[c]) return CHORD_SHAPES[c];
+    }
+
+    const pc = _ROOT_TO_PC[normRoot];
+    if (pc == null) return null;
+
+    const eShift = (pc - 4 + 12) % 12; // fret on 6th string (E)
+    const aShift = (pc - 9 + 12) % 12; // fret on 5th string (A)
+
+    const eShape = _MOVABLE_E[quality];
+    const aShape = _MOVABLE_A[quality];
+
+    let base = null;
+    let shift = 0;
+    if (aShape && (!eShape || (aShift > 0 && aShift <= 7 && (eShift === 0 || aShift < eShift)))) {
+      base = aShape;
+      shift = aShift;
+    } else if (eShape) {
+      base = eShape;
+      shift = eShift;
+    } else if (aShape) {
+      base = aShape;
+      shift = aShift;
+    } else {
+      // Fallback: strip exotic extensions to minor or major
+      const isMinor = /^m(?!aj)/i.test(quality);
+      base = isMinor ? _MOVABLE_E['m'] : _MOVABLE_E[''];
+      shift = eShift;
+    }
+    return base.map(f => (f < 0 ? -1 : f + shift));
+  }
+
   // ── Pluck a Single Chord String ──────────────────────────────────────
   /**
    * Pluck a specific string (1-6) of a chord shape.
@@ -334,7 +418,7 @@ const AudioSynth = (() => {
   function pluckChordString(chordName, stringNum, capo = 0, shapeOverride = null) {
     if (stringNum < 1 || stringNum > 6) return null;
     const capoShift = Math.max(0, parseInt(capo, 10) || 0);
-    const shape = Array.isArray(shapeOverride) ? shapeOverride : CHORD_SHAPES[chordName];
+    const shape = Array.isArray(shapeOverride) ? shapeOverride : resolveChordShape(chordName);
     if (!shape) {
       playString(stringNum, capoShift);
       return { muted: false, stringNum, fret: 0 };
@@ -359,7 +443,7 @@ const AudioSynth = (() => {
    * @param {object} opts        { duration, velocity, speed, direction: 'down'|'up', capo }
    */
   function playChord(chordName, opts = {}) {
-    const shape = Array.isArray(opts.shapeOverride) ? opts.shapeOverride : CHORD_SHAPES[chordName];
+    const shape = Array.isArray(opts.shapeOverride) ? opts.shapeOverride : resolveChordShape(chordName);
     if (!shape) { console.warn('AudioSynth: Unknown chord', chordName); return; }
 
     const ac = ensureContext();
@@ -396,7 +480,7 @@ const AudioSynth = (() => {
    * @param {object} opts { pattern: 'pima'|'camp'|'ballad'|'pinch'|'check_clean', tempo: 1.0, onPluck: (str, finger) => void }
    */
   function arpeggiateChord(chordName, opts = {}) {
-    const shape = Array.isArray(opts.shapeOverride) ? opts.shapeOverride : CHORD_SHAPES[chordName];
+    const shape = Array.isArray(opts.shapeOverride) ? opts.shapeOverride : resolveChordShape(chordName);
     if (!shape) return [];
 
     const patternId = opts.pattern || 'full';
@@ -526,7 +610,7 @@ const AudioSynth = (() => {
 
   // ── Musical Tone Information per String in a Chord ───────────────────
   function getChordNoteNames(chordName) {
-    const shape = CHORD_SHAPES[chordName] || [-1, -1, -1, -1, -1, -1];
+    const shape = resolveChordShape(chordName) || [-1, -1, -1, -1, -1, -1];
     const stringNames = ['E', 'A', 'D', 'G', 'B', 'e'];
     const result = [];
     for (let s = 6; s >= 1; s--) {
@@ -642,6 +726,7 @@ const AudioSynth = (() => {
   return {
     ensureContext,
     playChord,
+    resolveChordShape,
     playString,
     playMutedString,
     pluckChordString,

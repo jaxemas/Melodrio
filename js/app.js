@@ -2856,30 +2856,98 @@ window.App = {
   },
 
   _inspectedSongChord: null,
+  _songModalTransposeState: { songId: null, keyShift: 0, capo: 0, easyF: false },
+
+  _getActiveModalSong(songId) {
+    const orig = this.SONGS_25.find(s => s.id === songId);
+    if (!orig) return null;
+    if (
+      typeof Transposer !== 'undefined' &&
+      this._songModalTransposeState &&
+      this._songModalTransposeState.songId === orig.id
+    ) {
+      return Transposer.buildTransposedSong(orig, this._songModalTransposeState);
+    }
+    return orig;
+  },
 
   showSongModal(songId, initialChord = null) {
-    const song = this.SONGS_25.find(s => s.id === songId);
-    if (!song) return;
+    const orig = this.SONGS_25.find(s => s.id === songId);
+    if (!orig) return;
     const overlay = document.getElementById('song-modal-overlay');
-    const content = document.getElementById('song-modal-content');
-    if (!overlay || !content) return;
+    if (!overlay) return;
 
     this._inspectedSongChord = null;
+    this._songModalTransposeState = {
+      songId: orig.id,
+      keyShift: 0,
+      capo: Math.max(0, parseInt(orig.capo, 10) || 0),
+      easyF: false
+    };
+
+    this._renderSongModalContent(orig.id, initialChord);
+    overlay.style.display = 'flex';
+  },
+
+  _renderSongModalContent(songId, initialChord = null) {
+    const orig = this.SONGS_25.find(s => s.id === songId);
+    const content = document.getElementById('song-modal-content');
+    if (!orig || !content) return;
+
+    const song = this._getActiveModalSong(songId) || orig;
+    const st = this._songModalTransposeState;
+    const origCapo = Math.max(0, parseInt(orig.capo, 10) || 0);
+    const hasTransposer = typeof Transposer !== 'undefined' && !orig.missingSource && Array.isArray(orig.chords) && orig.chords.length > 0;
+    const plan = hasTransposer ? Transposer.findBestCapoPlan(orig) : null;
+    const activeBarre = hasTransposer ? Transposer.getBarreChords(song.chords) : [];
+    const origBarre = plan ? plan.origBarre : [];
+    const isNoBarreActive = Boolean(
+      plan && !plan.alreadyEasy &&
+      st.keyShift === 0 &&
+      st.capo === plan.bestCapo &&
+      Boolean(st.easyF) === Boolean(plan.easyF)
+    );
+    const isModified = Boolean(song._isTransposed);
+
+    const keyShiftLabel = st.keyShift === 0
+      ? 'Originál'
+      : (st.keyShift > 0 ? `+${st.keyShift} půlt.` : `${st.keyShift} půlt.`);
+
+    let transposeStatusHtml = '';
+    if (hasTransposer) {
+      if (isNoBarreActive && plan) {
+        const easyNote = plan.easyF ? ' + otevřený Fmaj7 místo F' : '';
+        transposeStatusHtml = plan.eliminatedAll
+          ? `<div class="song-transpose-status is-ok">✓ Zjednodušeno bez barré: <strong>Capo ${plan.bestCapo}</strong>${easyNote} — původní znějící tónina <strong>${song.key || ''}</strong> zachována.</div>`
+          : `<div class="song-transpose-status is-info">Capo ${plan.bestCapo} snížil počet barré z ${origBarre.length} na ${activeBarre.length} (${activeBarre.join(', ')}).</div>`;
+      } else if (isModified) {
+        transposeStatusHtml = `<div class="song-transpose-status is-info">Upraveno pro cvičení: <strong>${song.key || ''}</strong> · ${song.capo > 0 ? `Capo ${song.capo}` : 'Bez kapodastru'} · ${activeBarre.length === 0 ? '0 barré' : `barré: ${activeBarre.join(', ')}`} <span style="opacity: 0.78;">(původní záznam zůstává nezměněn)</span></div>`;
+      } else if (origBarre.length === 0) {
+        transposeStatusHtml = `<div class="song-transpose-status is-ok">✓ Skladba je již v originále bez barré — tóninu nebo kapodastr si můžeš volně upravit podle hlasu.</div>`;
+      } else if (plan && plan.eliminatedAll) {
+        const hint = plan.easyF
+          ? `Capo ${plan.bestCapo} + F → Fmaj7`
+          : `Capo ${plan.bestCapo}. pražec`;
+        transposeStatusHtml = `<div class="song-transpose-status">Obsahuje barré (${origBarre.join(', ')}). Klikni na <strong>✨ Bez barré</strong> pro otevřené akordy (${hint}).</div>`;
+      } else {
+        transposeStatusHtml = `<div class="song-transpose-status">Obsahuje barré (${origBarre.join(', ')}). Zkus <strong>✨ Bez barré</strong> nebo uprav tóninu a kapodastr.</div>`;
+      }
+    }
 
     const metaParts = [
       `SKLADBA ${String(song.id).padStart(2, '0')}`,
       song.difficulty,
       song.bpm ? `${song.bpm} BPM` : null,
-      song.key ? `Tónina ${song.key}` : null,
+      song.key ? `Tónina ${song.key}${st.keyShift !== 0 ? ` (${keyShiftLabel})` : ''}` : null,
       song.timeSignature ? `Takt ${song.timeSignature}` : null,
-      song.capo > 0 ? `Capo ${song.capo}. pražec` : (song.capo === 0 ? 'Bez kapodastru' : null)
+      song.capo > 0 ? `Capo ${song.capo}. pražec` : 'Bez kapodastru'
     ].filter(Boolean).join(' · ');
 
     content.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: var(--rule-strong);">
         <div>
-          <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">${metaParts}</div>
-          <h2 style="font-size: 1.75rem; margin-top: 4px;">${song.title}</h2>
+          <div class="mono" id="song-modal-meta" style="font-size: 0.74rem; color: var(--ink-muted);">${metaParts}</div>
+          <h2 style="font-size: 1.75rem; margin-top: 4px;">${song.title}${isModified ? ' <span class="tag-stamp is-ok" style="font-size: 0.68rem; vertical-align: middle;">Upraveno</span>' : ''}</h2>
           <div style="font-size: 0.92rem; color: var(--ink-secondary);">${song.artist} · Akustická kytara</div>
         </div>
         <button type="button" class="modal-close-btn" onclick="App.closeSongModal()" aria-label="Zavřít">✕</button>
@@ -2891,12 +2959,45 @@ window.App = {
           ${song.missingReason || 'Skladba nebyla nalezena v povolených zdrojích a čeká na ruční zadání.'}
         </div>
       ` : `
+        ${hasTransposer ? `
+          <div class="song-transpose-bar" id="song-transpose-bar">
+            <div class="song-transpose-controls">
+              <div class="song-transpose-group" role="group" aria-label="Transpozice tóniny">
+                <span class="song-transpose-label">Tónina</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-transpose-down" onclick="App.shiftSongModalKey(-1)" ${st.keyShift <= -6 ? 'disabled' : ''} title="Posunout o půltón níž">−1</button>
+                <span class="song-transpose-val mono" id="song-transpose-key-val">${keyShiftLabel}</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-transpose-up" onclick="App.shiftSongModalKey(1)" ${st.keyShift >= 6 ? 'disabled' : ''} title="Posunout o půltón výš">+1</button>
+              </div>
+
+              <div class="song-transpose-group" role="group" aria-label="Kapodastr kalkulačka">
+                <span class="song-transpose-label">Capo</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-capo-down" onclick="App.shiftSongModalCapo(-1)" ${st.capo <= 0 ? 'disabled' : ''} title="Snížit kapodastr (zachová znějící tóninu)">−</button>
+                <span class="song-transpose-val mono" id="song-transpose-capo-val">${st.capo === 0 ? 'Bez' : `${st.capo}. pražec`}</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-capo-up" onclick="App.shiftSongModalCapo(1)" ${st.capo >= 7 ? 'disabled' : ''} title="Zvýšit kapodastr (zachová znějící tóninu)">+</button>
+              </div>
+
+              <div class="song-transpose-group">
+                ${origBarre.length > 0 ? `
+                  <button type="button" class="btn btn-sm ${isNoBarreActive ? 'btn-accent' : 'btn-secondary'}" id="song-nobarre-btn" onclick="App.toggleSongModalNoBarre()" title="Najde kapodastr / otevřené akordy bez barré při zachování tóniny">
+                    ${isNoBarreActive ? '✓ Bez barré aktivní' : '✨ Zjednodušit bez barré'}
+                  </button>
+                ` : ''}
+                ${isModified ? `
+                  <button type="button" class="btn btn-sm btn-ghost" id="song-transpose-reset" onclick="App.resetSongModalTranspose()" title="Vrátit původní ověřené akordy a kapodastr">↺ Originál</button>
+                ` : ''}
+              </div>
+            </div>
+            ${transposeStatusHtml}
+          </div>
+        ` : ''}
+
         <div style="margin-bottom: 16px; padding: 12px; border: var(--hairline); background: var(--bg-canvas);">
           <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 8px;">Použité akordy${song.capo > 0 ? ` (tvary s Capo ${song.capo})` : ''} — klikni na akord pro hmat a zvuk</div>
           <div id="song-modal-chord-pills" style="display: flex; gap: 6px; flex-wrap: wrap;">
             ${song.chords.map(c => {
               const safeC = c.replace(/'/g, "\\'");
-              return `<button type="button" class="tag-stamp is-accent" data-song-chord="${c}" style="cursor: pointer; transition: transform 0.12s ease;" onclick="App.inspectSongChord(${song.id}, '${safeC}')">${c}</button>`;
+              const isB = hasTransposer && Transposer.isBarreChord(c);
+              return `<button type="button" class="tag-stamp is-accent${isB ? ' is-barre' : ''}" data-song-chord="${c}" style="cursor: pointer; transition: transform 0.12s ease;" title="${isB ? 'Barré / náročnější hmat — klikni pro diagram' : 'Otevřený akord — klikni pro diagram'}" onclick="App.inspectSongChord(${song.id}, '${safeC}')">${c}${isB ? ' <span class="barre-dot" aria-label="barré">B</span>' : ''}</button>`;
             }).join('')}
           </div>
           <div id="song-chord-inspector" style="display: none; margin-top: 12px;"></div>
@@ -2906,46 +3007,100 @@ window.App = {
       `}
 
       <div style="margin-bottom: 18px;">
-        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Akordový průběh podle sekcí</div>
-        <pre style="background: var(--bg-canvas); border: var(--hairline); padding: 16px; color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
+        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Akordový průběh podle sekcí${isModified ? ' (transponováno)' : ''}</div>
+        <pre id="song-modal-lyrics" style="background: var(--bg-canvas); border: var(--hairline); padding: 16px; color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
       </div>
 
       <div style="margin-bottom: 16px; padding: 10px 12px; border: var(--hairline); background: var(--bg-canvas); font-size: 0.78rem; color: var(--ink-secondary); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
         <div>
           <span class="mono" style="color: var(--ink-muted);">Zdroj:</span>
-          ${song.sourceUrl
-            ? `<a href="${song.sourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">${song.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').slice(0, 64)}</a>`
+          ${orig.sourceUrl
+            ? `<a href="${orig.sourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">${orig.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').slice(0, 64)}</a>`
             : '<span>Chybí ověřený zdroj</span>'
           }
-          ${song.metadataSourceUrl
-            ? ` · <a href="${song.metadataSourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--ink-secondary); text-decoration: underline;">BPM/Metadata</a>`
+          ${orig.metadataSourceUrl
+            ? ` · <a href="${orig.metadataSourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--ink-secondary); text-decoration: underline;">BPM/Metadata</a>`
             : ''
           }
         </div>
-        <span class="tag-stamp ${song.verified ? 'is-ok' : ''}">${song.verified ? 'Ručně ověřeno' : 'Čeká na ruční kontrolu'}</span>
+        <span class="tag-stamp ${orig.verified ? 'is-ok' : ''}">${orig.verified ? 'Ručně ověřeno' : 'Čeká na ruční kontrolu'}</span>
       </div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 14px; border-top: var(--hairline); flex-wrap: wrap;">
         ${(() => {
-          const isFav = this.getFavoriteSongIds().includes(song.id);
-          return `<button type="button" id="song-modal-fav-btn-${song.id}" class="btn ${isFav ? 'btn-accent' : 'btn-secondary'} btn-sm" onclick="App.toggleFavoriteSong(${song.id})">${isFav ? '★ V oblíbených' : '☆ Oblíbená'}</button>`;
+          const isFav = this.getFavoriteSongIds().includes(orig.id);
+          return `<button type="button" id="song-modal-fav-btn-${orig.id}" class="btn ${isFav ? 'btn-accent' : 'btn-secondary'} btn-sm" onclick="App.toggleFavoriteSong(${orig.id})">${isFav ? '★ V oblíbených' : '☆ Oblíbená'}</button>`;
         })()}
         <div style="display: flex; gap: 8px;">
           <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
-          ${song.missingSource ? '' : `<button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>`}
+          ${orig.missingSource ? '' : `<button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${orig.id})">${isModified ? 'Hrát upravenou verzi →' : 'Hrát na dráze →'}</button>`}
         </div>
       </div>
     `;
 
-    overlay.style.display = 'flex';
-
-    if (initialChord && !song.missingSource) {
-      this.inspectSongChord(song.id, initialChord);
+    if (initialChord && !orig.missingSource) {
+      const targetChord = song.chords.includes(initialChord) ? initialChord : song.chords[0];
+      if (targetChord) this.inspectSongChord(orig.id, targetChord);
     }
   },
 
+  shiftSongModalKey(delta) {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null) return;
+    const next = Math.max(-6, Math.min(6, (st.keyShift || 0) + (parseInt(delta, 10) || 0)));
+    if (next === st.keyShift) return;
+    st.keyShift = next;
+    st.easyF = false;
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(st.songId);
+  },
+
+  shiftSongModalCapo(delta) {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null) return;
+    const next = Math.max(0, Math.min(7, (st.capo || 0) + (parseInt(delta, 10) || 0)));
+    if (next === st.capo) return;
+    st.capo = next;
+    st.easyF = false;
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(st.songId);
+  },
+
+  toggleSongModalNoBarre() {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null || typeof Transposer === 'undefined') return;
+    const orig = this.SONGS_25.find(s => s.id === st.songId);
+    if (!orig) return;
+    const plan = Transposer.findBestCapoPlan(orig);
+    if (!plan || plan.alreadyEasy) return;
+
+    const alreadyActive = (st.keyShift === 0 && st.capo === plan.bestCapo && Boolean(st.easyF) === Boolean(plan.easyF));
+    if (alreadyActive) {
+      this.resetSongModalTranspose();
+      return;
+    }
+
+    st.keyShift = 0;
+    st.capo = plan.bestCapo;
+    st.easyF = Boolean(plan.easyF);
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(orig.id);
+  },
+
+  resetSongModalTranspose() {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null) return;
+    const orig = this.SONGS_25.find(s => s.id === st.songId);
+    if (!orig) return;
+    st.keyShift = 0;
+    st.capo = Math.max(0, parseInt(orig.capo, 10) || 0);
+    st.easyF = false;
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(orig.id);
+  },
+
   inspectSongChord(songId, chordName) {
-    const song = this.SONGS_25.find(s => s.id === songId);
+    const song = this._getActiveModalSong(songId);
     const panel = document.getElementById('song-chord-inspector');
     if (!song || !panel) return;
 
@@ -3033,7 +3188,7 @@ window.App = {
   },
 
   playSongModalChord(songId, chordName) {
-    const song = this.SONGS_25.find(s => s.id === songId);
+    const song = this._getActiveModalSong(songId);
     const capo = song ? Math.max(0, parseInt(song.capo, 10) || 0) : 0;
     const shapeOverride = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
       ? song.chordVoicings[chordName]
@@ -3044,7 +3199,7 @@ window.App = {
   },
 
   arpeggiateSongModalChord(songId, chordName) {
-    const song = this.SONGS_25.find(s => s.id === songId);
+    const song = this._getActiveModalSong(songId);
     const capo = song ? Math.max(0, parseInt(song.capo, 10) || 0) : 0;
     const shapeOverride = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
       ? song.chordVoicings[chordName]
@@ -3071,11 +3226,17 @@ window.App = {
 
   /**
    * Close the chord/lyrics preview and start the interactive note-highway player.
+   * Uses the active transposed/capo song copy if modified in the modal.
    * @param {number} songId
    */
   playSongFromModal(songId) {
+    const activeSong = this._getActiveModalSong(songId);
     this.closeSongModal();
-    this.launchSongPlayerById(songId);
+    if (activeSong) {
+      this.launchSongPlayer(activeSong);
+    } else {
+      this.launchSongPlayerById(songId);
+    }
   },
 
   closeSongModal() {
@@ -3121,7 +3282,8 @@ window.App = {
         const uniqueChords = song.chords ? [...new Set(song.chords)] : [];
         const capoStr = song.capo > 0 ? ` • Capo ${song.capo}` : '';
         const keyStr = song.key ? ` • ${song.key}` : '';
-        subEl.textContent = `${song.artist} • ${song.bpm} BPM${keyStr}${capoStr} • Akordy: ${uniqueChords.join(', ')}`;
+        const transStr = song._isTransposed ? ' • upraveno' : '';
+        subEl.textContent = `${song.artist} • ${song.bpm} BPM${keyStr}${capoStr}${transStr} • Akordy: ${uniqueChords.join(', ')}`;
       }
     }
 

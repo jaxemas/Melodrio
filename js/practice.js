@@ -1386,8 +1386,10 @@ const Practice = (() => {
     );
     if (!Array.isArray(shapeOverride)) {
       if (base) return base;
-      const synthShape = (typeof AudioSynth !== 'undefined' && AudioSynth.CHORD_SHAPES)
-        ? AudioSynth.CHORD_SHAPES[chordName]
+      const synthShape = (typeof AudioSynth !== 'undefined')
+        ? (typeof AudioSynth.resolveChordShape === 'function'
+          ? AudioSynth.resolveChordShape(chordName)
+          : (AudioSynth.CHORD_SHAPES ? AudioSynth.CHORD_SHAPES[chordName] : null))
         : null;
       if (!synthShape) return null;
       shapeOverride = synthShape;
