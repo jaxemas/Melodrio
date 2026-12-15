@@ -3616,6 +3616,460 @@ window.App = {
     if (window.Story && typeof window.Story.play === 'function') {
       window.Story.play();
     }
+  },
+
+  // =========================================================================
+  // ROOM MICROPHONE CALIBRATION WIZARD (Etapa 3)
+  // =========================================================================
+  _micCal: {
+    open: false,
+    step: 'silence', // 'silence' | 'strum' | 'result'
+    measuring: false,
+    wasMicRunning: false,
+    startedOwnMic: false,
+    error: null,
+    ambientSamples: [],
+    ambientFloorRms: 0.005,
+    strumPeakRms: 0,
+    strumTriggeredAt: 0,
+    startedAt: 0,
+    draftProfile: null,
+    unsubFrame: null,
+    unsubState: null,
+    tickTimer: null,
+    keyHandler: null
+  },
+
+  openMicCalibrationModal() {
+    const overlay = document.getElementById('mic-cal-overlay');
+    if (!overlay) return;
+
+    // Pokud běží přehrávač písničky, pozastav ho během kalibrace
+    if (typeof SongPlayer !== 'undefined' && typeof SongPlayer.isPlaying === 'function' && SongPlayer.isPlaying()) {
+      if (typeof SongPlayer.pauseSong === 'function') SongPlayer.pauseSong();
+    }
+
+    this._cleanupMicCalListeners();
+    const st = this._micCal;
+    st.open = true;
+    st.step = 'silence';
+    st.measuring = false;
+    st.wasMicRunning = typeof AudioEngine !== 'undefined' && typeof AudioEngine.isRunning === 'function' && AudioEngine.isRunning();
+    st.startedOwnMic = false;
+    st.error = null;
+    st.ambientSamples = [];
+    st.ambientFloorRms = 0.005;
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    st.startedAt = 0;
+    st.draftProfile = (typeof AudioEngine !== 'undefined' && typeof AudioEngine.getCalibrationProfile === 'function')
+      ? AudioEngine.getCalibrationProfile()
+      : null;
+
+    overlay.hidden = false;
+    overlay.setAttribute('aria-hidden', 'false');
+    overlay.classList.add('active');
+
+    overlay.onclick = (e) => {
+      if (e.target === overlay) this.closeMicCalibrationModal();
+    };
+    st.keyHandler = (e) => {
+      if (e.key === 'Escape' && st.open) this.closeMicCalibrationModal();
+    };
+    document.addEventListener('keydown', st.keyHandler);
+
+    this._renderMicCalibrationModal();
+  },
+
+  _cleanupMicCalListeners() {
+    const st = this._micCal;
+    if (st.unsubFrame) { st.unsubFrame(); st.unsubFrame = null; }
+    if (st.unsubState) { st.unsubState(); st.unsubState = null; }
+    if (st.tickTimer) { clearInterval(st.tickTimer); st.tickTimer = null; }
+    if (st.keyHandler) {
+      document.removeEventListener('keydown', st.keyHandler);
+      st.keyHandler = null;
+    }
+  },
+
+  closeMicCalibrationModal() {
+    const st = this._micCal;
+    st.open = false;
+    st.measuring = false;
+    this._cleanupMicCalListeners();
+
+    if (st.startedOwnMic && !st.wasMicRunning && typeof AudioEngine !== 'undefined') {
+      AudioEngine.stop('calibration');
+    }
+    st.startedOwnMic = false;
+
+    const overlay = document.getElementById('mic-cal-overlay');
+    if (overlay) {
+      overlay.classList.remove('active');
+      overlay.hidden = true;
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.onclick = null;
+    }
+  },
+
+  _formatMicDb(rms) {
+    if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.rmsToDb === 'function') {
+      return `${Math.round(AudioEngine.rmsToDb(rms))} dB`;
+    }
+    const db = 20 * Math.log10(Math.max(Number(rms) || 0, 1e-5));
+    return `${Math.round(db)} dB`;
+  },
+
+  _micMeterPct(rms) {
+    return Math.max(0, Math.min(100, Math.round(Math.pow((Number(rms) || 0) * 10, 0.72) * 100)));
+  },
+
+  _renderMicCalibrationModal() {
+    const modal = document.getElementById('mic-cal-modal');
+    if (!modal) return;
+    const st = this._micCal;
+    const saved = (typeof AudioEngine !== 'undefined' && typeof AudioEngine.getCalibrationProfile === 'function')
+      ? AudioEngine.getCalibrationProfile()
+      : null;
+    const currentSens = st.draftProfile
+      ? st.draftProfile.sensitivity
+      : (typeof AudioEngine !== 'undefined' && typeof AudioEngine.getSensitivity === 'function' ? AudioEngine.getSensitivity() : 1.0);
+
+    const stepIdx = st.step === 'silence' ? 1 : st.step === 'strum' ? 2 : 3;
+    const savedSummaryHtml = saved ? `
+      <div class="mic-cal-saved-banner">
+        <span>✓ Aktivní kalibrace: <strong>${saved.quality === 'excellent' ? 'Výborné podmínky' : saved.quality === 'good' ? 'Dobré podmínky' : 'Hlučnější místnost'}</strong> · SNR ${saved.snrDb} dB · citlivost ${saved.sensitivity.toFixed(2)}×</span>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="App.resetMicCalibration()">Obnovit výchozí</button>
+      </div>
+    ` : '';
+
+    const errorHtml = st.error ? `
+      <div class="mic-cal-error" role="alert">
+        <strong>Mikrofon není dostupný:</strong> ${st.error}
+        <div class="mic-cal-manual-fallback">
+          <label for="mic-cal-manual-sens">Můžeš ručně nastavit citlivost (<span id="mic-cal-manual-sens-val">${currentSens.toFixed(2)}×</span>):</label>
+          <div class="mic-cal-slider-ctrl">
+            <input type="range" id="mic-cal-manual-sens" min="0.50" max="2.00" step="0.05" value="${currentSens.toFixed(2)}" oninput="App.setManualMicSensitivity(this.value)">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="App.saveManualMicSensitivity()">Uložit</button>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
+    let bodyHtml = '';
+    if (st.step === 'silence') {
+      bodyHtml = `
+        <div class="mic-cal-step-body">
+          <h4>1. Změříme ticho v místnosti (3 sekundy)</h4>
+          <p class="mic-cal-lead">Na chvíli nehraj na kytaru a nech v místnosti běžný klid. Aplikace změří šum pozadí a nastaví bránu tak, aby ruch z okolí nespouštěl falešné údery.</p>
+          <div class="mic-cal-meter-box">
+            <div class="mic-cal-meter-head">
+              <span>Aktuální šum mikrofonu</span>
+              <span class="mono" id="mic-cal-live-db">${st.measuring ? 'Měřím…' : 'Připraveno'}</span>
+            </div>
+            <div class="mic-cal-meter">
+              <div class="mic-cal-meter-fill" id="mic-cal-meter-fill" style="width: 0%;"></div>
+            </div>
+            <div class="mic-cal-progress-wrap" style="${st.measuring ? '' : 'opacity: 0.45;'}">
+              <div class="mic-cal-progress-bar" id="mic-cal-progress-bar" style="width: 0%;"></div>
+            </div>
+            <div class="mic-cal-meter-foot">
+              <span id="mic-cal-countdown">${st.measuring ? 'Zbývá 3.0 s… drž ticho' : 'Klikni na tlačítko níže pro start 3s měření'}</span>
+              <span class="mono" id="mic-cal-sample-count">0 vzorků</span>
+            </div>
+          </div>
+          ${errorHtml}
+          <div class="mic-cal-actions">
+            <button type="button" class="btn btn-primary" id="mic-cal-start-silence-btn" onclick="App.startMicCalibrationSilence()" ${st.measuring ? 'disabled' : ''}>
+              ${st.measuring ? 'Měřím ticho…' : 'Spustit měření ticha (3 s)'}
+            </button>
+            <button type="button" class="btn btn-ghost" onclick="App.closeMicCalibrationModal()">Zavřít</button>
+          </div>
+        </div>
+      `;
+    } else if (st.step === 'strum') {
+      const floorPct = this._micMeterPct(st.ambientFloorRms);
+      bodyHtml = `
+        <div class="mic-cal-step-body">
+          <h4>2. Zkušební úder na kytaru</h4>
+          <p class="mic-cal-lead">Šum pozadí uložen (<strong class="mono">${this._formatMicDb(st.ambientFloorRms)}</strong>). Teď jednou normálně brnkni libovolný akord (např. <strong>Em</strong> nebo <strong>G</strong>) ve své běžné hlasitosti hraní.</p>
+          <div class="mic-cal-meter-box">
+            <div class="mic-cal-meter-head">
+              <span>Síla úderu kytary</span>
+              <span class="mono" id="mic-cal-live-db">Čekám na brnknutí…</span>
+            </div>
+            <div class="mic-cal-meter">
+              <div class="mic-cal-meter-floor" style="left: ${floorPct}%;" title="Naměřené šumové dno"></div>
+              <div class="mic-cal-meter-fill is-strum" id="mic-cal-meter-fill" style="width: 0%;"></div>
+            </div>
+            <div class="mic-cal-meter-foot">
+              <span id="mic-cal-strum-hint">Brnkni přes všech 6 strun — krok se dokončí automaticky</span>
+              <span class="mono" id="mic-cal-peak-readout">Vrchol: —</span>
+            </div>
+          </div>
+          ${errorHtml}
+          <div class="mic-cal-actions">
+            <button type="button" class="btn btn-secondary" onclick="App.finishMicCalibrationStrum(true)">Dokončit s naměřeným vrcholem</button>
+            <button type="button" class="btn btn-ghost" onclick="App.restartMicCalibration()">Zpět na ticho</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const prof = st.draftProfile || (typeof AudioEngine !== 'undefined' ? AudioEngine.computeCalibrationProfile([0.004], 0.08) : {
+        noiseFloorRms: 0.004, strumPeakRms: 0.08, snrDb: 26, sensitivity: 1.0, quality: 'excellent'
+      });
+      const qualMeta = prof.quality === 'excellent'
+        ? { cls: 'is-excellent', title: '✓ Výborné akustické podmínky', tip: 'Kytara je krásně oddělená od šumu místnosti. Detekce akordů i směru úderu bude maximálně přesná.' }
+        : prof.quality === 'good'
+          ? { cls: 'is-good', title: '👍 Dobré podmínky', tip: 'Místnost má lehký šum pozadí, ale kytara je jasně čitelná. Nastavená citlivost šum spolehlivě odfiltruje.' }
+          : { cls: 'is-noisy', title: '⚠️ Hlučnější místnost nebo vzdálenější kytara', tip: 'Zkus posunout mikrofon blíž k ozvučnému otvoru kytary nebo ztišit okolí. Citlivost jsme bezpečně snížili proti falešným úderům.' };
+
+      bodyHtml = `
+        <div class="mic-cal-step-body">
+          <h4>3. Výsledek kalibrace</h4>
+          <div class="mic-cal-quality ${qualMeta.cls}">
+            <strong>${qualMeta.title}</strong>
+            <p>${qualMeta.tip}</p>
+          </div>
+
+          <div class="mic-cal-metrics">
+            <div class="mic-cal-metric">
+              <span class="mic-cal-metric-label">Šum místnosti</span>
+              <strong class="mono">${this._formatMicDb(prof.noiseFloorRms)}</strong>
+            </div>
+            <div class="mic-cal-metric">
+              <span class="mic-cal-metric-label">Odstup kytary (SNR)</span>
+              <strong class="mono">${prof.snrDb.toFixed(1)} dB</strong>
+            </div>
+            <div class="mic-cal-metric">
+              <span class="mic-cal-metric-label">Citlivost</span>
+              <strong class="mono" id="mic-cal-result-sens">${prof.sensitivity.toFixed(2)}×</strong>
+            </div>
+          </div>
+
+          <div class="mic-cal-slider-row">
+            <label for="mic-cal-sens-slider">Jemné doladění citlivosti (0.5× méně citlivý – 2.0× citlivější):</label>
+            <div class="mic-cal-slider-ctrl">
+              <input type="range" id="mic-cal-sens-slider" min="0.50" max="2.00" step="0.05" value="${prof.sensitivity.toFixed(2)}" oninput="App.setDraftCalibrationSensitivity(this.value)">
+              <span class="mono" id="mic-cal-sens-slider-val">${prof.sensitivity.toFixed(2)}×</span>
+            </div>
+          </div>
+
+          <div class="mic-cal-actions">
+            <button type="button" class="btn btn-primary" onclick="App.applyMicCalibration()">Uložit kalibraci</button>
+            <button type="button" class="btn btn-secondary" onclick="App.restartMicCalibration()">Změřit znovu</button>
+            <button type="button" class="btn btn-ghost" onclick="App.resetMicCalibration()">Výchozí (1.0×)</button>
+          </div>
+        </div>
+      `;
+    }
+
+    modal.innerHTML = `
+      <div class="mic-cal-header">
+        <div>
+          <h3 id="mic-cal-title">Kalibrace mikrofonu pro místnost</h3>
+          <p class="mic-cal-subtitle">Přizpůsobí rozpoznávání tónů, akordů a úderů akustice tvého pokoje.</p>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="App.closeMicCalibrationModal()" aria-label="Zavřít kalibraci">&times;</button>
+      </div>
+
+      ${savedSummaryHtml}
+
+      <div class="mic-cal-steps" role="list" aria-label="Kroky kalibrace">
+        <div class="mic-cal-step-pill ${stepIdx === 1 ? 'is-active' : stepIdx > 1 ? 'is-done' : ''}">1. Ticho</div>
+        <div class="mic-cal-step-pill ${stepIdx === 2 ? 'is-active' : stepIdx > 2 ? 'is-done' : ''}">2. Úder kytary</div>
+        <div class="mic-cal-step-pill ${stepIdx === 3 ? 'is-active' : ''}">3. Výsledek</div>
+      </div>
+
+      ${bodyHtml}
+    `;
+  },
+
+  async startMicCalibrationSilence() {
+    if (typeof AudioEngine === 'undefined') return;
+    const st = this._micCal;
+    st.error = null;
+    st.step = 'silence';
+    st.measuring = true;
+    st.ambientSamples = [];
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    this._renderMicCalibrationModal();
+
+    if (!AudioEngine.isRunning()) {
+      const ok = await AudioEngine.start('calibration');
+      if (!st.open) return;
+      if (!ok) {
+        st.measuring = false;
+        st.error = 'Přístup k mikrofonu nebyl povolen nebo není připojen žádný mikrofon.';
+        this._renderMicCalibrationModal();
+        return;
+      }
+      st.startedOwnMic = true;
+    }
+
+    const DURATION_MS = 3000;
+    st.startedAt = performance.now();
+
+    if (st.unsubFrame) st.unsubFrame();
+    st.unsubFrame = AudioEngine.on('frame', (frame) => {
+      if (!st.open || st.step !== 'silence' || !st.measuring) return;
+      const rms = Number(frame.fastRms != null ? frame.fastRms : frame.rms) || 0;
+      st.ambientSamples.push(rms);
+
+      const fill = document.getElementById('mic-cal-meter-fill');
+      const dbEl = document.getElementById('mic-cal-live-db');
+      const countEl = document.getElementById('mic-cal-sample-count');
+      if (fill) fill.style.width = `${this._micMeterPct(rms)}%`;
+      if (dbEl) dbEl.textContent = this._formatMicDb(rms);
+      if (countEl) countEl.textContent = `${st.ambientSamples.length} vzorků`;
+    });
+
+    if (st.tickTimer) clearInterval(st.tickTimer);
+    st.tickTimer = setInterval(() => {
+      if (!st.open || st.step !== 'silence') {
+        clearInterval(st.tickTimer);
+        st.tickTimer = null;
+        return;
+      }
+      const elapsed = performance.now() - st.startedAt;
+      const pct = Math.min(100, Math.round((elapsed / DURATION_MS) * 100));
+      const rem = Math.max(0, (DURATION_MS - elapsed) / 1000);
+      const bar = document.getElementById('mic-cal-progress-bar');
+      const cd = document.getElementById('mic-cal-countdown');
+      if (bar) bar.style.width = `${pct}%`;
+      if (cd) cd.textContent = `Zbývá ${rem.toFixed(1)} s… drž ticho`;
+
+      if (elapsed >= DURATION_MS) {
+        clearInterval(st.tickTimer);
+        st.tickTimer = null;
+        const preliminary = AudioEngine.computeCalibrationProfile(st.ambientSamples, 0.08);
+        st.ambientFloorRms = preliminary.noiseFloorRms;
+        this.startMicCalibrationStrum();
+      }
+    }, 60);
+  },
+
+  startMicCalibrationStrum() {
+    if (typeof AudioEngine === 'undefined') return;
+    const st = this._micCal;
+    st.step = 'strum';
+    st.measuring = true;
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    this._renderMicCalibrationModal();
+
+    const triggerThresh = Math.max(st.ambientFloorRms * 2.35, 0.018);
+
+    if (st.unsubFrame) st.unsubFrame();
+    st.unsubFrame = AudioEngine.on('frame', (frame) => {
+      if (!st.open || st.step !== 'strum' || !st.measuring) return;
+      const now = performance.now();
+      const rms = Number(frame.fastRms != null ? frame.fastRms : frame.rms) || 0;
+      if (rms > st.strumPeakRms) st.strumPeakRms = rms;
+
+      const fill = document.getElementById('mic-cal-meter-fill');
+      const dbEl = document.getElementById('mic-cal-live-db');
+      const peakEl = document.getElementById('mic-cal-peak-readout');
+      const hintEl = document.getElementById('mic-cal-strum-hint');
+      if (fill) fill.style.width = `${this._micMeterPct(rms)}%`;
+      if (dbEl) dbEl.textContent = this._formatMicDb(rms);
+      if (peakEl) peakEl.textContent = `Vrchol: ${this._formatMicDb(st.strumPeakRms)}`;
+
+      if (!st.strumTriggeredAt && rms >= triggerThresh) {
+        st.strumTriggeredAt = now;
+        if (hintEl) hintEl.textContent = 'Úder zachycen! Vyhodnocuji hlasitost…';
+      }
+
+      if (st.strumTriggeredAt && (now - st.strumTriggeredAt) >= 650) {
+        this.finishMicCalibrationStrum(false);
+      }
+    });
+  },
+
+  finishMicCalibrationStrum(manual = false) {
+    if (typeof AudioEngine === 'undefined') return;
+    const st = this._micCal;
+    if (st.unsubFrame) { st.unsubFrame(); st.unsubFrame = null; }
+    st.measuring = false;
+    const peak = Math.max(st.strumPeakRms, manual ? Math.max(st.ambientFloorRms * 3, 0.025) : 0.018);
+    st.draftProfile = AudioEngine.computeCalibrationProfile(st.ambientSamples, peak);
+    st.step = 'result';
+    this._renderMicCalibrationModal();
+  },
+
+  restartMicCalibration() {
+    const st = this._micCal;
+    if (st.unsubFrame) { st.unsubFrame(); st.unsubFrame = null; }
+    if (st.tickTimer) { clearInterval(st.tickTimer); st.tickTimer = null; }
+    st.step = 'silence';
+    st.measuring = false;
+    st.error = null;
+    st.ambientSamples = [];
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    this._renderMicCalibrationModal();
+  },
+
+  setDraftCalibrationSensitivity(val) {
+    const num = Math.max(0.5, Math.min(2.0, Number(val) || 1.0));
+    if (this._micCal.draftProfile) {
+      this._micCal.draftProfile.sensitivity = +num.toFixed(2);
+    }
+    const resEl = document.getElementById('mic-cal-result-sens');
+    const valEl = document.getElementById('mic-cal-sens-slider-val');
+    if (resEl) resEl.textContent = `${num.toFixed(2)}×`;
+    if (valEl) valEl.textContent = `${num.toFixed(2)}×`;
+  },
+
+  setManualMicSensitivity(val) {
+    const num = Math.max(0.5, Math.min(2.0, Number(val) || 1.0));
+    if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.setSensitivity === 'function') {
+      AudioEngine.setSensitivity(num);
+    }
+    const valEl = document.getElementById('mic-cal-manual-sens-val');
+    if (valEl) valEl.textContent = `${num.toFixed(2)}×`;
+  },
+
+  saveManualMicSensitivity() {
+    if (typeof AudioEngine === 'undefined' || typeof AudioEngine.setCalibrationProfile !== 'function') return;
+    const slider = document.getElementById('mic-cal-manual-sens');
+    const sens = Math.max(0.5, Math.min(2.0, Number(slider ? slider.value : AudioEngine.getSensitivity()) || 1.0));
+    const existing = AudioEngine.getCalibrationProfile();
+    const saved = AudioEngine.setCalibrationProfile({
+      noiseFloorRms: existing ? existing.noiseFloorRms : 0.005,
+      strumPeakRms: existing ? existing.strumPeakRms : 0.08,
+      snrDb: existing ? existing.snrDb : 24.0,
+      sensitivity: sens,
+      quality: existing ? existing.quality : 'good',
+      calibratedAt: Date.now()
+    });
+    if (window.UI && typeof window.UI.showToast === 'function' && saved) {
+      window.UI.showToast(`Citlivost mikrofonu uložena (${saved.sensitivity.toFixed(2)}×).`, 'success');
+    }
+    this.closeMicCalibrationModal();
+  },
+
+  applyMicCalibration() {
+    if (typeof AudioEngine === 'undefined' || !this._micCal.draftProfile) return;
+    const saved = AudioEngine.setCalibrationProfile(this._micCal.draftProfile);
+    if (window.UI && typeof window.UI.showToast === 'function' && saved) {
+      window.UI.showToast(`Kalibrace mikrofonu uložena (citlivost ${saved.sensitivity.toFixed(2)}×).`, 'success');
+    }
+    this.closeMicCalibrationModal();
+  },
+
+  resetMicCalibration() {
+    if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.resetCalibrationProfile === 'function') {
+      AudioEngine.resetCalibrationProfile();
+    }
+    this._micCal.draftProfile = null;
+    if (window.UI && typeof window.UI.showToast === 'function') {
+      window.UI.showToast('Kalibrace mikrofonu byla obnovena na výchozí hodnoty (1.0×).', 'info');
+    }
+    if (this._micCal.open) {
+      this.restartMicCalibration();
+    }
   }
 };
 

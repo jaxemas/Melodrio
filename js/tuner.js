@@ -169,6 +169,7 @@ const Tuner = (() => {
   let _unsubFrame = null;
   let _unsubStrum = null;
   let _unsubState = null;
+  let _unsubCal = null;
 
   let _running = false;
   let _starting = false;
@@ -378,18 +379,41 @@ const Tuner = (() => {
     }
   }
 
+  function updateCalibrationUI() {
+    const btn = _els.calBtn;
+    if (!btn) return;
+    const profile = (typeof AudioEngine !== 'undefined' && typeof AudioEngine.getCalibrationProfile === 'function')
+      ? AudioEngine.getCalibrationProfile()
+      : null;
+    btn.classList.toggle('is-calibrated', !!profile);
+    if (profile) {
+      const qualLabel = profile.quality === 'excellent'
+        ? 'Výborné podmínky'
+        : profile.quality === 'good'
+          ? 'Dobré podmínky'
+          : 'Hlučnější místnost';
+      btn.title = `Kalibrováno: ${qualLabel} · SNR ${profile.snrDb} dB · citlivost ${profile.sensitivity.toFixed(2)}×`;
+      btn.innerHTML = `<span class="tuner-cal-dot" aria-hidden="true"></span><span>Kalibrováno (${profile.sensitivity.toFixed(1)}×)</span>`;
+    } else {
+      btn.title = 'Změřit hluk v místnosti a nastavit citlivost mikrofonu';
+      btn.innerHTML = `<span class="tuner-cal-dot" aria-hidden="true"></span><span>Kalibrovat místnost</span>`;
+    }
+  }
+
   function subscribeEngine() {
     if (typeof AudioEngine === 'undefined') return;
     unsubscribeEngine();
     _unsubFrame = AudioEngine.on('frame', handleEngineFrame);
     _unsubStrum = AudioEngine.on('strum', handleEngineStrum);
     _unsubState = AudioEngine.on('state', handleEngineState);
+    _unsubCal = AudioEngine.on('calibration', updateCalibrationUI);
   }
 
   function unsubscribeEngine() {
     if (_unsubFrame) { _unsubFrame(); _unsubFrame = null; }
     if (_unsubStrum) { _unsubStrum(); _unsubStrum = null; }
     if (_unsubState) { _unsubState(); _unsubState = null; }
+    if (_unsubCal) { _unsubCal(); _unsubCal = null; }
   }
 
   // ── Rendering: gauge ───────────────────────────────────────────────
@@ -1233,10 +1257,15 @@ const Tuner = (() => {
               </div>
             </div>
 
-            <button type="button" class="tuner-mic-btn" id="tuner-mic-btn" onclick="Tuner.toggleMic()" title="Zapnout nebo vypnout mikrofon">
-              ${window.Icons ? window.Icons.svg('mic', 15) : ''}
-              <span>Spustit mikrofon</span>
-            </button>
+            <div class="tuner-head-actions">
+              <button type="button" class="btn btn-sm btn-ghost tuner-cal-btn" id="tuner-cal-btn" onclick="App.openMicCalibrationModal()" title="Změřit hluk v místnosti a nastavit citlivost mikrofonu">
+                <span class="tuner-cal-dot" aria-hidden="true"></span><span>Kalibrovat místnost</span>
+              </button>
+              <button type="button" class="tuner-mic-btn" id="tuner-mic-btn" onclick="Tuner.toggleMic()" title="Zapnout nebo vypnout mikrofon">
+                ${window.Icons ? window.Icons.svg('mic', 15) : ''}
+                <span>Spustit mikrofon</span>
+              </button>
+            </div>
           </div>
 
           <!-- MODE 1: SINGLE NOTE PARCHMENT TUNER -->
@@ -1352,6 +1381,7 @@ const Tuner = (() => {
       bannerSubtitle: document.getElementById('tuner-banner-subtitle'),
       tuningDesc: document.getElementById('tuner-tuning-desc'),
       stringsGrid: document.getElementById('tuner-strings-grid'),
+      calBtn: document.getElementById('tuner-cal-btn'),
       micBtn: document.getElementById('tuner-mic-btn'),
       levelFill: document.getElementById('tuner-level-fill'),
       modeNoteBtn: document.getElementById('tuner-mode-note'),
@@ -1383,6 +1413,10 @@ const Tuner = (() => {
 
     resizeCanvases();
     updateMicUI();
+    updateCalibrationUI();
+    if (typeof AudioEngine !== 'undefined' && !_unsubCal) {
+      _unsubCal = AudioEngine.on('calibration', updateCalibrationUI);
+    }
     updateReadouts(true);
     updateChordUI();
     drawGauge();
