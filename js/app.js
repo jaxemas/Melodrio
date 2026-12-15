@@ -2442,7 +2442,12 @@ window.App = {
               <div class="song-chords-inline">
                 ${s.missingSource
                   ? `<span class="tag-stamp">Čeká na ruční zadání</span>`
-                  : s.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')
+                  : s.chords.map(c => {
+                      const safeC = c.replace(/'/g, "\\'");
+                      return isUnlocked
+                        ? `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Zobrazit hmat a přehrát ${c}" onclick="event.stopPropagation(); App.showSongModal(${s.id}, '${safeC}')">${c}</button>`
+                        : `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Přehrát akord ${c}" onclick="event.stopPropagation(); App.previewSongChordSound('${safeC}', ${s.capo || 0})">${c}</button>`;
+                    }).join('')
                 }
               </div>
               <div class="song-actions-col">
@@ -2460,7 +2465,7 @@ window.App = {
       </div>
 
       <div id="song-modal-overlay" class="song-modal-overlay" style="display: none;" onclick="if(event.target === this) App.closeSongModal();">
-        <div id="song-modal-content" class="song-modal-card"></div>
+        <div id="song-modal-content" class="song-modal-card" role="dialog" aria-modal="true" style="max-height: 90vh; overflow-y: auto;"></div>
       </div>
     `;
   },
@@ -2482,9 +2487,12 @@ window.App = {
         <p style="font-size: 0.88rem; margin-bottom: 14px;">${song.artist} · ${song.bpm} BPM</p>
 
         <div style="padding: 12px; border: var(--hairline); background: var(--bg-canvas); margin-bottom: 14px;">
-          <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Potřebné akordy</div>
+          <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Potřebné akordy — klikni pro poslech</div>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            ${song.chords.map(c => `<span class="tag-stamp">${c}</span>`).join('')}
+            ${song.chords.map(c => {
+              const safeC = c.replace(/'/g, "\\'");
+              return `<button type="button" class="tag-stamp is-accent" style="cursor: pointer;" onclick="App.previewSongChordSound('${safeC}', ${song.capo || 0})">${c}</button>`;
+            }).join('')}
           </div>
         </div>
 
@@ -2560,12 +2568,16 @@ window.App = {
     }
   },
 
-  showSongModal(songId) {
+  _inspectedSongChord: null,
+
+  showSongModal(songId, initialChord = null) {
     const song = this.SONGS_25.find(s => s.id === songId);
     if (!song) return;
     const overlay = document.getElementById('song-modal-overlay');
     const content = document.getElementById('song-modal-content');
     if (!overlay || !content) return;
+
+    this._inspectedSongChord = null;
 
     const metaParts = [
       `SKLADBA ${String(song.id).padStart(2, '0')}`,
@@ -2593,11 +2605,15 @@ window.App = {
         </div>
       ` : `
         <div style="margin-bottom: 16px; padding: 12px; border: var(--hairline); background: var(--bg-canvas);">
-          <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Použité akordy${song.capo > 0 ? ` (tvary s Capo ${song.capo})` : ''}</div>
-          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            ${song.chords.map(c => `<span class="tag-stamp is-accent">${c}</span>`).join('')}
+          <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 8px;">Použité akordy${song.capo > 0 ? ` (tvary s Capo ${song.capo})` : ''} — klikni na akord pro hmat a zvuk</div>
+          <div id="song-modal-chord-pills" style="display: flex; gap: 6px; flex-wrap: wrap;">
+            ${song.chords.map(c => {
+              const safeC = c.replace(/'/g, "\\'");
+              return `<button type="button" class="tag-stamp is-accent" data-song-chord="${c}" style="cursor: pointer; transition: transform 0.12s ease;" onclick="App.inspectSongChord(${song.id}, '${safeC}')">${c}</button>`;
+            }).join('')}
           </div>
-          ${song.strummingNotation ? `<div style="margin-top: 8px; font-size: 0.82rem; color: var(--ink-secondary);"><strong>Rytmus${song.customStrummingPattern ? ' (unikátní originální vzor)' : ''}:</strong> ${song.strummingNotation}</div>` : ''}
+          <div id="song-chord-inspector" style="display: none; margin-top: 12px;"></div>
+          ${song.strummingNotation ? `<div style="margin-top: 10px; font-size: 0.82rem; color: var(--ink-secondary);"><strong>Rytmus${song.customStrummingPattern ? ' (unikátní originální vzor)' : ''}:</strong> ${song.strummingNotation}</div>` : ''}
           ${song.arrangementNote ? `<div style="margin-top: 6px; font-size: 0.82rem; color: var(--ink-secondary);"><strong>Akustická úprava:</strong> ${song.arrangementNote}</div>` : ''}
         </div>
       `}
@@ -2629,6 +2645,135 @@ window.App = {
     `;
 
     overlay.style.display = 'flex';
+
+    if (initialChord && !song.missingSource) {
+      this.inspectSongChord(song.id, initialChord);
+    }
+  },
+
+  inspectSongChord(songId, chordName) {
+    const song = this.SONGS_25.find(s => s.id === songId);
+    const panel = document.getElementById('song-chord-inspector');
+    if (!song || !panel) return;
+
+    // Toggle off if clicking the same active chord again (still replay sound if preferred? Better: collapse on 2nd click)
+    if (this._inspectedSongChord === chordName && panel.style.display !== 'none') {
+      this.closeSongChordInspector();
+      return;
+    }
+
+    this._inspectedSongChord = chordName;
+    const capo = Math.max(0, parseInt(song.capo, 10) || 0);
+    const shapeOverride = (song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
+      ? song.chordVoicings[chordName]
+      : null;
+    const chordData = (typeof Practice !== 'undefined' && typeof Practice.getChordData === 'function')
+      ? Practice.getChordData(chordName, shapeOverride)
+      : null;
+
+    // Highlight active pill
+    const pillsWrap = document.getElementById('song-modal-chord-pills');
+    if (pillsWrap) {
+      pillsWrap.querySelectorAll('[data-song-chord]').forEach(btn => {
+        const isSel = btn.getAttribute('data-song-chord') === chordName;
+        btn.style.background = isSel ? 'var(--accent)' : '';
+        btn.style.color = isSel ? '#FFFBF4' : '';
+        btn.style.borderColor = isSel ? 'var(--accent)' : '';
+      });
+    }
+
+    const safeC = chordName.replace(/'/g, "\\'");
+    const svgHtml = (chordData && typeof Practice !== 'undefined' && typeof Practice.renderFretboardSvg === 'function')
+      ? Practice.renderFretboardSvg(chordData, { capo, shapeOverride, width: 420, height: 215 })
+      : '';
+
+    panel.innerHTML = `
+      <div style="border: 1px solid var(--accent); background: var(--bg-surface, var(--bg-canvas)); padding: 14px; border-radius: 6px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+          <div>
+            <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+              <strong style="font-size: 1.25rem; color: var(--ink-primary);">${chordName}</strong>
+              <span style="font-size: 0.84rem; color: var(--ink-secondary);">${chordData ? chordData.fullName : chordName}</span>
+              ${capo > 0 ? `<span class="tag-stamp">Capo ${capo} (+${capo} půltóny)</span>` : ''}
+            </div>
+            ${chordData && chordData.tip ? `<p style="font-size: 0.8rem; color: var(--ink-secondary); margin: 4px 0 0 0;">${chordData.tip}</p>` : ''}
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn btn-accent btn-sm" onclick="App.playSongModalChord(${song.id}, '${safeC}')">🔊 Přehrát</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.arpeggiateSongModalChord(${song.id}, '${safeC}')">Vybrnkat</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.closeSongChordInspector()" aria-label="Skrýt náhled akordu">✕</button>
+          </div>
+        </div>
+        ${svgHtml ? `
+          <div class="fretboard-plate" style="padding: 10px; text-align: center; background: #F6ECD8; border-radius: 6px;">
+            ${svgHtml}
+          </div>
+          <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.74rem; color: var(--ink-muted); margin-top: 8px;">
+            <span><strong style="color: #C94722;">●</strong> Pražec (číslo prstu)</span>
+            <span><strong style="color: #2E8B57;">○</strong> Otevřená struna</span>
+            <span><strong style="color: #C83C34;">×</strong> Tlumená struna</span>
+            <span>Kliknutím na jednotlivou strunu ji vybrnkneš.</span>
+          </div>
+        ` : ''}
+      </div>
+    `;
+    panel.style.display = 'block';
+
+    this.playSongModalChord(song.id, chordName);
+  },
+
+  closeSongChordInspector() {
+    this._inspectedSongChord = null;
+    const panel = document.getElementById('song-chord-inspector');
+    if (panel) {
+      panel.style.display = 'none';
+      panel.innerHTML = '';
+    }
+    const pillsWrap = document.getElementById('song-modal-chord-pills');
+    if (pillsWrap) {
+      pillsWrap.querySelectorAll('[data-song-chord]').forEach(btn => {
+        btn.style.background = '';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+      });
+    }
+  },
+
+  playSongModalChord(songId, chordName) {
+    const song = this.SONGS_25.find(s => s.id === songId);
+    const capo = song ? Math.max(0, parseInt(song.capo, 10) || 0) : 0;
+    const shapeOverride = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
+      ? song.chordVoicings[chordName]
+      : undefined;
+    if (typeof AudioSynth !== 'undefined') {
+      AudioSynth.playChord(chordName, { duration: 1.6, velocity: 0.58, capo, shapeOverride });
+    }
+  },
+
+  arpeggiateSongModalChord(songId, chordName) {
+    const song = this.SONGS_25.find(s => s.id === songId);
+    const capo = song ? Math.max(0, parseInt(song.capo, 10) || 0) : 0;
+    const shapeOverride = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
+      ? song.chordVoicings[chordName]
+      : undefined;
+    if (typeof AudioSynth !== 'undefined') {
+      AudioSynth.arpeggiateChord(chordName, {
+        pattern: 'full',
+        capo,
+        shapeOverride,
+        onPluck: (strNum) => {
+          if (typeof Practice !== 'undefined' && typeof Practice.flashPluckingString === 'function') {
+            Practice.flashPluckingString(strNum);
+          }
+        }
+      });
+    }
+  },
+
+  previewSongChordSound(chordName, capo = 0) {
+    if (typeof AudioSynth !== 'undefined') {
+      AudioSynth.playChord(chordName, { duration: 1.5, velocity: 0.58, capo: Math.max(0, parseInt(capo, 10) || 0) });
+    }
   },
 
   /**
