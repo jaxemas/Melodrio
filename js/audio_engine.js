@@ -305,7 +305,32 @@ const AudioEngine = (() => {
 
   function getChordInfo(name) {
     buildChordCatalog();
-    return _chordByName[name] || _chordByName[canonicalChordName(name)] || null;
+    const direct = _chordByName[name] || _chordByName[canonicalChordName(name)];
+    if (direct) return direct;
+
+    // Dynamický fallback pro libovolný transponovaný akord (např. Eb, C#7, Abm, Bbm)
+    if (typeof name === 'string') {
+      const m = name.trim().match(/^([A-GH][#b]?)([^/]*)(?:\/([A-GH][#b]?))?$/);
+      if (m) {
+        const rootPc = ROOT_NAME_TO_PC[m[1]];
+        const qual = (m[2] || '').trim();
+        if (rootPc != null) {
+          const baseByQual = {
+            '': 'C', 'm': 'Am', '7': 'A7', 'm7': 'Am7', 'maj7': 'Cmaj7',
+            'sus2': 'Asus2', 'sus4': 'Asus4', '7sus4': 'A7sus4', 'add9': 'Cadd9',
+            '6': 'G6', '6/9': 'D6/9', 'dim': 'Edim', '5': 'E5'
+          };
+          const baseName = baseByQual[qual] || (/^m(?!aj)/i.test(qual) ? 'Am' : 'C');
+          const baseObj = _chordByName[baseName];
+          if (baseObj) {
+            const shift = ((rootPc - baseObj.rootPc) % 12 + 12) % 12;
+            const transposed = getTransposedChordInfo(baseObj.name, shift);
+            if (transposed) return { ...transposed, name };
+          }
+        }
+      }
+    }
+    return null;
   }
 
   function getTransposedChordInfo(name, semitones = 0) {
@@ -1124,13 +1149,46 @@ const AudioEngine = (() => {
   let _tickTimer = null;
 
   // Onset & Strum state
-  let _noiseFloorRms = 0.005;
+  const CALIBRATION_STORAGE_KEY = 'melodrio_mic_calibration_v1';
+
+  function rmsToDb(rms) {
+    return 20 * Math.log10(Math.max(Number(rms) || 0, 1e-5));
+  }
+
+  function loadCalibrationProfile() {
+    try {
+      const raw = localStorage.getItem(CALIBRATION_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      const noiseFloorRms = clamp(Number(parsed.noiseFloorRms) || 0.005, 0.001, 0.045);
+      const strumPeakRms = clamp(Number(parsed.strumPeakRms) || 0.08, 0.01, 0.6);
+      const sensitivity = clamp(Number(parsed.sensitivity) || 1.0, 0.5, 2.0);
+      const snrDb = Number.isFinite(Number(parsed.snrDb))
+        ? Number(parsed.snrDb)
+        : +((rmsToDb(strumPeakRms) - rmsToDb(noiseFloorRms))).toFixed(1);
+      const quality = parsed.quality || (snrDb >= 18 && noiseFloorRms <= 0.015 ? 'excellent' : snrDb >= 11 ? 'good' : 'noisy');
+      return {
+        noiseFloorRms,
+        strumPeakRms,
+        snrDb,
+        sensitivity,
+        quality,
+        calibratedAt: Number(parsed.calibratedAt) || Date.now()
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  let _calibrationProfile = loadCalibrationProfile();
+  let _noiseFloorRms = _calibrationProfile ? _calibrationProfile.noiseFloorRms : 0.005;
   let _fluxBaseline = 0.05;
   let _prevFastRms = 0;
   let _lastOnsetAt = 0;
   let _lastMetronomeClickAt = 0;
   let _latencyCompMs = 50;
-  let _sensitivity = 1.0; // 0.6 (nižší citlivost) .. 1.6 (vyšší citlivost)
+  let _sensitivity = _calibrationProfile ? _calibrationProfile.sensitivity : 1.0; // 0.5 (nižší citlivost) .. 2.0 (vyšší citlivost)
   let _refractoryMs = 115;
 
   // Aktivní zachytávání úderu (0..95 ms po onsetu)
@@ -1149,7 +1207,8 @@ const AudioEngine = (() => {
     frame: new Set(),
     onset: new Set(),
     strum: new Set(),
-    state: new Set()
+    state: new Set(),
+    calibration: new Set()
   };
 
   function emit(event, payload) {
@@ -1190,7 +1249,7 @@ const AudioEngine = (() => {
   }
 
   function resetLiveState() {
-    _noiseFloorRms = 0.005;
+    _noiseFloorRms = _calibrationProfile ? _calibrationProfile.noiseFloorRms : 0.005;
     _fluxBaseline = 0.05;
     _prevFastRms = 0;
     _lastOnsetAt = 0;
@@ -1274,7 +1333,8 @@ const AudioEngine = (() => {
     } else {
       // Aktualizuj šumové dno a flux baseline v klidových chvílích
       if (fastRms < rmsGate * 1.1) {
-        _noiseFloorRms = clamp(_noiseFloorRms + (fastRms - _noiseFloorRms) * 0.04, 0.0015, 0.03);
+        const floorMin = _calibrationProfile ? Math.max(0.0012, _calibrationProfile.noiseFloorRms * 0.72) : 0.0015;
+        _noiseFloorRms = clamp(_noiseFloorRms + (fastRms - _noiseFloorRms) * 0.04, floorMin, 0.045);
       }
       if (flux < fluxThresh) {
         _fluxBaseline = clamp(_fluxBaseline + (flux - _fluxBaseline) * 0.08, 0.015, 0.5);
@@ -1511,6 +1571,91 @@ const AudioEngine = (() => {
     _refractoryMs = clamp(Number(ms) || 115, 70, 250);
   }
 
+  /**
+   * Vypočítá doporučený kalibrační profil z naměřených vzorků ticha a vrcholu zkušebního úderu.
+   */
+  function computeCalibrationProfile(ambientSamples, strumPeakRms) {
+    const clean = (Array.isArray(ambientSamples) ? ambientSamples : [])
+      .map(v => Number(v))
+      .filter(v => Number.isFinite(v) && v >= 0)
+      .sort((a, b) => a - b);
+
+    const p50 = clean.length ? clean[Math.floor(clean.length * 0.5)] : 0.004;
+    const p85 = clean.length ? clean[Math.min(clean.length - 1, Math.floor(clean.length * 0.85))] : p50;
+    const noiseFloorRms = +clamp(p85 || p50 || 0.004, 0.0012, 0.042).toFixed(5);
+    const peakRms = +clamp(Number(strumPeakRms) || Math.max(noiseFloorRms * 5, 0.06), 0.012, 0.6).toFixed(5);
+    const snrDb = +Math.max(0, rmsToDb(peakRms) - rmsToDb(noiseFloorRms)).toFixed(1);
+
+    // Cílová brána úderu: bezpečně nad šumem místnosti, ale snadno dosažitelná běžným brnknutím
+    const desiredGate = clamp(
+      Math.max(noiseFloorRms * 2.45, Math.min(peakRms * 0.28, 0.042)),
+      0.006,
+      0.048
+    );
+
+    // Odvoď citlivost tak, aby rmsGate v processTick() odpovídal desiredGate
+    const fromFixed = 0.010 / desiredGate;
+    const fromFloor = Math.pow((noiseFloorRms * 2.3) / desiredGate, 2);
+    let rawSens = Math.min(fromFixed, fromFloor);
+
+    // Pro tiché místnosti se slabším mikrofonem citlivost jemně podpoř, v hlučné naopak přibrzdi
+    if (peakRms < 0.055 && noiseFloorRms < 0.008) {
+      rawSens = Math.max(rawSens, 1.25);
+    } else if (noiseFloorRms > 0.016) {
+      rawSens = Math.min(rawSens, 0.9);
+    }
+
+    const sensitivity = +clamp(rawSens, 0.55, 1.85).toFixed(2);
+    const quality = (snrDb >= 18 && noiseFloorRms <= 0.015)
+      ? 'excellent'
+      : (snrDb >= 11 ? 'good' : 'noisy');
+
+    return {
+      noiseFloorRms,
+      strumPeakRms: peakRms,
+      snrDb,
+      sensitivity,
+      quality,
+      calibratedAt: Date.now()
+    };
+  }
+
+  function setCalibrationProfile(profile) {
+    if (!profile || typeof profile !== 'object') return null;
+    const next = {
+      noiseFloorRms: +clamp(Number(profile.noiseFloorRms) || 0.005, 0.001, 0.045).toFixed(5),
+      strumPeakRms: +clamp(Number(profile.strumPeakRms) || 0.08, 0.01, 0.6).toFixed(5),
+      snrDb: Number.isFinite(Number(profile.snrDb))
+        ? +Number(profile.snrDb).toFixed(1)
+        : +Math.max(0, rmsToDb(Number(profile.strumPeakRms) || 0.08) - rmsToDb(Number(profile.noiseFloorRms) || 0.005)).toFixed(1),
+      sensitivity: +clamp(Number(profile.sensitivity) || 1.0, 0.5, 2.0).toFixed(2),
+      quality: profile.quality || 'good',
+      calibratedAt: Number(profile.calibratedAt) || Date.now()
+    };
+    _calibrationProfile = next;
+    _noiseFloorRms = next.noiseFloorRms;
+    _sensitivity = next.sensitivity;
+    try {
+      localStorage.setItem(CALIBRATION_STORAGE_KEY, JSON.stringify(next));
+    } catch (e) { /* ignore storage errors */ }
+    emit('calibration', { ...next });
+    return { ...next };
+  }
+
+  function getCalibrationProfile() {
+    return _calibrationProfile ? { ..._calibrationProfile } : null;
+  }
+
+  function resetCalibrationProfile() {
+    _calibrationProfile = null;
+    _noiseFloorRms = 0.005;
+    _sensitivity = 1.0;
+    try {
+      localStorage.removeItem(CALIBRATION_STORAGE_KEY);
+    } catch (e) { /* ignore storage errors */ }
+    emit('calibration', null);
+  }
+
   // ── Public API ─────────────────────────────────────────────────────
   return {
     // Lifecycle
@@ -1532,6 +1677,11 @@ const AudioEngine = (() => {
     setSensitivity,
     getSensitivity,
     setRefractoryMs,
+    rmsToDb,
+    computeCalibrationProfile,
+    setCalibrationProfile,
+    getCalibrationProfile,
+    resetCalibrationProfile,
 
     // Latest live readings
     getLatest: () => ({

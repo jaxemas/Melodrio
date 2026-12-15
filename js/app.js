@@ -2365,20 +2365,334 @@ window.App = {
     if (content) this.renderGodPractice(content);
   },
 
-  renderSongsCatalog(container, query = '', filterDiff = 'all') {
+  _songsFilterState: {
+    query: '',
+    difficulty: 'all',
+    smart: 'all'
+  },
+  _lastRandomSongId: null,
+
+  _getFavoritesStorageKey() {
+    const user = (typeof Auth !== 'undefined' && Auth.getCurrentUser) ? Auth.getCurrentUser() : null;
+    const uname = (user && user.username) ? user.username : 'guest';
+    return `melodrio_fav_songs_${uname}`;
+  },
+
+  getFavoriteSongIds() {
+    try {
+      const raw = localStorage.getItem(this._getFavoritesStorageKey());
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.map(Number) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  toggleFavoriteSong(songId) {
+    const id = parseInt(songId, 10);
+    if (!id) return;
+    const favs = new Set(this.getFavoriteSongIds());
+    if (favs.has(id)) favs.delete(id);
+    else favs.add(id);
+    try {
+      localStorage.setItem(this._getFavoritesStorageKey(), JSON.stringify([...favs]));
+    } catch {}
+
+    // Refresh catalog list & filter counts without closing open modal
+    const view = document.getElementById('view-songs');
+    if (view && document.getElementById('songs-catalog-list')) {
+      this._refreshSongsCatalogUI();
+    }
+    // Update star button inside open modal if matching song
+    const modalFavBtn = document.getElementById(`song-modal-fav-btn-${id}`);
+    if (modalFavBtn) {
+      const isFav = favs.has(id);
+      modalFavBtn.textContent = isFav ? '★ V oblíbených' : '☆ Oblíbená';
+      modalFavBtn.classList.toggle('btn-accent', isFav);
+      modalFavBtn.classList.toggle('btn-secondary', !isFav);
+    }
+  },
+
+  isCzechSong(song) {
+    if (!song) return false;
+    const src = String(song.sourceUrl || '').toLowerCase();
+    return src.includes('velkyzpevnik.cz') || src.includes('pisnicky-akordy.cz');
+  },
+
+  getUserKnownChordsSet() {
+    const isGod = this.isGod();
+    if (isGod) return null; // null = all chords mastered
+    const { completed } = this.getProgressData();
+    const known = new Set();
+    const lessonChordMap = {
+      6: ['Em'],
+      7: ['Am'],
+      9: ['E'],
+      10: ['A'],
+      11: ['D'],
+      13: ['C'],
+      14: ['G'],
+      18: ['Dm'],
+      19: ['A', 'D', 'G'],
+      23: ['B7', 'H7'],
+      26: ['Em7', 'Cadd9', 'Dsus4', 'Asus4', 'A7sus4', 'Am7', 'Dm7', 'Dsus2', 'Asus2', 'Esus4', 'Dmaj7', 'Cmaj7', 'Fmaj7', 'Gmaj7', 'Amaj7', 'Gsus2', 'D6/9', 'G6'],
+      34: ['F'],
+      35: ['Bm', 'Hm', 'B', 'H', 'F#m', 'Fm', 'Gm', 'Cm', 'Bb', 'Bsus2', 'C#m', 'F#', 'Bm7', 'F#m7']
+    };
+    completed.forEach(lid => {
+      if (lessonChordMap[lid]) lessonChordMap[lid].forEach(c => known.add(c));
+    });
+    if (typeof window !== 'undefined' && Array.isArray(window.LESSONS_DATA)) {
+      window.LESSONS_DATA.forEach(l => {
+        if (completed.includes(l.id) && l.practiceWorkout && Array.isArray(l.practiceWorkout.chords)) {
+          l.practiceWorkout.chords.forEach(c => known.add(c));
+        }
+      });
+    }
+    return known;
+  },
+
+  _getFilteredSongs(state = this._songsFilterState) {
     const isGod = this.isGod();
     const { completed } = this.getProgressData();
-    let filtered = this.SONGS_25;
+    const favs = new Set(this.getFavoriteSongIds());
+    const knownChords = this.getUserKnownChordsSet();
 
-    if (query.trim()) {
-      const q = query.toLowerCase().trim();
-      filtered = filtered.filter(s => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q) || s.chords.some(c => c.toLowerCase().includes(q)));
+    let list = this.SONGS_25.slice();
+    const q = (state.query || '').toLowerCase().trim();
+    if (q) {
+      list = list.filter(s =>
+        s.title.toLowerCase().includes(q) ||
+        s.artist.toLowerCase().includes(q) ||
+        (s.key && s.key.toLowerCase().includes(q)) ||
+        (s.chords || []).some(c => c.toLowerCase().includes(q))
+      );
     }
-    if (filterDiff !== 'all') {
-      filtered = filtered.filter(s => s.difficulty === filterDiff);
+    if (state.difficulty && state.difficulty !== 'all') {
+      list = list.filter(s => s.difficulty === state.difficulty);
+    }
+    switch (state.smart) {
+      case 'czech':
+        list = list.filter(s => this.isCzechSong(s));
+        break;
+      case 'intl':
+        list = list.filter(s => !this.isCzechSong(s));
+        break;
+      case 'nocapo':
+        list = list.filter(s => !s.capo || s.capo === 0);
+        break;
+      case 'capo':
+        list = list.filter(s => s.capo > 0);
+        break;
+      case 'custom_rhythm':
+        list = list.filter(s => !!s.customStrummingPattern);
+        break;
+      case 'favorites':
+        list = list.filter(s => favs.has(s.id));
+        break;
+      case 'playable':
+        list = list.filter(s => {
+          if (s.missingSource) return false;
+          if (isGod) return true;
+          const unlocked = completed.includes(s.unlockLesson);
+          const chordsOk = knownChords === null || (s.chords && s.chords.length > 0 && s.chords.every(c => knownChords.has(c)));
+          return unlocked || chordsOk;
+        });
+        break;
+    }
+    return list;
+  },
+
+  setSongsSearchQuery(val) {
+    this._songsFilterState.query = val || '';
+    this._refreshSongsCatalogUI();
+  },
+
+  setSongsDifficultyFilter(diff) {
+    this._songsFilterState.difficulty = diff || 'all';
+    this._refreshSongsCatalogUI();
+  },
+
+  setSongsSmartFilter(smart) {
+    this._songsFilterState.smart = smart || 'all';
+    this._refreshSongsCatalogUI();
+  },
+
+  resetSongsFilters() {
+    this._songsFilterState = { query: '', difficulty: 'all', smart: 'all' };
+    const input = document.getElementById('songs-search-input');
+    if (input) input.value = '';
+    this._refreshSongsCatalogUI();
+  },
+
+  pickRandomSong() {
+    const isGod = this.isGod();
+    const { completed } = this.getProgressData();
+    let pool = this._getFilteredSongs().filter(s => !s.missingSource && (isGod || completed.includes(s.unlockLesson)));
+    if (pool.length === 0) {
+      pool = this.SONGS_25.filter(s => !s.missingSource && (isGod || completed.includes(s.unlockLesson)));
+    }
+    if (pool.length === 0) {
+      if (window.UI && typeof window.UI.showToast === 'function') {
+        window.UI.showToast('Zatím nemáš odemčenou žádnou skladbu. Dokonči první lekce!', 'info');
+      }
+      return;
+    }
+    if (pool.length > 1 && this._lastRandomSongId) {
+      const alt = pool.filter(s => s.id !== this._lastRandomSongId);
+      if (alt.length > 0) pool = alt;
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    this._lastRandomSongId = chosen.id;
+    this.showSongModal(chosen.id);
+  },
+
+  _renderSongsSmartFilterPills() {
+    const favs = new Set(this.getFavoriteSongIds());
+    const all = this.SONGS_25;
+    const czechCount = all.filter(s => this.isCzechSong(s)).length;
+    const intlCount = all.length - czechCount;
+    const noCapoCount = all.filter(s => !s.capo || s.capo === 0).length;
+    const capoCount = all.filter(s => s.capo > 0).length;
+    const customCount = all.filter(s => !!s.customStrummingPattern).length;
+    const favCount = all.filter(s => favs.has(s.id)).length;
+    const active = this._songsFilterState.smart;
+
+    const pills = [
+      { id: 'all', label: 'Všechny typy' },
+      { id: 'czech', label: `České táborovky (${czechCount})` },
+      { id: 'intl', label: `Zahraniční (${intlCount})` },
+      { id: 'nocapo', label: `Bez kapodastru (${noCapoCount})` },
+      { id: 'capo', label: `S kapodastrem (${capoCount})` },
+      { id: 'custom_rhythm', label: `Unikátní rytmus (${customCount})` },
+      { id: 'favorites', label: `★ Oblíbené (${favCount})` },
+      { id: 'playable', label: '✓ Umím zahrát' }
+    ];
+
+    return pills.map(p => `
+      <button
+        type="button"
+        class="lessons-filter-btn ${active === p.id ? 'active' : ''}"
+        style="font-size: 0.76rem; padding: 5px 10px;"
+        onclick="App.setSongsSmartFilter('${p.id}')"
+      >${p.label}</button>
+    `).join('');
+  },
+
+  _renderSongsListHtml(filtered) {
+    const isGod = this.isGod();
+    const { completed } = this.getProgressData();
+    const favs = new Set(this.getFavoriteSongIds());
+
+    if (filtered.length === 0) {
+      return `
+        <div style="padding: 36px 20px; text-align: center; border: var(--hairline); background: var(--bg-canvas);">
+          <div style="font-size: 1.05rem; font-weight: 600; color: var(--ink-primary); margin-bottom: 6px;">
+            Žádná skladba neodpovídá zvoleným filtrům
+          </div>
+          <p style="font-size: 0.86rem; color: var(--ink-secondary); margin: 0 0 14px 0;">
+            ${this._songsFilterState.smart === 'favorites'
+              ? 'Zatím nemáš žádné oblíbené skladby — klikni na hvězdičku ☆ u libovolné písničky.'
+              : 'Zkus změnit hledaný výraz nebo zrušit aktivní filtry.'
+            }
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.resetSongsFilters()">Zrušit všechny filtry</button>
+        </div>
+      `;
     }
 
+    return filtered.map(s => {
+      const isUnlocked = isGod || completed.includes(s.unlockLesson);
+      const isFav = favs.has(s.id);
+      const sleeveColors = ['#C94722', '#2E8B57', '#B57C19', '#6D3B26', '#1B6E68'];
+      const sleeveBg = isUnlocked ? sleeveColors[(s.id - 1) % sleeveColors.length] : '#3B3026';
+      return `
+        <div
+          class="song-card ${isUnlocked ? 'unlocked' : 'locked'}"
+          onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
+          style="cursor: pointer;"
+        >
+          <div class="vinyl-thumb" aria-hidden="true">
+            <div class="vinyl-sleeve" style="background-color: ${sleeveBg};">${String(s.id).padStart(2, '0')}</div>
+            <div class="vinyl-disc"></div>
+          </div>
+          <div style="min-width: 0;">
+            <div class="song-title" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span>${s.title}</span>
+              ${s.customStrummingPattern ? `<span class="tag-stamp" style="font-size: 0.64rem; padding: 1px 5px;" title="Skladba má vlastní ověřený rytmický vzor">★ Rytmus</span>` : ''}
+            </div>
+            <div class="song-artist">
+              ${s.artist}${s.missingSource
+                ? ' · Chybí ověřený zdroj'
+                : ` · ${s.bpm} BPM${s.key ? ` · ${s.key}` : ''}${s.capo > 0 ? ` · Capo ${s.capo}` : ''}${s.timeSignature ? ` · ${s.timeSignature}` : ''} · ${s.difficulty}`
+              }
+            </div>
+          </div>
+          <div class="song-chords-inline">
+            ${s.missingSource
+              ? `<span class="tag-stamp">Čeká na ruční zadání</span>`
+              : s.chords.map(c => {
+                  const safeC = c.replace(/'/g, "\\'");
+                  return isUnlocked
+                    ? `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Zobrazit hmat a přehrát ${c}" onclick="event.stopPropagation(); App.showSongModal(${s.id}, '${safeC}')">${c}</button>`
+                    : `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Přehrát akord ${c}" onclick="event.stopPropagation(); App.previewSongChordSound('${safeC}', ${s.capo || 0})">${c}</button>`;
+                }).join('')
+            }
+          </div>
+          <div class="song-actions-col">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              style="padding: 4px 8px; font-size: 1rem; line-height: 1; color: ${isFav ? '#E5A932' : 'var(--ink-muted)'};"
+              title="${isFav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}"
+              aria-label="${isFav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}"
+              onclick="event.stopPropagation(); App.toggleFavoriteSong(${s.id})"
+            >${isFav ? '★' : '☆'}</button>
+            ${s.missingSource
+              ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Detail</button>`
+              : (isUnlocked
+                ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
+                   <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
+                : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`)
+            }
+          </div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  _refreshSongsCatalogUI() {
+    const filtered = this._getFilteredSongs();
+    const listEl = document.getElementById('songs-catalog-list');
+    if (listEl) listEl.innerHTML = this._renderSongsListHtml(filtered);
+
+    const smartEl = document.getElementById('songs-smart-pills');
+    if (smartEl) smartEl.innerHTML = this._renderSongsSmartFilterPills();
+
+    const diffWrap = document.getElementById('songs-diff-pills');
+    if (diffWrap) {
+      diffWrap.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-diff') === this._songsFilterState.difficulty);
+      });
+    }
+
+    const matchEl = document.getElementById('songs-match-count');
+    if (matchEl) {
+      matchEl.textContent = filtered.length === this.SONGS_25.length
+        ? `Zobrazeno všech ${this.SONGS_25.length} skladeb`
+        : `Zobrazeno ${filtered.length} z ${this.SONGS_25.length} skladeb`;
+    }
+  },
+
+  renderSongsCatalog(container, query = null, filterDiff = null) {
+    if (query !== null) this._songsFilterState.query = query;
+    if (filterDiff !== null) this._songsFilterState.difficulty = filterDiff;
+
+    const isGod = this.isGod();
+    const { completed } = this.getProgressData();
+    const filtered = this._getFilteredSongs();
     const unlockedCount = isGod ? this.SONGS_25.length : this.SONGS_25.filter(s => completed.includes(s.unlockLesson)).length;
+    const diff = this._songsFilterState.difficulty;
 
     container.innerHTML = `
       <div class="view-header">
@@ -2393,75 +2707,48 @@ window.App = {
               : 'Skladby se odemykají podle dokončených lekcí a zvládnutých akordů.'
             }
           </p>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
-            Harmonogram odemykání
-          </button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-accent btn-sm" onclick="App.pickRandomSong()" title="Vybere náhodnou skladbu z aktuálního filtru">
+              🎲 Náhodná píseň
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.showAllSongsUnlockScheduleModal()">
+              Harmonogram odemykání
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="songs-toolbar">
+      <div class="songs-toolbar" style="margin-bottom: 10px;">
         <input
           type="text"
+          id="songs-search-input"
           class="songs-search-input"
-          placeholder="Hledat píseň, interpreta nebo akord…"
-          value="${query}"
-          oninput="App.renderSongsCatalog(document.getElementById('view-songs'), this.value, '${filterDiff}')"
+          placeholder="Hledat píseň, interpreta, tóninu nebo akord…"
+          value="${this._songsFilterState.query.replace(/"/g, '&quot;')}"
+          oninput="App.setSongsSearchQuery(this.value)"
         >
-        <div class="songs-filter-pills">
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'all' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'all')">Vše (${this.SONGS_25.length})</button>
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'Snadná' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Snadná')">Snadné</button>
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'Střední' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Střední')">Střední</button>
-          <button type="button" class="lessons-filter-btn ${filterDiff === 'Pokročilá' ? 'active' : ''}" onclick="App.renderSongsCatalog(document.getElementById('view-songs'), '${query}', 'Pokročilá')">Pokročilé</button>
+        <div class="songs-filter-pills" id="songs-diff-pills">
+          <button type="button" data-diff="all" class="lessons-filter-btn ${diff === 'all' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('all')">Vše (${this.SONGS_25.length})</button>
+          <button type="button" data-diff="Snadná" class="lessons-filter-btn ${diff === 'Snadná' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('Snadná')">Snadné</button>
+          <button type="button" data-diff="Střední" class="lessons-filter-btn ${diff === 'Střední' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('Střední')">Střední</button>
+          <button type="button" data-diff="Pokročilá" class="lessons-filter-btn ${diff === 'Pokročilá' ? 'active' : ''}" onclick="App.setSongsDifficultyFilter('Pokročilá')">Pokročilé</button>
         </div>
       </div>
 
-      <div class="songs-catalog-list">
-        ${filtered.map(s => {
-          const isUnlocked = isGod || completed.includes(s.unlockLesson);
-          const sleeveColors = ['#C94722', '#2E8B57', '#B57C19', '#6D3B26', '#1B6E68'];
-          const sleeveBg = isUnlocked ? sleeveColors[(s.id - 1) % sleeveColors.length] : '#3B3026';
-          return `
-            <div
-              class="song-card ${isUnlocked ? 'unlocked' : 'locked'}"
-              onclick="${isUnlocked ? `App.showSongModal(${s.id})` : `App.showSongUnlockPopup(${s.id})`}"
-              style="cursor: pointer;"
-            >
-              <div class="vinyl-thumb" aria-hidden="true">
-                <div class="vinyl-sleeve" style="background-color: ${sleeveBg};">${String(s.id).padStart(2, '0')}</div>
-                <div class="vinyl-disc"></div>
-              </div>
-              <div style="min-width: 0;">
-                <div class="song-title">${s.title}</div>
-                <div class="song-artist">
-                  ${s.artist}${s.missingSource
-                    ? ' · Chybí ověřený zdroj'
-                    : ` · ${s.bpm} BPM${s.key ? ` · ${s.key}` : ''}${s.capo > 0 ? ` · Capo ${s.capo}` : ''}${s.timeSignature ? ` · ${s.timeSignature}` : ''} · ${s.difficulty}`
-                  }
-                </div>
-              </div>
-              <div class="song-chords-inline">
-                ${s.missingSource
-                  ? `<span class="tag-stamp">Čeká na ruční zadání</span>`
-                  : s.chords.map(c => {
-                      const safeC = c.replace(/'/g, "\\'");
-                      return isUnlocked
-                        ? `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Zobrazit hmat a přehrát ${c}" onclick="event.stopPropagation(); App.showSongModal(${s.id}, '${safeC}')">${c}</button>`
-                        : `<button type="button" class="tag-stamp" style="cursor: pointer;" title="Přehrát akord ${c}" onclick="event.stopPropagation(); App.previewSongChordSound('${safeC}', ${s.capo || 0})">${c}</button>`;
-                    }).join('')
-                }
-              </div>
-              <div class="song-actions-col">
-                ${s.missingSource
-                  ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Detail</button>`
-                  : (isUnlocked
-                    ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); App.showSongModal(${s.id})">Akordy</button>
-                       <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); App.launchSongPlayerById(${s.id})">Hrát →</button>`
-                    : `<span class="song-lock-badge">Po lekci ${s.unlockLesson}</span>`)
-                }
-              </div>
-            </div>
-          `;
-        }).join('')}
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+        <div id="songs-smart-pills" style="display: flex; gap: 6px; flex-wrap: wrap;">
+          ${this._renderSongsSmartFilterPills()}
+        </div>
+        <span id="songs-match-count" class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">
+          ${filtered.length === this.SONGS_25.length
+            ? `Zobrazeno všech ${this.SONGS_25.length} skladeb`
+            : `Zobrazeno ${filtered.length} z ${this.SONGS_25.length} skladeb`
+          }
+        </span>
+      </div>
+
+      <div id="songs-catalog-list" class="songs-catalog-list">
+        ${this._renderSongsListHtml(filtered)}
       </div>
 
       <div id="song-modal-overlay" class="song-modal-overlay" style="display: none;" onclick="if(event.target === this) App.closeSongModal();">
@@ -2569,30 +2856,98 @@ window.App = {
   },
 
   _inspectedSongChord: null,
+  _songModalTransposeState: { songId: null, keyShift: 0, capo: 0, easyF: false },
+
+  _getActiveModalSong(songId) {
+    const orig = this.SONGS_25.find(s => s.id === songId);
+    if (!orig) return null;
+    if (
+      typeof Transposer !== 'undefined' &&
+      this._songModalTransposeState &&
+      this._songModalTransposeState.songId === orig.id
+    ) {
+      return Transposer.buildTransposedSong(orig, this._songModalTransposeState);
+    }
+    return orig;
+  },
 
   showSongModal(songId, initialChord = null) {
-    const song = this.SONGS_25.find(s => s.id === songId);
-    if (!song) return;
+    const orig = this.SONGS_25.find(s => s.id === songId);
+    if (!orig) return;
     const overlay = document.getElementById('song-modal-overlay');
-    const content = document.getElementById('song-modal-content');
-    if (!overlay || !content) return;
+    if (!overlay) return;
 
     this._inspectedSongChord = null;
+    this._songModalTransposeState = {
+      songId: orig.id,
+      keyShift: 0,
+      capo: Math.max(0, parseInt(orig.capo, 10) || 0),
+      easyF: false
+    };
+
+    this._renderSongModalContent(orig.id, initialChord);
+    overlay.style.display = 'flex';
+  },
+
+  _renderSongModalContent(songId, initialChord = null) {
+    const orig = this.SONGS_25.find(s => s.id === songId);
+    const content = document.getElementById('song-modal-content');
+    if (!orig || !content) return;
+
+    const song = this._getActiveModalSong(songId) || orig;
+    const st = this._songModalTransposeState;
+    const origCapo = Math.max(0, parseInt(orig.capo, 10) || 0);
+    const hasTransposer = typeof Transposer !== 'undefined' && !orig.missingSource && Array.isArray(orig.chords) && orig.chords.length > 0;
+    const plan = hasTransposer ? Transposer.findBestCapoPlan(orig) : null;
+    const activeBarre = hasTransposer ? Transposer.getBarreChords(song.chords) : [];
+    const origBarre = plan ? plan.origBarre : [];
+    const isNoBarreActive = Boolean(
+      plan && !plan.alreadyEasy &&
+      st.keyShift === 0 &&
+      st.capo === plan.bestCapo &&
+      Boolean(st.easyF) === Boolean(plan.easyF)
+    );
+    const isModified = Boolean(song._isTransposed);
+
+    const keyShiftLabel = st.keyShift === 0
+      ? 'Originál'
+      : (st.keyShift > 0 ? `+${st.keyShift} půlt.` : `${st.keyShift} půlt.`);
+
+    let transposeStatusHtml = '';
+    if (hasTransposer) {
+      if (isNoBarreActive && plan) {
+        const easyNote = plan.easyF ? ' + otevřený Fmaj7 místo F' : '';
+        transposeStatusHtml = plan.eliminatedAll
+          ? `<div class="song-transpose-status is-ok">✓ Zjednodušeno bez barré: <strong>Capo ${plan.bestCapo}</strong>${easyNote} — původní znějící tónina <strong>${song.key || ''}</strong> zachována.</div>`
+          : `<div class="song-transpose-status is-info">Capo ${plan.bestCapo} snížil počet barré z ${origBarre.length} na ${activeBarre.length} (${activeBarre.join(', ')}).</div>`;
+      } else if (isModified) {
+        transposeStatusHtml = `<div class="song-transpose-status is-info">Upraveno pro cvičení: <strong>${song.key || ''}</strong> · ${song.capo > 0 ? `Capo ${song.capo}` : 'Bez kapodastru'} · ${activeBarre.length === 0 ? '0 barré' : `barré: ${activeBarre.join(', ')}`} <span style="opacity: 0.78;">(původní záznam zůstává nezměněn)</span></div>`;
+      } else if (origBarre.length === 0) {
+        transposeStatusHtml = `<div class="song-transpose-status is-ok">✓ Skladba je již v originále bez barré — tóninu nebo kapodastr si můžeš volně upravit podle hlasu.</div>`;
+      } else if (plan && plan.eliminatedAll) {
+        const hint = plan.easyF
+          ? `Capo ${plan.bestCapo} + F → Fmaj7`
+          : `Capo ${plan.bestCapo}. pražec`;
+        transposeStatusHtml = `<div class="song-transpose-status">Obsahuje barré (${origBarre.join(', ')}). Klikni na <strong>✨ Bez barré</strong> pro otevřené akordy (${hint}).</div>`;
+      } else {
+        transposeStatusHtml = `<div class="song-transpose-status">Obsahuje barré (${origBarre.join(', ')}). Zkus <strong>✨ Bez barré</strong> nebo uprav tóninu a kapodastr.</div>`;
+      }
+    }
 
     const metaParts = [
       `SKLADBA ${String(song.id).padStart(2, '0')}`,
       song.difficulty,
       song.bpm ? `${song.bpm} BPM` : null,
-      song.key ? `Tónina ${song.key}` : null,
+      song.key ? `Tónina ${song.key}${st.keyShift !== 0 ? ` (${keyShiftLabel})` : ''}` : null,
       song.timeSignature ? `Takt ${song.timeSignature}` : null,
-      song.capo > 0 ? `Capo ${song.capo}. pražec` : (song.capo === 0 ? 'Bez kapodastru' : null)
+      song.capo > 0 ? `Capo ${song.capo}. pražec` : 'Bez kapodastru'
     ].filter(Boolean).join(' · ');
 
     content.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: var(--rule-strong);">
         <div>
-          <div class="mono" style="font-size: 0.74rem; color: var(--ink-muted);">${metaParts}</div>
-          <h2 style="font-size: 1.75rem; margin-top: 4px;">${song.title}</h2>
+          <div class="mono" id="song-modal-meta" style="font-size: 0.74rem; color: var(--ink-muted);">${metaParts}</div>
+          <h2 style="font-size: 1.75rem; margin-top: 4px;">${song.title}${isModified ? ' <span class="tag-stamp is-ok" style="font-size: 0.68rem; vertical-align: middle;">Upraveno</span>' : ''}</h2>
           <div style="font-size: 0.92rem; color: var(--ink-secondary);">${song.artist} · Akustická kytara</div>
         </div>
         <button type="button" class="modal-close-btn" onclick="App.closeSongModal()" aria-label="Zavřít">✕</button>
@@ -2604,12 +2959,45 @@ window.App = {
           ${song.missingReason || 'Skladba nebyla nalezena v povolených zdrojích a čeká na ruční zadání.'}
         </div>
       ` : `
+        ${hasTransposer ? `
+          <div class="song-transpose-bar" id="song-transpose-bar">
+            <div class="song-transpose-controls">
+              <div class="song-transpose-group" role="group" aria-label="Transpozice tóniny">
+                <span class="song-transpose-label">Tónina</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-transpose-down" onclick="App.shiftSongModalKey(-1)" ${st.keyShift <= -6 ? 'disabled' : ''} title="Posunout o půltón níž">−1</button>
+                <span class="song-transpose-val mono" id="song-transpose-key-val">${keyShiftLabel}</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-transpose-up" onclick="App.shiftSongModalKey(1)" ${st.keyShift >= 6 ? 'disabled' : ''} title="Posunout o půltón výš">+1</button>
+              </div>
+
+              <div class="song-transpose-group" role="group" aria-label="Kapodastr kalkulačka">
+                <span class="song-transpose-label">Capo</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-capo-down" onclick="App.shiftSongModalCapo(-1)" ${st.capo <= 0 ? 'disabled' : ''} title="Snížit kapodastr (zachová znějící tóninu)">−</button>
+                <span class="song-transpose-val mono" id="song-transpose-capo-val">${st.capo === 0 ? 'Bez' : `${st.capo}. pražec`}</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="song-capo-up" onclick="App.shiftSongModalCapo(1)" ${st.capo >= 7 ? 'disabled' : ''} title="Zvýšit kapodastr (zachová znějící tóninu)">+</button>
+              </div>
+
+              <div class="song-transpose-group">
+                ${origBarre.length > 0 ? `
+                  <button type="button" class="btn btn-sm ${isNoBarreActive ? 'btn-accent' : 'btn-secondary'}" id="song-nobarre-btn" onclick="App.toggleSongModalNoBarre()" title="Najde kapodastr / otevřené akordy bez barré při zachování tóniny">
+                    ${isNoBarreActive ? '✓ Bez barré aktivní' : '✨ Zjednodušit bez barré'}
+                  </button>
+                ` : ''}
+                ${isModified ? `
+                  <button type="button" class="btn btn-sm btn-ghost" id="song-transpose-reset" onclick="App.resetSongModalTranspose()" title="Vrátit původní ověřené akordy a kapodastr">↺ Originál</button>
+                ` : ''}
+              </div>
+            </div>
+            ${transposeStatusHtml}
+          </div>
+        ` : ''}
+
         <div style="margin-bottom: 16px; padding: 12px; border: var(--hairline); background: var(--bg-canvas);">
           <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 8px;">Použité akordy${song.capo > 0 ? ` (tvary s Capo ${song.capo})` : ''} — klikni na akord pro hmat a zvuk</div>
           <div id="song-modal-chord-pills" style="display: flex; gap: 6px; flex-wrap: wrap;">
             ${song.chords.map(c => {
               const safeC = c.replace(/'/g, "\\'");
-              return `<button type="button" class="tag-stamp is-accent" data-song-chord="${c}" style="cursor: pointer; transition: transform 0.12s ease;" onclick="App.inspectSongChord(${song.id}, '${safeC}')">${c}</button>`;
+              const isB = hasTransposer && Transposer.isBarreChord(c);
+              return `<button type="button" class="tag-stamp is-accent${isB ? ' is-barre' : ''}" data-song-chord="${c}" style="cursor: pointer; transition: transform 0.12s ease;" title="${isB ? 'Barré / náročnější hmat — klikni pro diagram' : 'Otevřený akord — klikni pro diagram'}" onclick="App.inspectSongChord(${song.id}, '${safeC}')">${c}${isB ? ' <span class="barre-dot" aria-label="barré">B</span>' : ''}</button>`;
             }).join('')}
           </div>
           <div id="song-chord-inspector" style="display: none; margin-top: 12px;"></div>
@@ -2619,40 +3007,100 @@ window.App = {
       `}
 
       <div style="margin-bottom: 18px;">
-        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Akordový průběh podle sekcí</div>
-        <pre style="background: var(--bg-canvas); border: var(--hairline); padding: 16px; color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
+        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); margin-bottom: 6px;">Akordový průběh podle sekcí${isModified ? ' (transponováno)' : ''}</div>
+        <pre id="song-modal-lyrics" style="background: var(--bg-canvas); border: var(--hairline); padding: 16px; color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; white-space: pre-wrap; margin: 0;">${song.lyrics}</pre>
       </div>
 
       <div style="margin-bottom: 16px; padding: 10px 12px; border: var(--hairline); background: var(--bg-canvas); font-size: 0.78rem; color: var(--ink-secondary); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
         <div>
           <span class="mono" style="color: var(--ink-muted);">Zdroj:</span>
-          ${song.sourceUrl
-            ? `<a href="${song.sourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">${song.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').slice(0, 64)}</a>`
+          ${orig.sourceUrl
+            ? `<a href="${orig.sourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">${orig.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').slice(0, 64)}</a>`
             : '<span>Chybí ověřený zdroj</span>'
           }
-          ${song.metadataSourceUrl
-            ? ` · <a href="${song.metadataSourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--ink-secondary); text-decoration: underline;">BPM/Metadata</a>`
+          ${orig.metadataSourceUrl
+            ? ` · <a href="${orig.metadataSourceUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--ink-secondary); text-decoration: underline;">BPM/Metadata</a>`
             : ''
           }
         </div>
-        <span class="tag-stamp ${song.verified ? 'is-ok' : ''}">${song.verified ? 'Ručně ověřeno' : 'Čeká na ruční kontrolu'}</span>
+        <span class="tag-stamp ${orig.verified ? 'is-ok' : ''}">${orig.verified ? 'Ručně ověřeno' : 'Čeká na ruční kontrolu'}</span>
       </div>
 
-      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: var(--hairline);">
-        <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
-        ${song.missingSource ? '' : `<button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${song.id})">Hrát na dráze →</button>`}
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 14px; border-top: var(--hairline); flex-wrap: wrap;">
+        ${(() => {
+          const isFav = this.getFavoriteSongIds().includes(orig.id);
+          return `<button type="button" id="song-modal-fav-btn-${orig.id}" class="btn ${isFav ? 'btn-accent' : 'btn-secondary'} btn-sm" onclick="App.toggleFavoriteSong(${orig.id})">${isFav ? '★ V oblíbených' : '☆ Oblíbená'}</button>`;
+        })()}
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-secondary" onclick="App.closeSongModal()">Zavřít</button>
+          ${orig.missingSource ? '' : `<button type="button" class="btn btn-primary" onclick="App.playSongFromModal(${orig.id})">${isModified ? 'Hrát upravenou verzi →' : 'Hrát na dráze →'}</button>`}
+        </div>
       </div>
     `;
 
-    overlay.style.display = 'flex';
-
-    if (initialChord && !song.missingSource) {
-      this.inspectSongChord(song.id, initialChord);
+    if (initialChord && !orig.missingSource) {
+      const targetChord = song.chords.includes(initialChord) ? initialChord : song.chords[0];
+      if (targetChord) this.inspectSongChord(orig.id, targetChord);
     }
   },
 
+  shiftSongModalKey(delta) {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null) return;
+    const next = Math.max(-6, Math.min(6, (st.keyShift || 0) + (parseInt(delta, 10) || 0)));
+    if (next === st.keyShift) return;
+    st.keyShift = next;
+    st.easyF = false;
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(st.songId);
+  },
+
+  shiftSongModalCapo(delta) {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null) return;
+    const next = Math.max(0, Math.min(7, (st.capo || 0) + (parseInt(delta, 10) || 0)));
+    if (next === st.capo) return;
+    st.capo = next;
+    st.easyF = false;
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(st.songId);
+  },
+
+  toggleSongModalNoBarre() {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null || typeof Transposer === 'undefined') return;
+    const orig = this.SONGS_25.find(s => s.id === st.songId);
+    if (!orig) return;
+    const plan = Transposer.findBestCapoPlan(orig);
+    if (!plan || plan.alreadyEasy) return;
+
+    const alreadyActive = (st.keyShift === 0 && st.capo === plan.bestCapo && Boolean(st.easyF) === Boolean(plan.easyF));
+    if (alreadyActive) {
+      this.resetSongModalTranspose();
+      return;
+    }
+
+    st.keyShift = 0;
+    st.capo = plan.bestCapo;
+    st.easyF = Boolean(plan.easyF);
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(orig.id);
+  },
+
+  resetSongModalTranspose() {
+    const st = this._songModalTransposeState;
+    if (!st || st.songId == null) return;
+    const orig = this.SONGS_25.find(s => s.id === st.songId);
+    if (!orig) return;
+    st.keyShift = 0;
+    st.capo = Math.max(0, parseInt(orig.capo, 10) || 0);
+    st.easyF = false;
+    this._inspectedSongChord = null;
+    this._renderSongModalContent(orig.id);
+  },
+
   inspectSongChord(songId, chordName) {
-    const song = this.SONGS_25.find(s => s.id === songId);
+    const song = this._getActiveModalSong(songId);
     const panel = document.getElementById('song-chord-inspector');
     if (!song || !panel) return;
 
@@ -2740,7 +3188,7 @@ window.App = {
   },
 
   playSongModalChord(songId, chordName) {
-    const song = this.SONGS_25.find(s => s.id === songId);
+    const song = this._getActiveModalSong(songId);
     const capo = song ? Math.max(0, parseInt(song.capo, 10) || 0) : 0;
     const shapeOverride = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
       ? song.chordVoicings[chordName]
@@ -2751,7 +3199,7 @@ window.App = {
   },
 
   arpeggiateSongModalChord(songId, chordName) {
-    const song = this.SONGS_25.find(s => s.id === songId);
+    const song = this._getActiveModalSong(songId);
     const capo = song ? Math.max(0, parseInt(song.capo, 10) || 0) : 0;
     const shapeOverride = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
       ? song.chordVoicings[chordName]
@@ -2778,11 +3226,17 @@ window.App = {
 
   /**
    * Close the chord/lyrics preview and start the interactive note-highway player.
+   * Uses the active transposed/capo song copy if modified in the modal.
    * @param {number} songId
    */
   playSongFromModal(songId) {
+    const activeSong = this._getActiveModalSong(songId);
     this.closeSongModal();
-    this.launchSongPlayerById(songId);
+    if (activeSong) {
+      this.launchSongPlayer(activeSong);
+    } else {
+      this.launchSongPlayerById(songId);
+    }
   },
 
   closeSongModal() {
@@ -2828,7 +3282,8 @@ window.App = {
         const uniqueChords = song.chords ? [...new Set(song.chords)] : [];
         const capoStr = song.capo > 0 ? ` • Capo ${song.capo}` : '';
         const keyStr = song.key ? ` • ${song.key}` : '';
-        subEl.textContent = `${song.artist} • ${song.bpm} BPM${keyStr}${capoStr} • Akordy: ${uniqueChords.join(', ')}`;
+        const transStr = song._isTransposed ? ' • upraveno' : '';
+        subEl.textContent = `${song.artist} • ${song.bpm} BPM${keyStr}${capoStr}${transStr} • Akordy: ${uniqueChords.join(', ')}`;
       }
     }
 
@@ -3322,6 +3777,460 @@ window.App = {
   replayStory() {
     if (window.Story && typeof window.Story.play === 'function') {
       window.Story.play();
+    }
+  },
+
+  // =========================================================================
+  // ROOM MICROPHONE CALIBRATION WIZARD (Etapa 3)
+  // =========================================================================
+  _micCal: {
+    open: false,
+    step: 'silence', // 'silence' | 'strum' | 'result'
+    measuring: false,
+    wasMicRunning: false,
+    startedOwnMic: false,
+    error: null,
+    ambientSamples: [],
+    ambientFloorRms: 0.005,
+    strumPeakRms: 0,
+    strumTriggeredAt: 0,
+    startedAt: 0,
+    draftProfile: null,
+    unsubFrame: null,
+    unsubState: null,
+    tickTimer: null,
+    keyHandler: null
+  },
+
+  openMicCalibrationModal() {
+    const overlay = document.getElementById('mic-cal-overlay');
+    if (!overlay) return;
+
+    // Pokud běží přehrávač písničky, pozastav ho během kalibrace
+    if (typeof SongPlayer !== 'undefined' && typeof SongPlayer.isPlaying === 'function' && SongPlayer.isPlaying()) {
+      if (typeof SongPlayer.pauseSong === 'function') SongPlayer.pauseSong();
+    }
+
+    this._cleanupMicCalListeners();
+    const st = this._micCal;
+    st.open = true;
+    st.step = 'silence';
+    st.measuring = false;
+    st.wasMicRunning = typeof AudioEngine !== 'undefined' && typeof AudioEngine.isRunning === 'function' && AudioEngine.isRunning();
+    st.startedOwnMic = false;
+    st.error = null;
+    st.ambientSamples = [];
+    st.ambientFloorRms = 0.005;
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    st.startedAt = 0;
+    st.draftProfile = (typeof AudioEngine !== 'undefined' && typeof AudioEngine.getCalibrationProfile === 'function')
+      ? AudioEngine.getCalibrationProfile()
+      : null;
+
+    overlay.hidden = false;
+    overlay.setAttribute('aria-hidden', 'false');
+    overlay.classList.add('active');
+
+    overlay.onclick = (e) => {
+      if (e.target === overlay) this.closeMicCalibrationModal();
+    };
+    st.keyHandler = (e) => {
+      if (e.key === 'Escape' && st.open) this.closeMicCalibrationModal();
+    };
+    document.addEventListener('keydown', st.keyHandler);
+
+    this._renderMicCalibrationModal();
+  },
+
+  _cleanupMicCalListeners() {
+    const st = this._micCal;
+    if (st.unsubFrame) { st.unsubFrame(); st.unsubFrame = null; }
+    if (st.unsubState) { st.unsubState(); st.unsubState = null; }
+    if (st.tickTimer) { clearInterval(st.tickTimer); st.tickTimer = null; }
+    if (st.keyHandler) {
+      document.removeEventListener('keydown', st.keyHandler);
+      st.keyHandler = null;
+    }
+  },
+
+  closeMicCalibrationModal() {
+    const st = this._micCal;
+    st.open = false;
+    st.measuring = false;
+    this._cleanupMicCalListeners();
+
+    if (st.startedOwnMic && !st.wasMicRunning && typeof AudioEngine !== 'undefined') {
+      AudioEngine.stop('calibration');
+    }
+    st.startedOwnMic = false;
+
+    const overlay = document.getElementById('mic-cal-overlay');
+    if (overlay) {
+      overlay.classList.remove('active');
+      overlay.hidden = true;
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.onclick = null;
+    }
+  },
+
+  _formatMicDb(rms) {
+    if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.rmsToDb === 'function') {
+      return `${Math.round(AudioEngine.rmsToDb(rms))} dB`;
+    }
+    const db = 20 * Math.log10(Math.max(Number(rms) || 0, 1e-5));
+    return `${Math.round(db)} dB`;
+  },
+
+  _micMeterPct(rms) {
+    return Math.max(0, Math.min(100, Math.round(Math.pow((Number(rms) || 0) * 10, 0.72) * 100)));
+  },
+
+  _renderMicCalibrationModal() {
+    const modal = document.getElementById('mic-cal-modal');
+    if (!modal) return;
+    const st = this._micCal;
+    const saved = (typeof AudioEngine !== 'undefined' && typeof AudioEngine.getCalibrationProfile === 'function')
+      ? AudioEngine.getCalibrationProfile()
+      : null;
+    const currentSens = st.draftProfile
+      ? st.draftProfile.sensitivity
+      : (typeof AudioEngine !== 'undefined' && typeof AudioEngine.getSensitivity === 'function' ? AudioEngine.getSensitivity() : 1.0);
+
+    const stepIdx = st.step === 'silence' ? 1 : st.step === 'strum' ? 2 : 3;
+    const savedSummaryHtml = saved ? `
+      <div class="mic-cal-saved-banner">
+        <span>✓ Aktivní kalibrace: <strong>${saved.quality === 'excellent' ? 'Výborné podmínky' : saved.quality === 'good' ? 'Dobré podmínky' : 'Hlučnější místnost'}</strong> · SNR ${saved.snrDb} dB · citlivost ${saved.sensitivity.toFixed(2)}×</span>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="App.resetMicCalibration()">Obnovit výchozí</button>
+      </div>
+    ` : '';
+
+    const errorHtml = st.error ? `
+      <div class="mic-cal-error" role="alert">
+        <strong>Mikrofon není dostupný:</strong> ${st.error}
+        <div class="mic-cal-manual-fallback">
+          <label for="mic-cal-manual-sens">Můžeš ručně nastavit citlivost (<span id="mic-cal-manual-sens-val">${currentSens.toFixed(2)}×</span>):</label>
+          <div class="mic-cal-slider-ctrl">
+            <input type="range" id="mic-cal-manual-sens" min="0.50" max="2.00" step="0.05" value="${currentSens.toFixed(2)}" oninput="App.setManualMicSensitivity(this.value)">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="App.saveManualMicSensitivity()">Uložit</button>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
+    let bodyHtml = '';
+    if (st.step === 'silence') {
+      bodyHtml = `
+        <div class="mic-cal-step-body">
+          <h4>1. Změříme ticho v místnosti (3 sekundy)</h4>
+          <p class="mic-cal-lead">Na chvíli nehraj na kytaru a nech v místnosti běžný klid. Aplikace změří šum pozadí a nastaví bránu tak, aby ruch z okolí nespouštěl falešné údery.</p>
+          <div class="mic-cal-meter-box">
+            <div class="mic-cal-meter-head">
+              <span>Aktuální šum mikrofonu</span>
+              <span class="mono" id="mic-cal-live-db">${st.measuring ? 'Měřím…' : 'Připraveno'}</span>
+            </div>
+            <div class="mic-cal-meter">
+              <div class="mic-cal-meter-fill" id="mic-cal-meter-fill" style="width: 0%;"></div>
+            </div>
+            <div class="mic-cal-progress-wrap" style="${st.measuring ? '' : 'opacity: 0.45;'}">
+              <div class="mic-cal-progress-bar" id="mic-cal-progress-bar" style="width: 0%;"></div>
+            </div>
+            <div class="mic-cal-meter-foot">
+              <span id="mic-cal-countdown">${st.measuring ? 'Zbývá 3.0 s… drž ticho' : 'Klikni na tlačítko níže pro start 3s měření'}</span>
+              <span class="mono" id="mic-cal-sample-count">0 vzorků</span>
+            </div>
+          </div>
+          ${errorHtml}
+          <div class="mic-cal-actions">
+            <button type="button" class="btn btn-primary" id="mic-cal-start-silence-btn" onclick="App.startMicCalibrationSilence()" ${st.measuring ? 'disabled' : ''}>
+              ${st.measuring ? 'Měřím ticho…' : 'Spustit měření ticha (3 s)'}
+            </button>
+            <button type="button" class="btn btn-ghost" onclick="App.closeMicCalibrationModal()">Zavřít</button>
+          </div>
+        </div>
+      `;
+    } else if (st.step === 'strum') {
+      const floorPct = this._micMeterPct(st.ambientFloorRms);
+      bodyHtml = `
+        <div class="mic-cal-step-body">
+          <h4>2. Zkušební úder na kytaru</h4>
+          <p class="mic-cal-lead">Šum pozadí uložen (<strong class="mono">${this._formatMicDb(st.ambientFloorRms)}</strong>). Teď jednou normálně brnkni libovolný akord (např. <strong>Em</strong> nebo <strong>G</strong>) ve své běžné hlasitosti hraní.</p>
+          <div class="mic-cal-meter-box">
+            <div class="mic-cal-meter-head">
+              <span>Síla úderu kytary</span>
+              <span class="mono" id="mic-cal-live-db">Čekám na brnknutí…</span>
+            </div>
+            <div class="mic-cal-meter">
+              <div class="mic-cal-meter-floor" style="left: ${floorPct}%;" title="Naměřené šumové dno"></div>
+              <div class="mic-cal-meter-fill is-strum" id="mic-cal-meter-fill" style="width: 0%;"></div>
+            </div>
+            <div class="mic-cal-meter-foot">
+              <span id="mic-cal-strum-hint">Brnkni přes všech 6 strun — krok se dokončí automaticky</span>
+              <span class="mono" id="mic-cal-peak-readout">Vrchol: —</span>
+            </div>
+          </div>
+          ${errorHtml}
+          <div class="mic-cal-actions">
+            <button type="button" class="btn btn-secondary" onclick="App.finishMicCalibrationStrum(true)">Dokončit s naměřeným vrcholem</button>
+            <button type="button" class="btn btn-ghost" onclick="App.restartMicCalibration()">Zpět na ticho</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const prof = st.draftProfile || (typeof AudioEngine !== 'undefined' ? AudioEngine.computeCalibrationProfile([0.004], 0.08) : {
+        noiseFloorRms: 0.004, strumPeakRms: 0.08, snrDb: 26, sensitivity: 1.0, quality: 'excellent'
+      });
+      const qualMeta = prof.quality === 'excellent'
+        ? { cls: 'is-excellent', title: '✓ Výborné akustické podmínky', tip: 'Kytara je krásně oddělená od šumu místnosti. Detekce akordů i směru úderu bude maximálně přesná.' }
+        : prof.quality === 'good'
+          ? { cls: 'is-good', title: '👍 Dobré podmínky', tip: 'Místnost má lehký šum pozadí, ale kytara je jasně čitelná. Nastavená citlivost šum spolehlivě odfiltruje.' }
+          : { cls: 'is-noisy', title: '⚠️ Hlučnější místnost nebo vzdálenější kytara', tip: 'Zkus posunout mikrofon blíž k ozvučnému otvoru kytary nebo ztišit okolí. Citlivost jsme bezpečně snížili proti falešným úderům.' };
+
+      bodyHtml = `
+        <div class="mic-cal-step-body">
+          <h4>3. Výsledek kalibrace</h4>
+          <div class="mic-cal-quality ${qualMeta.cls}">
+            <strong>${qualMeta.title}</strong>
+            <p>${qualMeta.tip}</p>
+          </div>
+
+          <div class="mic-cal-metrics">
+            <div class="mic-cal-metric">
+              <span class="mic-cal-metric-label">Šum místnosti</span>
+              <strong class="mono">${this._formatMicDb(prof.noiseFloorRms)}</strong>
+            </div>
+            <div class="mic-cal-metric">
+              <span class="mic-cal-metric-label">Odstup kytary (SNR)</span>
+              <strong class="mono">${prof.snrDb.toFixed(1)} dB</strong>
+            </div>
+            <div class="mic-cal-metric">
+              <span class="mic-cal-metric-label">Citlivost</span>
+              <strong class="mono" id="mic-cal-result-sens">${prof.sensitivity.toFixed(2)}×</strong>
+            </div>
+          </div>
+
+          <div class="mic-cal-slider-row">
+            <label for="mic-cal-sens-slider">Jemné doladění citlivosti (0.5× méně citlivý – 2.0× citlivější):</label>
+            <div class="mic-cal-slider-ctrl">
+              <input type="range" id="mic-cal-sens-slider" min="0.50" max="2.00" step="0.05" value="${prof.sensitivity.toFixed(2)}" oninput="App.setDraftCalibrationSensitivity(this.value)">
+              <span class="mono" id="mic-cal-sens-slider-val">${prof.sensitivity.toFixed(2)}×</span>
+            </div>
+          </div>
+
+          <div class="mic-cal-actions">
+            <button type="button" class="btn btn-primary" onclick="App.applyMicCalibration()">Uložit kalibraci</button>
+            <button type="button" class="btn btn-secondary" onclick="App.restartMicCalibration()">Změřit znovu</button>
+            <button type="button" class="btn btn-ghost" onclick="App.resetMicCalibration()">Výchozí (1.0×)</button>
+          </div>
+        </div>
+      `;
+    }
+
+    modal.innerHTML = `
+      <div class="mic-cal-header">
+        <div>
+          <h3 id="mic-cal-title">Kalibrace mikrofonu pro místnost</h3>
+          <p class="mic-cal-subtitle">Přizpůsobí rozpoznávání tónů, akordů a úderů akustice tvého pokoje.</p>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="App.closeMicCalibrationModal()" aria-label="Zavřít kalibraci">&times;</button>
+      </div>
+
+      ${savedSummaryHtml}
+
+      <div class="mic-cal-steps" role="list" aria-label="Kroky kalibrace">
+        <div class="mic-cal-step-pill ${stepIdx === 1 ? 'is-active' : stepIdx > 1 ? 'is-done' : ''}">1. Ticho</div>
+        <div class="mic-cal-step-pill ${stepIdx === 2 ? 'is-active' : stepIdx > 2 ? 'is-done' : ''}">2. Úder kytary</div>
+        <div class="mic-cal-step-pill ${stepIdx === 3 ? 'is-active' : ''}">3. Výsledek</div>
+      </div>
+
+      ${bodyHtml}
+    `;
+  },
+
+  async startMicCalibrationSilence() {
+    if (typeof AudioEngine === 'undefined') return;
+    const st = this._micCal;
+    st.error = null;
+    st.step = 'silence';
+    st.measuring = true;
+    st.ambientSamples = [];
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    this._renderMicCalibrationModal();
+
+    if (!AudioEngine.isRunning()) {
+      const ok = await AudioEngine.start('calibration');
+      if (!st.open) return;
+      if (!ok) {
+        st.measuring = false;
+        st.error = 'Přístup k mikrofonu nebyl povolen nebo není připojen žádný mikrofon.';
+        this._renderMicCalibrationModal();
+        return;
+      }
+      st.startedOwnMic = true;
+    }
+
+    const DURATION_MS = 3000;
+    st.startedAt = performance.now();
+
+    if (st.unsubFrame) st.unsubFrame();
+    st.unsubFrame = AudioEngine.on('frame', (frame) => {
+      if (!st.open || st.step !== 'silence' || !st.measuring) return;
+      const rms = Number(frame.fastRms != null ? frame.fastRms : frame.rms) || 0;
+      st.ambientSamples.push(rms);
+
+      const fill = document.getElementById('mic-cal-meter-fill');
+      const dbEl = document.getElementById('mic-cal-live-db');
+      const countEl = document.getElementById('mic-cal-sample-count');
+      if (fill) fill.style.width = `${this._micMeterPct(rms)}%`;
+      if (dbEl) dbEl.textContent = this._formatMicDb(rms);
+      if (countEl) countEl.textContent = `${st.ambientSamples.length} vzorků`;
+    });
+
+    if (st.tickTimer) clearInterval(st.tickTimer);
+    st.tickTimer = setInterval(() => {
+      if (!st.open || st.step !== 'silence') {
+        clearInterval(st.tickTimer);
+        st.tickTimer = null;
+        return;
+      }
+      const elapsed = performance.now() - st.startedAt;
+      const pct = Math.min(100, Math.round((elapsed / DURATION_MS) * 100));
+      const rem = Math.max(0, (DURATION_MS - elapsed) / 1000);
+      const bar = document.getElementById('mic-cal-progress-bar');
+      const cd = document.getElementById('mic-cal-countdown');
+      if (bar) bar.style.width = `${pct}%`;
+      if (cd) cd.textContent = `Zbývá ${rem.toFixed(1)} s… drž ticho`;
+
+      if (elapsed >= DURATION_MS) {
+        clearInterval(st.tickTimer);
+        st.tickTimer = null;
+        const preliminary = AudioEngine.computeCalibrationProfile(st.ambientSamples, 0.08);
+        st.ambientFloorRms = preliminary.noiseFloorRms;
+        this.startMicCalibrationStrum();
+      }
+    }, 60);
+  },
+
+  startMicCalibrationStrum() {
+    if (typeof AudioEngine === 'undefined') return;
+    const st = this._micCal;
+    st.step = 'strum';
+    st.measuring = true;
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    this._renderMicCalibrationModal();
+
+    const triggerThresh = Math.max(st.ambientFloorRms * 2.35, 0.018);
+
+    if (st.unsubFrame) st.unsubFrame();
+    st.unsubFrame = AudioEngine.on('frame', (frame) => {
+      if (!st.open || st.step !== 'strum' || !st.measuring) return;
+      const now = performance.now();
+      const rms = Number(frame.fastRms != null ? frame.fastRms : frame.rms) || 0;
+      if (rms > st.strumPeakRms) st.strumPeakRms = rms;
+
+      const fill = document.getElementById('mic-cal-meter-fill');
+      const dbEl = document.getElementById('mic-cal-live-db');
+      const peakEl = document.getElementById('mic-cal-peak-readout');
+      const hintEl = document.getElementById('mic-cal-strum-hint');
+      if (fill) fill.style.width = `${this._micMeterPct(rms)}%`;
+      if (dbEl) dbEl.textContent = this._formatMicDb(rms);
+      if (peakEl) peakEl.textContent = `Vrchol: ${this._formatMicDb(st.strumPeakRms)}`;
+
+      if (!st.strumTriggeredAt && rms >= triggerThresh) {
+        st.strumTriggeredAt = now;
+        if (hintEl) hintEl.textContent = 'Úder zachycen! Vyhodnocuji hlasitost…';
+      }
+
+      if (st.strumTriggeredAt && (now - st.strumTriggeredAt) >= 650) {
+        this.finishMicCalibrationStrum(false);
+      }
+    });
+  },
+
+  finishMicCalibrationStrum(manual = false) {
+    if (typeof AudioEngine === 'undefined') return;
+    const st = this._micCal;
+    if (st.unsubFrame) { st.unsubFrame(); st.unsubFrame = null; }
+    st.measuring = false;
+    const peak = Math.max(st.strumPeakRms, manual ? Math.max(st.ambientFloorRms * 3, 0.025) : 0.018);
+    st.draftProfile = AudioEngine.computeCalibrationProfile(st.ambientSamples, peak);
+    st.step = 'result';
+    this._renderMicCalibrationModal();
+  },
+
+  restartMicCalibration() {
+    const st = this._micCal;
+    if (st.unsubFrame) { st.unsubFrame(); st.unsubFrame = null; }
+    if (st.tickTimer) { clearInterval(st.tickTimer); st.tickTimer = null; }
+    st.step = 'silence';
+    st.measuring = false;
+    st.error = null;
+    st.ambientSamples = [];
+    st.strumPeakRms = 0;
+    st.strumTriggeredAt = 0;
+    this._renderMicCalibrationModal();
+  },
+
+  setDraftCalibrationSensitivity(val) {
+    const num = Math.max(0.5, Math.min(2.0, Number(val) || 1.0));
+    if (this._micCal.draftProfile) {
+      this._micCal.draftProfile.sensitivity = +num.toFixed(2);
+    }
+    const resEl = document.getElementById('mic-cal-result-sens');
+    const valEl = document.getElementById('mic-cal-sens-slider-val');
+    if (resEl) resEl.textContent = `${num.toFixed(2)}×`;
+    if (valEl) valEl.textContent = `${num.toFixed(2)}×`;
+  },
+
+  setManualMicSensitivity(val) {
+    const num = Math.max(0.5, Math.min(2.0, Number(val) || 1.0));
+    if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.setSensitivity === 'function') {
+      AudioEngine.setSensitivity(num);
+    }
+    const valEl = document.getElementById('mic-cal-manual-sens-val');
+    if (valEl) valEl.textContent = `${num.toFixed(2)}×`;
+  },
+
+  saveManualMicSensitivity() {
+    if (typeof AudioEngine === 'undefined' || typeof AudioEngine.setCalibrationProfile !== 'function') return;
+    const slider = document.getElementById('mic-cal-manual-sens');
+    const sens = Math.max(0.5, Math.min(2.0, Number(slider ? slider.value : AudioEngine.getSensitivity()) || 1.0));
+    const existing = AudioEngine.getCalibrationProfile();
+    const saved = AudioEngine.setCalibrationProfile({
+      noiseFloorRms: existing ? existing.noiseFloorRms : 0.005,
+      strumPeakRms: existing ? existing.strumPeakRms : 0.08,
+      snrDb: existing ? existing.snrDb : 24.0,
+      sensitivity: sens,
+      quality: existing ? existing.quality : 'good',
+      calibratedAt: Date.now()
+    });
+    if (window.UI && typeof window.UI.showToast === 'function' && saved) {
+      window.UI.showToast(`Citlivost mikrofonu uložena (${saved.sensitivity.toFixed(2)}×).`, 'success');
+    }
+    this.closeMicCalibrationModal();
+  },
+
+  applyMicCalibration() {
+    if (typeof AudioEngine === 'undefined' || !this._micCal.draftProfile) return;
+    const saved = AudioEngine.setCalibrationProfile(this._micCal.draftProfile);
+    if (window.UI && typeof window.UI.showToast === 'function' && saved) {
+      window.UI.showToast(`Kalibrace mikrofonu uložena (citlivost ${saved.sensitivity.toFixed(2)}×).`, 'success');
+    }
+    this.closeMicCalibrationModal();
+  },
+
+  resetMicCalibration() {
+    if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.resetCalibrationProfile === 'function') {
+      AudioEngine.resetCalibrationProfile();
+    }
+    this._micCal.draftProfile = null;
+    if (window.UI && typeof window.UI.showToast === 'function') {
+      window.UI.showToast('Kalibrace mikrofonu byla obnovena na výchozí hodnoty (1.0×).', 'info');
+    }
+    if (this._micCal.open) {
+      this.restartMicCalibration();
     }
   }
 };

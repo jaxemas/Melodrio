@@ -340,8 +340,10 @@ const SongPlayer = (() => {
     const override = (song && song.chordVoicings && Array.isArray(song.chordVoicings[chordName]))
       ? song.chordVoicings[chordName]
       : null;
-    const shape = override || ((typeof AudioSynth !== 'undefined' && AudioSynth.CHORD_SHAPES)
-      ? AudioSynth.CHORD_SHAPES[chordName]
+    const shape = override || (typeof AudioSynth !== 'undefined'
+      ? (typeof AudioSynth.resolveChordShape === 'function'
+        ? AudioSynth.resolveChordShape(chordName)
+        : (AudioSynth.CHORD_SHAPES ? AudioSynth.CHORD_SHAPES[chordName] : null))
       : null);
 
     if (!shape) return [0, 0, 0, 0, 0, 0];
