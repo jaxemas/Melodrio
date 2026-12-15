@@ -1800,7 +1800,8 @@ img, svg {
 
 /* Lesson Detail View */
 .lesson-detail {
-  max-width: 1040px;
+  width: 100%;
+  max-width: none;
 }
 
 .lesson-detail-topbar {
@@ -1808,9 +1809,9 @@ img, svg {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding-bottom: var(--space-4);
-  margin-bottom: var(--space-5);
+  gap: 14px;
+  padding-bottom: 20px;
+  margin-bottom: 26px;
   border-bottom: var(--rule-strong);
 }
 
@@ -1822,10 +1823,10 @@ img, svg {
 }
 
 .lesson-progress-strip {
-  margin: var(--space-4) 0 var(--space-5);
+  margin: 20px 0 28px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .lesson-progress-labels {
@@ -1843,7 +1844,7 @@ img, svg {
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
-  padding: clamp(20px, 3vw, 32px);
+  padding: clamp(24px, 3vw, 40px);
 }
 
 .lesson-step-card h2,
@@ -3059,33 +3060,47 @@ img, svg {
 }
 
 /* --------------------------------------------------------------------------
-   12. Metronome View (Analog Studio Face)
+   12. Metronome View (2-Column Analog Studio Face + Speed Trainer)
    -------------------------------------------------------------------------- */
+.metro-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(350px, 0.88fr);
+  gap: 28px;
+  align-items: start;
+}
+
 .metronome-shell {
-  max-width: 920px;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background-color: var(--bg-surface);
   box-shadow: var(--shadow-panel);
-  padding: 36px 40px;
+  padding: 28px 32px;
 }
 
 .metro-bpm-header {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
-  padding-bottom: var(--space-5);
+  padding-bottom: 18px;
   border-bottom: var(--hairline);
 }
 
 .metro-bpm-num {
   font-family: var(--font-display);
-  font-size: clamp(3.2rem, 6vw, 4.8rem);
+  font-size: clamp(3rem, 5.2vw, 4.4rem);
   font-weight: 700;
   line-height: 0.95;
   font-variant-numeric: tabular-nums;
   color: var(--semantic-gold);
+}
+
+.metro-header-meta {
+  text-align: right;
 }
 
 .metro-tempo-mark {
@@ -3095,49 +3110,145 @@ img, svg {
   color: var(--accent-bright);
 }
 
-.metro-beats-row {
+.metro-status-line {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+.metro-status-line.is-trainer {
+  color: var(--semantic-ok-text);
+}
+
+/* Parchment Analog Pendulum Dial */
+.metro-dial-plate {
+  background-color: var(--bg-parchment);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-base);
+  padding: 18px 20px 10px;
+  margin: 20px 0 22px;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+
+.metro-dial-svg {
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  max-height: 158px;
+  display: block;
+}
+
+.metro-pendulum-arm {
+  transform-origin: 220px 146px;
+  will-change: transform;
+}
+
+/* Clickable Tactile Beat Pads */
+.metro-pads-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.metro-beat-pad {
+  height: 58px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-inset);
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: var(--space-6) 0;
-  border-bottom: var(--hairline);
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: var(--shadow-press-sm);
+  transition: background-color 80ms ease, border-color 80ms ease, transform 70ms ease, opacity 120ms ease;
 }
 
-.metro-beat-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid var(--border-strong);
-  background-color: var(--bg-inset);
-  transition: background-color 80ms ease;
-}
-
-.metro-beat-dot.is-accent-beat {
-  width: 28px;
-  height: 28px;
-}
-
-.metro-beat-dot.is-hit {
-  background-color: var(--semantic-gold);
+.metro-beat-pad:hover {
   border-color: var(--semantic-gold);
+  background-color: var(--bg-surface-hover);
 }
 
-.metro-beat-dot.is-hit-accent {
+.metro-beat-pad .pad-num {
+  font-family: var(--font-mono);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1;
+}
+
+.metro-beat-pad .pad-bar {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--semantic-gold);
+}
+
+.metro-beat-pad.is-accent {
+  border-color: var(--accent);
+  background-color: var(--accent-tint);
+}
+
+.metro-beat-pad.is-accent .pad-num {
+  color: var(--accent-bright);
+}
+
+.metro-beat-pad.is-accent .pad-bar {
+  width: 24px;
+  background-color: var(--accent);
+}
+
+.metro-beat-pad.is-muted {
+  opacity: 0.42;
+  border-style: dashed;
+}
+
+.metro-beat-pad.is-muted .pad-bar {
+  background-color: var(--border-strong);
+}
+
+.metro-beat-pad.is-hit {
+  background-color: var(--semantic-gold-tint);
+  border-color: var(--semantic-gold);
+  transform: translateY(-1px);
+}
+
+.metro-beat-pad.is-hit .pad-num {
+  color: var(--semantic-warn-text);
+}
+
+.metro-beat-pad.is-hit-accent {
   background-color: var(--accent);
   border-color: var(--accent-bright);
+  transform: translateY(-2px);
+}
+
+.metro-beat-pad.is-hit-accent .pad-num {
+  color: var(--ink-on-accent);
+}
+
+.metro-beat-pad.is-hit-accent .pad-bar {
+  background-color: var(--ink-on-accent);
 }
 
 .metro-slider-wrap {
-  padding: var(--space-5) 0;
+  padding: 8px 0 22px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .metro-range,
 input[type="range"] {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -3148,13 +3259,233 @@ input[type="range"] {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding-top: var(--space-4);
+  padding-top: 18px;
   border-top: var(--hairline);
 }
 
-.metro-sig-group {
+.metro-sig-group,
+.metro-transport-group {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Right Companion Stack: Speed Trainer, Subdivisions & Sound, Quick Presets */
+.metro-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.metro-panel {
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface);
+  box-shadow: var(--shadow-panel);
+  padding: 22px 24px;
+}
+
+.metro-panel.is-trainer-active {
+  border-color: var(--semantic-gold);
+}
+
+.metro-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: var(--hairline);
+}
+
+.metro-panel-title {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.metro-panel-tag {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--semantic-gold);
+}
+
+.metro-toggle-pill {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+  padding: 5px 11px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.metro-toggle-pill:hover {
+  border-color: var(--semantic-gold);
+  color: var(--ink-primary);
+}
+
+.metro-toggle-pill.is-on {
+  background-color: var(--semantic-ok-tint);
+  border-color: var(--semantic-ok);
+  color: var(--semantic-ok-text);
+}
+
+.metro-trainer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.metro-trainer-box {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metro-trainer-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.metro-trainer-val {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.metro-trainer-val.is-gold {
+  color: var(--semantic-gold);
+}
+
+.metro-mini-btn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
+}
+
+.metro-mini-btn:hover {
+  border-color: var(--semantic-gold);
+  background-color: var(--bg-surface-hover);
+}
+
+.metro-trainer-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metro-step-pill {
+  flex: 1;
+  text-align: center;
+  padding: 5px 4px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-muted);
+}
+
+.metro-step-pill.is-now {
+  background-color: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.metro-step-pill.is-goal {
+  border-color: var(--semantic-gold);
+  color: var(--semantic-gold);
+}
+
+.metro-subdiv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metro-sound-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.metro-presets-row6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metro-chip-btn {
+  padding: 10px 6px;
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-inset);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-press-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.metro-chip-btn:hover {
+  border-color: var(--semantic-gold);
+  background-color: var(--bg-surface-hover);
+}
+
+.metro-chip-btn.active {
+  background-color: var(--accent);
+  border-color: #8E2C12;
+  color: var(--ink-on-accent);
+}
+
+.metro-chip-sub {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 500;
+  opacity: 0.85;
 }
 
 /* --------------------------------------------------------------------------
@@ -3853,7 +4184,8 @@ input[type="range"] {
     border-bottom: var(--hairline);
   }
 
-  .tuner-visual-grid {
+  .tuner-visual-grid,
+  .metro-studio-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -3966,9 +4298,14 @@ input[type="range"] {
   }
 
   .metronome-shell,
+  .metro-panel,
   .tuner-card,
   .practice-chord-showcase {
     padding: 20px 18px;
+  }
+
+  .metro-header-meta {
+    text-align: left;
   }
 
   .lesson-meta-col {
@@ -4035,8 +4372,13 @@ input[type="range"] {
 
   .tuner-strings,
   .tuner-chords-grid,
-  .string-plucking-deck {
+  .string-plucking-deck,
+  .metro-presets-row6 {
     grid-template-columns: repeat(3, 1fr);
+  }
+
+  .metro-trainer-grid {
+    grid-template-columns: 1fr;
   }
 
   .player-keys-legend {

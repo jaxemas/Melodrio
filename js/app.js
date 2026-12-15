@@ -1952,11 +1952,22 @@ window.App = {
     bpm: 100,
     isPlaying: false,
     beatsPerBar: 4,
+    beatAccents: ['accent', 'normal', 'normal', 'normal'], // 'accent' | 'normal' | 'muted'
+    subdivision: 1, // 1=1/4, 2=1/8, 3=triplets, 4=1/16
+    soundType: 'wood', // 'wood' | 'click' | 'bell'
     currentBeat: 0,
+    currentSub: 0,
+    pendulumDir: 1,
+    trainerEnabled: false,
+    trainerStep: 5,
+    trainerBars: 4,
+    trainerTarget: 140,
+    trainerBarCount: 0,
     timer: null,
     audioCtx: null,
     tapTimes: []
   },
+  _metroKeybound: false,
 
   // Tuner State
   _tunerState: {
@@ -2071,10 +2082,67 @@ window.App = {
      ========================================================================== */
 
   /**
-   * Render Interactive Metronome (plně odemčeno pro všechny uživatele)
+   * Ensure per-beat accent array matches beatsPerBar.
+   */
+  _syncMetroAccents() {
+    const s = this._metroState;
+    if (!Array.isArray(s.beatAccents) || s.beatAccents.length !== s.beatsPerBar) {
+      s.beatAccents = Array.from({ length: s.beatsPerBar }, (_, i) => (i === 0 ? 'accent' : 'normal'));
+    }
+  },
+
+  /**
+   * Compute counterweight Y offset on the pendulum rod (40 BPM = top, 240 BPM = bottom).
+   */
+  _getPendulumWeightOffset(bpm) {
+    const ratio = (Math.max(40, Math.min(240, bpm)) - 40) / 200;
+    return Math.round(ratio * 46); // 0px at 40 BPM -> +46px lower at 240 BPM
+  },
+
+  /**
+   * Compute preview step pills for Speed Trainer.
+   */
+  _getTrainerPreviewSteps() {
+    const s = this._metroState;
+    const steps = [];
+    const step = Math.max(1, s.trainerStep);
+    const goal = Math.max(s.bpm, s.trainerTarget);
+    let cur = s.bpm;
+    while (steps.length < 5 && cur < goal) {
+      steps.push(cur);
+      cur = Math.min(goal, cur + step);
+    }
+    if (steps[steps.length - 1] !== goal) {
+      steps.push(goal);
+    }
+    return steps;
+  },
+
+  /**
+   * Render Interactive Metronome — Variant B (2-column Studio + Speed Trainer + Subdivisions & Sound)
    */
   renderGodMetronome(container) {
     const s = this._metroState;
+    this._syncMetroAccents();
+    this._bindMetronomeHotkeys();
+
+    const subdivs = [
+      { val: 1, sym: '♩', label: '1/4' },
+      { val: 2, sym: '♫', label: '1/8' },
+      { val: 3, sym: '3', label: 'Trioly' },
+      { val: 4, sym: '♬', label: '1/16' }
+    ];
+    const sounds = [
+      { id: 'wood', label: 'Dřevo' },
+      { id: 'click', label: 'Klik' },
+      { id: 'bell', label: 'Zvon' }
+    ];
+    const presets = [60, 80, 100, 120, 140, 160];
+    const trainerSteps = this._getTrainerPreviewSteps();
+    const weightDy = this._getPendulumWeightOffset(s.bpm);
+    const statusText = s.trainerEnabled
+      ? `Zrychlovač aktivní · Takt ${Math.min(s.trainerBarCount + 1, s.trainerBars)} / ${s.trainerBars}`
+      : 'Klikni na dobu pro důraz / ztlumení · Mezerník = Start';
 
     container.innerHTML = `
       <div class="view-header">
@@ -2082,53 +2150,211 @@ window.App = {
           <h1>Metronom</h1>
           <span class="view-count-meta">40–240 BPM · 2/4 · 3/4 · 4/4 · 6/8</span>
         </div>
-        <p class="view-subtitle">Mechanický taktovač s akustickým důrazem na první dobu a funkcí Tap Tempo.</p>
       </div>
 
-      <div class="metronome-shell">
-        <div class="metro-bpm-header">
-          <div>
-            <span class="telemetry-label">Tempo</span>
+      <div class="metro-studio-grid">
+        <!-- LEFT: Main Analog Studio Metronome -->
+        <div class="metronome-shell">
+          <div class="metro-bpm-header">
             <div>
-              <span id="metro-bpm-val" class="metro-bpm-num">${s.bpm}</span>
-              <span class="mono" style="font-size: 0.9rem; color: var(--ink-muted); margin-left: 6px;">BPM</span>
+              <span class="telemetry-label">Tempo</span>
+              <div>
+                <span id="metro-bpm-val" class="metro-bpm-num">${s.bpm}</span>
+                <span class="mono" style="font-size: 0.95rem; color: var(--ink-muted); margin-left: 6px;">BPM</span>
+              </div>
+            </div>
+            <div class="metro-header-meta">
+              <div id="metro-tempo-label" class="metro-tempo-mark">${this.getTempoName(s.bpm)}</div>
+              <div id="metro-status-line" class="metro-status-line ${s.trainerEnabled ? 'is-trainer' : ''}">${statusText}</div>
             </div>
           </div>
-          <div id="metro-tempo-label" class="metro-tempo-mark">${this.getTempoName(s.bpm)}</div>
-        </div>
 
-        <div id="metro-beats-container" class="metro-beats-row" aria-label="Ukazatel dob v taktu">
-          ${Array.from({ length: s.beatsPerBar }, (_, i) => `
-            <div id="metro-beat-${i}" class="metro-beat-dot ${i === 0 ? 'is-accent-beat' : ''}"></div>
-          `).join('')}
-        </div>
+          <!-- Parchment Analog Pendulum Dial -->
+          <div class="metro-dial-plate" aria-hidden="true">
+            <svg class="metro-dial-svg" viewBox="0 0 440 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 60 144 A 160 160 0 0 1 380 144" stroke="#D5C4A6" stroke-width="2" stroke-dasharray="4 5"/>
+              <path d="M 90 144 A 130 130 0 0 1 350 144" stroke="#C6B18F" stroke-width="1.5"/>
+              <g stroke="#6E5A46" stroke-width="2" stroke-linecap="round">
+                <line x1="74" y1="126" x2="86" y2="128"/>
+                <line x1="100" y1="78" x2="110" y2="85"/>
+                <line x1="150" y1="36" x2="156" y2="46"/>
+                <line x1="220" y1="20" x2="220" y2="33" stroke="#C94722" stroke-width="3"/>
+                <line x1="290" y1="36" x2="284" y2="46"/>
+                <line x1="340" y1="78" x2="330" y2="85"/>
+                <line x1="366" y1="126" x2="354" y2="128"/>
+              </g>
+              <g fill="#7A6550" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" text-anchor="middle">
+                <text x="58" y="132">40</text>
+                <text x="138" y="28">80</text>
+                <text x="220" y="14" fill="#C94722" font-weight="700">120</text>
+                <text x="302" y="28">160</text>
+                <text x="386" y="132">240</text>
+              </g>
+              <line x1="48" y1="146" x2="392" y2="146" stroke="#544436" stroke-width="2"/>
+              <g id="metro-pendulum-arm" class="metro-pendulum-arm" style="transform: rotate(0deg);">
+                <line x1="220" y1="146" x2="220" y2="32" stroke="#241A14" stroke-width="5" stroke-linecap="round"/>
+                <line x1="220" y1="146" x2="220" y2="32" stroke="#E5A932" stroke-width="1.5" stroke-linecap="round"/>
+                <g id="metro-pendulum-weight" transform="translate(0, ${weightDy})">
+                  <polygon points="207,48 233,48 228,70 212,70" fill="#C94722" stroke="#241A14" stroke-width="2"/>
+                  <line x1="212" y1="59" x2="228" y2="59" stroke="#F6ECD8" stroke-width="1.5"/>
+                </g>
+              </g>
+              <circle cx="220" cy="146" r="10" fill="#241A14" stroke="#E5A932" stroke-width="3"/>
+              <circle cx="220" cy="146" r="3" fill="#F6ECD8"/>
+            </svg>
+          </div>
 
-        <div class="metro-slider-wrap">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-5)">-5</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-1)">-1</button>
-          <input type="range" id="metro-slider" class="metro-range" min="40" max="240" value="${s.bpm}" oninput="App.setMetronomeBpm(this.value)">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(1)">+1</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(5)">+5</button>
-        </div>
-
-        <div class="metro-controls-row">
-          <div class="metro-sig-group" role="group" aria-label="Volba taktu">
-            ${[2, 3, 4, 6].map(b => `
-              <button type="button" class="btn btn-sm ${s.beatsPerBar === b ? 'btn-primary' : 'btn-secondary'}" onclick="App.setMetronomeBeats(${b})">
-                ${b === 6 ? '6/8' : `${b}/4`}
+          <!-- Clickable Tactile Beat Pads (cycle: accent -> normal -> muted) -->
+          <div id="metro-beats-container" class="metro-pads-row" style="grid-template-columns: repeat(${s.beatsPerBar}, minmax(0, 1fr));" aria-label="Doby v taktu">
+            ${s.beatAccents.map((mode, i) => `
+              <button
+                type="button"
+                id="metro-beat-${i}"
+                class="metro-beat-pad is-${mode}"
+                onclick="App.cycleMetronomeBeatMode(${i})"
+                title="Kliknutím přepneš: důraz / normální / ztlumeno"
+              >
+                <span class="pad-num">${i + 1}</span>
+                <span class="pad-bar"></span>
               </button>
             `).join('')}
           </div>
 
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-secondary" onclick="App.tapTempo()">Tap Tempo</button>
-            <button type="button" id="metro-play-btn" class="btn ${s.isPlaying ? 'btn-danger' : 'btn-accent'}" onclick="App.toggleMetronome()">
-              ${s.isPlaying ? 'Zastavit' : 'Spustit metronom'}
-            </button>
+          <div class="metro-slider-wrap">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-5)">-5</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(-1)">-1</button>
+            <input type="range" id="metro-slider" class="metro-range" min="40" max="240" value="${s.bpm}" oninput="App.setMetronomeBpm(this.value)">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(1)">+1</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.changeMetronomeBpm(5)">+5</button>
+          </div>
+
+          <div class="metro-controls-row">
+            <div class="metro-sig-group" role="group" aria-label="Volba taktu">
+              ${[2, 3, 4, 6].map(b => `
+                <button type="button" class="btn btn-sm ${s.beatsPerBar === b ? 'btn-primary' : 'btn-secondary'}" onclick="App.setMetronomeBeats(${b})">
+                  ${b === 6 ? '6/8' : `${b}/4`}
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="metro-transport-group">
+              <button type="button" class="btn btn-secondary" onclick="App.tapTempo()">Tap Tempo</button>
+              <button type="button" id="metro-play-btn" class="btn ${s.isPlaying ? 'btn-danger' : 'btn-primary'}" onclick="App.toggleMetronome()">
+                ${s.isPlaying ? 'Zastavit' : 'Spustit metronom'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Speed Trainer + Subdivisions & Sound + Quick Tempo -->
+        <div class="metro-side-stack">
+          <div class="metro-panel ${s.trainerEnabled ? 'is-trainer-active' : ''}">
+            <div class="metro-panel-head">
+              <span class="metro-panel-title">Cvičný zrychlovač</span>
+              <button
+                type="button"
+                class="metro-toggle-pill ${s.trainerEnabled ? 'is-on' : ''}"
+                onclick="App.toggleMetronomeTrainer()"
+              >
+                ${s.trainerEnabled ? '● ZAPNUTO' : '○ VYPNUTO'}
+              </button>
+            </div>
+
+            <div class="metro-trainer-grid">
+              <div class="metro-trainer-box">
+                <span class="telemetry-label">Krok</span>
+                <div class="metro-trainer-ctrl">
+                  <button type="button" class="metro-mini-btn" onclick="App.adjustMetroTrainer('step', -1)" aria-label="Snížit krok">−</button>
+                  <span class="metro-trainer-val">+${s.trainerStep} BPM</span>
+                  <button type="button" class="metro-mini-btn" onclick="App.adjustMetroTrainer('step', 1)" aria-label="Zvýšit krok">+</button>
+                </div>
+              </div>
+              <div class="metro-trainer-box">
+                <span class="telemetry-label">Interval</span>
+                <div class="metro-trainer-ctrl">
+                  <button type="button" class="metro-mini-btn" onclick="App.adjustMetroTrainer('bars', -1)" aria-label="Méně taktů">−</button>
+                  <span class="metro-trainer-val">${s.trainerBars} ${s.trainerBars === 1 ? 'takt' : (s.trainerBars < 5 ? 'takty' : 'taktů')}</span>
+                  <button type="button" class="metro-mini-btn" onclick="App.adjustMetroTrainer('bars', 1)" aria-label="Více taktů">+</button>
+                </div>
+              </div>
+              <div class="metro-trainer-box">
+                <span class="telemetry-label">Cíl</span>
+                <div class="metro-trainer-ctrl">
+                  <button type="button" class="metro-mini-btn" onclick="App.adjustMetroTrainer('target', -5)" aria-label="Snížit cíl">−</button>
+                  <span class="metro-trainer-val is-gold">${s.trainerTarget} BPM</span>
+                  <button type="button" class="metro-mini-btn" onclick="App.adjustMetroTrainer('target', 5)" aria-label="Zvýšit cíl">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="metro-trainer-steps" class="metro-trainer-steps">
+              ${trainerSteps.map((val, idx) => `
+                <div class="metro-step-pill ${idx === 0 ? 'is-now' : ''} ${val === s.trainerTarget ? 'is-goal' : ''}">${val}</div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="metro-panel">
+            <div class="metro-panel-head">
+              <span class="metro-panel-title">Dělení dob &amp; Zvuk</span>
+              <span class="metro-panel-tag">AUDIO</span>
+            </div>
+            <div class="metro-subdiv-grid" role="group" aria-label="Dělení dob">
+              ${subdivs.map(sd => `
+                <button
+                  type="button"
+                  class="metro-chip-btn ${s.subdivision === sd.val ? 'active' : ''}"
+                  onclick="App.setMetronomeSubdivision(${sd.val})"
+                >
+                  <span>${sd.sym}</span>
+                  <span class="metro-chip-sub">${sd.label}</span>
+                </button>
+              `).join('')}
+            </div>
+            <div class="metro-sound-row" role="group" aria-label="Zvuk kliknutí">
+              ${sounds.map(sn => `
+                <button
+                  type="button"
+                  class="metro-chip-btn ${s.soundType === sn.id ? 'active' : ''}"
+                  onclick="App.setMetronomeSound('${sn.id}')"
+                >${sn.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="metro-panel">
+            <div class="metro-panel-head">
+              <span class="metro-panel-title">Rychlé tempo</span>
+              <span class="metro-panel-tag">BPM</span>
+            </div>
+            <div class="metro-presets-row6" id="metro-presets-row">
+              ${presets.map(p => `
+                <button
+                  type="button"
+                  class="metro-chip-btn ${s.bpm === p ? 'active' : ''}"
+                  data-bpm="${p}"
+                  onclick="App.setMetronomeBpm(${p})"
+                >${p}</button>
+              `).join('')}
+            </div>
           </div>
         </div>
       </div>
     `;
+  },
+
+  _bindMetronomeHotkeys() {
+    if (this._metroKeybound) return;
+    this._metroKeybound = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.code !== 'Space') return;
+      const metroView = document.getElementById('view-metronome');
+      if (!metroView || !metroView.classList.contains('active')) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
+      e.preventDefault();
+      this.toggleMetronome();
+    });
   },
 
   getTempoName(bpm) {
@@ -2141,21 +2367,55 @@ window.App = {
     return 'Presto (velmi rychle)';
   },
 
-  setMetronomeBpm(val) {
-    const bpm = Math.max(40, Math.min(240, parseInt(val, 10) || 100));
-    this._metroState.bpm = bpm;
+  _refreshMetronomeBpmUI() {
+    const s = this._metroState;
     const bpmEl = document.getElementById('metro-bpm-val');
     const labelEl = document.getElementById('metro-tempo-label');
     const sliderEl = document.getElementById('metro-slider');
-    if (bpmEl) bpmEl.textContent = bpm;
-    if (labelEl) labelEl.textContent = this.getTempoName(bpm);
-    if (sliderEl && sliderEl.value != bpm) sliderEl.value = bpm;
+    const weightEl = document.getElementById('metro-pendulum-weight');
+    const presetsRow = document.getElementById('metro-presets-row');
+    const stepsEl = document.getElementById('metro-trainer-steps');
+    const statusEl = document.getElementById('metro-status-line');
 
-    if (this._metroState.isPlaying) {
-      clearInterval(this._metroState.timer);
-      const intervalMs = (60 / bpm) * 1000;
-      this._metroState.timer = setInterval(() => this.tickMetronome(), intervalMs);
+    if (bpmEl) bpmEl.textContent = s.bpm;
+    if (labelEl) labelEl.textContent = this.getTempoName(s.bpm);
+    if (sliderEl && sliderEl.value != s.bpm) sliderEl.value = s.bpm;
+    if (weightEl) {
+      weightEl.setAttribute('transform', `translate(0, ${this._getPendulumWeightOffset(s.bpm)})`);
     }
+    if (presetsRow) {
+      presetsRow.querySelectorAll('[data-bpm]').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.bpm, 10) === s.bpm);
+      });
+    }
+    if (stepsEl) {
+      const steps = this._getTrainerPreviewSteps();
+      stepsEl.innerHTML = steps.map((val, idx) => `
+        <div class="metro-step-pill ${idx === 0 ? 'is-now' : ''} ${val === s.trainerTarget ? 'is-goal' : ''}">${val}</div>
+      `).join('');
+    }
+    if (statusEl && s.trainerEnabled) {
+      statusEl.textContent = `Zrychlovač aktivní · Takt ${Math.min(s.trainerBarCount + 1, s.trainerBars)} / ${s.trainerBars}`;
+    }
+  },
+
+  _restartMetroTimer() {
+    const s = this._metroState;
+    if (!s.isPlaying) return;
+    clearInterval(s.timer);
+    const subIntervalMs = ((60 / s.bpm) * 1000) / Math.max(1, s.subdivision);
+    s.timer = setInterval(() => this.tickMetronome(), subIntervalMs);
+  },
+
+  setMetronomeBpm(val) {
+    const s = this._metroState;
+    const bpm = Math.max(40, Math.min(240, parseInt(val, 10) || 100));
+    s.bpm = bpm;
+    if (s.trainerTarget < bpm) {
+      s.trainerTarget = Math.min(240, bpm + 20);
+    }
+    this._refreshMetronomeBpmUI();
+    this._restartMetroTimer();
   },
 
   changeMetronomeBpm(delta) {
@@ -2163,8 +2423,78 @@ window.App = {
   },
 
   setMetronomeBeats(val) {
-    this._metroState.beatsPerBar = parseInt(val, 10) || 4;
-    this._metroState.currentBeat = 0;
+    const s = this._metroState;
+    s.beatsPerBar = parseInt(val, 10) || 4;
+    s.beatAccents = Array.from({ length: s.beatsPerBar }, (_, i) => (i === 0 ? 'accent' : 'normal'));
+    s.currentBeat = 0;
+    s.currentSub = 0;
+    s.trainerBarCount = 0;
+    const view = document.getElementById('view-metronome');
+    if (view) this.renderGodMetronome(view);
+  },
+
+  cycleMetronomeBeatMode(index) {
+    const s = this._metroState;
+    this._syncMetroAccents();
+    if (index < 0 || index >= s.beatAccents.length) return;
+    const order = ['accent', 'normal', 'muted'];
+    const curIdx = order.indexOf(s.beatAccents[index]);
+    const nextMode = order[(curIdx + 1) % order.length];
+    s.beatAccents[index] = nextMode;
+    const pad = document.getElementById(`metro-beat-${index}`);
+    if (pad) {
+      pad.classList.remove('is-accent', 'is-normal', 'is-muted');
+      pad.classList.add(`is-${nextMode}`);
+    }
+  },
+
+  setMetronomeSubdivision(val) {
+    const s = this._metroState;
+    s.subdivision = Math.max(1, Math.min(4, parseInt(val, 10) || 1));
+    s.currentSub = 0;
+    this._restartMetroTimer();
+    const view = document.getElementById('view-metronome');
+    if (view) this.renderGodMetronome(view);
+  },
+
+  setMetronomeSound(soundId) {
+    const s = this._metroState;
+    if (!['wood', 'click', 'bell'].includes(soundId)) return;
+    s.soundType = soundId;
+    if (!s.isPlaying) {
+      this.playMetronomeClick('accent');
+    }
+    const view = document.getElementById('view-metronome');
+    if (view) this.renderGodMetronome(view);
+  },
+
+  toggleMetronomeTrainer() {
+    const s = this._metroState;
+    s.trainerEnabled = !s.trainerEnabled;
+    s.trainerBarCount = 0;
+    if (s.trainerEnabled && s.trainerTarget <= s.bpm) {
+      s.trainerTarget = Math.min(240, s.bpm + 20);
+    }
+    const view = document.getElementById('view-metronome');
+    if (view) this.renderGodMetronome(view);
+  },
+
+  adjustMetroTrainer(field, delta) {
+    const s = this._metroState;
+    if (field === 'step') {
+      const steps = [2, 3, 5, 8, 10, 15];
+      const idx = Math.max(0, steps.indexOf(s.trainerStep));
+      const next = Math.max(0, Math.min(steps.length - 1, idx + delta));
+      s.trainerStep = steps[next];
+    } else if (field === 'bars') {
+      const bars = [2, 4, 8, 12, 16];
+      const idx = Math.max(0, bars.indexOf(s.trainerBars));
+      const next = Math.max(0, Math.min(bars.length - 1, idx + delta));
+      s.trainerBars = bars[next];
+      s.trainerBarCount = 0;
+    } else if (field === 'target') {
+      s.trainerTarget = Math.max(s.bpm, Math.min(240, s.trainerTarget + delta));
+    }
     const view = document.getElementById('view-metronome');
     if (view) this.renderGodMetronome(view);
   },
@@ -2179,37 +2509,90 @@ window.App = {
         btn.textContent = 'Zastavit';
         btn.className = 'btn btn-danger';
       }
-      const intervalMs = (60 / s.bpm) * 1000;
+      s.currentBeat = 0;
+      s.currentSub = 0;
+      s.trainerBarCount = 0;
       this.tickMetronome();
-      s.timer = setInterval(() => this.tickMetronome(), intervalMs);
+      this._restartMetroTimer();
     } else {
       if (btn) {
         btn.textContent = 'Spustit metronom';
-        btn.className = 'btn btn-accent';
+        btn.className = 'btn btn-primary';
       }
       clearInterval(s.timer);
       s.timer = null;
       s.currentBeat = 0;
+      s.currentSub = 0;
+      s.trainerBarCount = 0;
       this.clearBeatIndicators();
+      const arm = document.getElementById('metro-pendulum-arm');
+      if (arm) {
+        arm.style.transition = 'transform 220ms ease-out';
+        arm.style.transform = 'rotate(0deg)';
+      }
+      this._refreshMetronomeBpmUI();
     }
   },
 
   tickMetronome() {
     const s = this._metroState;
-    const isFirstBeat = (s.currentBeat === 0);
-    this.playMetronomeClick(isFirstBeat);
+    this._syncMetroAccents();
+    const isMainBeat = (s.currentSub === 0);
 
-    for (let i = 0; i < s.beatsPerBar; i++) {
-      const dot = document.getElementById(`metro-beat-${i}`);
-      if (dot) {
-        dot.classList.remove('is-hit', 'is-hit-accent');
-        if (i === s.currentBeat) {
-          dot.classList.add(isFirstBeat ? 'is-hit-accent' : 'is-hit');
+    if (isMainBeat) {
+      const beatMode = s.beatAccents[s.currentBeat] || 'normal';
+      if (beatMode !== 'muted') {
+        this.playMetronomeClick(beatMode);
+      }
+
+      // Update beat pads highlight
+      for (let i = 0; i < s.beatsPerBar; i++) {
+        const pad = document.getElementById(`metro-beat-${i}`);
+        if (pad) {
+          pad.classList.remove('is-hit', 'is-hit-accent');
+          if (i === s.currentBeat) {
+            pad.classList.add(beatMode === 'accent' ? 'is-hit-accent' : 'is-hit');
+          }
         }
+      }
+
+      // Swing analog pendulum
+      const arm = document.getElementById('metro-pendulum-arm');
+      if (arm) {
+        s.pendulumDir = -s.pendulumDir;
+        const beatSec = Math.max(0.18, (60 / s.bpm) * 0.92);
+        arm.style.transition = `transform ${beatSec.toFixed(3)}s cubic-bezier(0.37, 0, 0.63, 1)`;
+        arm.style.transform = `rotate(${s.pendulumDir * 26}deg)`;
+      }
+    } else {
+      // Subdivision click (softer ghost tick)
+      const beatMode = s.beatAccents[s.currentBeat] || 'normal';
+      if (beatMode !== 'muted') {
+        this.playMetronomeClick('sub');
       }
     }
 
-    s.currentBeat = (s.currentBeat + 1) % s.beatsPerBar;
+    // Advance subdivision / beat / bar
+    s.currentSub++;
+    if (s.currentSub >= Math.max(1, s.subdivision)) {
+      s.currentSub = 0;
+      s.currentBeat++;
+      if (s.currentBeat >= s.beatsPerBar) {
+        s.currentBeat = 0;
+        if (s.trainerEnabled) {
+          s.trainerBarCount++;
+          if (s.trainerBarCount >= s.trainerBars) {
+            s.trainerBarCount = 0;
+            if (s.bpm < s.trainerTarget) {
+              const nextBpm = Math.min(s.trainerTarget, s.bpm + s.trainerStep);
+              s.bpm = nextBpm;
+              this._restartMetroTimer();
+            }
+          }
+          this._refreshMetronomeBpmUI();
+        }
+      }
+    }
   },
 
   clearBeatIndicators() {
@@ -2221,7 +2604,7 @@ window.App = {
     }
   },
 
-  playMetronomeClick(accent) {
+  playMetronomeClick(mode) {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -2232,19 +2615,49 @@ window.App = {
       if (ctx.state === 'suspended') {
         ctx.resume();
       }
+      const now = ctx.currentTime;
+      const isAccent = (mode === true || mode === 'accent');
+      const isSub = (mode === 'sub');
+      const sound = this._metroState.soundType || 'wood';
+
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
       gain.connect(ctx.destination);
 
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(accent ? 1200 : 800, ctx.currentTime);
-
-      gain.gain.setValueAtTime(accent ? 0.35 : 0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
-
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.08);
+      if (sound === 'wood') {
+        // Warm hollow woodblock click
+        osc.type = 'triangle';
+        const baseFreq = isAccent ? 980 : (isSub ? 540 : 720);
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.55, now + 0.055);
+        const vol = isAccent ? 0.42 : (isSub ? 0.13 : 0.26);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      } else if (sound === 'bell') {
+        // Crisp studio brass bell ping
+        osc.type = 'sine';
+        const baseFreq = isAccent ? 1760 : (isSub ? 980 : 1320);
+        osc.frequency.setValueAtTime(baseFreq, now);
+        const vol = isAccent ? 0.30 : (isSub ? 0.10 : 0.18);
+        const dur = isAccent ? 0.16 : (isSub ? 0.06 : 0.11);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      } else {
+        // Tight digital studio click
+        osc.type = 'square';
+        const baseFreq = isAccent ? 1400 : (isSub ? 660 : 960);
+        osc.frequency.setValueAtTime(baseFreq, now);
+        const vol = isAccent ? 0.24 : (isSub ? 0.08 : 0.14);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+        osc.start(now);
+        osc.stop(now + 0.036);
+      }
     } catch (e) {
       console.warn('Metronome audio error:', e);
     }
