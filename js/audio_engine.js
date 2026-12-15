@@ -213,12 +213,14 @@ const AudioEngine = (() => {
         if (pcCounts[pc] > 0) pitchClasses.push(pc);
       }
 
-      // Kvalita akordu (pro důraz na tercii, septimu, sus, dim, power)
+      // Kvalita akordu (pro důraz na tercii, septimu, sus, dim, slash, power)
+      const isSlash = canon.includes('/') && canon !== 'D6/9';
       const basePart = canon.split('/')[0];
       const suffix = basePart.replace(/^[A-GH][#b]?/, '');
       const isPower = suffix === '5';
       const isSus4 = suffix.includes('sus');
       const isDim = /^dim/.test(suffix);
+      const isSixth = /6$/.test(suffix);
       const isMinor = !isPower && !isSus4 && (/^m(?!aj)/.test(suffix) || isDim);
       const isMajor = !isPower && !isSus4 && !isMinor;
       const isExtended = /7|9|6|add|sus|dim/.test(suffix);
@@ -274,6 +276,8 @@ const AudioEngine = (() => {
         template,
         isPower,
         isSus4,
+        isSlash,
+        isSixth,
         isMinor,
         isMajor,
         isExtended,
@@ -777,10 +781,19 @@ const AudioEngine = (() => {
       }
     }
 
-    // 5. Basový tón (odliší C vs Am, G vs Em, D vs Bm!)
+    // 5. Basový tón (odliší C vs Am, G vs Em, D vs Bm a zabrání slash akordům přebíjet základní hmaty)
     let bassAdj = 0;
     if (bassPc >= 0) {
-      if (bassPc === chord.bassPc || bassPc === chord.rootPc) {
+      if (chord.isSlash) {
+        // Slash akord (C/G, G/B, D/F#, Em/B) vyhrává jen když v basu skutečně zní lomený bas
+        if (bassPc === chord.bassPc) {
+          bassAdj += 0.09;
+        } else if (strongestBassPc === chord.bassPc) {
+          bassAdj += 0.03;
+        } else {
+          bassAdj -= 0.06;
+        }
+      } else if (bassPc === chord.bassPc || bassPc === chord.rootPc) {
         bassAdj += 0.10;
       } else if (strongestBassPc === chord.rootPc || strongestBassPc === chord.bassPc) {
         bassAdj += 0.05;
@@ -790,12 +803,18 @@ const AudioEngine = (() => {
         // Basový tón je v akordu, ale není to jeho základ (např. E v Am/C)
         bassAdj -= 0.02;
       }
+    } else if (chord.isSlash) {
+      bassAdj -= 0.05;
     }
 
-    // 6. Parsimonie pro rozšířené akordy (Em7, Am7, Cadd9, D6/9, A7sus4)
+    // 6. Parsimonie pro rozšířené akordy (Em7, Am7, Cadd9, D6/9, A7sus4, G6, F6)
     //    Rozšířený 4+ tónový akord má vyhrát nad základním trojzvukem jen když
-    //    je jeho charakteristický tón (7./9./sus4) opravdu silně přítomný.
+    //    je jeho charakteristický tón (7./9./sus4/6) opravdu silně přítomný.
     let complexityAdj = 0;
+    if (chord.isSixth && bassPc !== chord.rootPc) {
+      // G6 sdílí tóny s Em7, F6 s Dm7 — upřednostni běžnější Em7/Dm7, pokud není zřetelný bas
+      complexityAdj -= 0.03;
+    }
     if (chord.isExtended && chord.pitchClasses.length >= 4) {
       let minExtStrength = 1.0;
       chord.pitchClasses.forEach(pc => {
@@ -917,10 +936,10 @@ const AudioEngine = (() => {
       };
     }
 
-    // Blízká shoda (např. Em vs Em7 nebo C vs Cadd9, kde rozdíl skóre je nepatrný
+    // Blízká shoda (např. Em vs Em7/Em/B nebo C vs Cadd9/C/G, kde rozdíl skóre je nepatrný
     // a cílový akord má vysoké skóre + správnou tercii)
     const gap = topScore - expectedScore;
-    if (expectedScore >= 0.64 && gap <= 0.085) {
+    if (expectedScore >= 0.56 && gap <= 0.085) {
       // Ověř, že nedošlo k záměně dur/moll (např. E místo Em)
       let oppositeThirdConflict = false;
       if (expectedObj.expectedThirdPc >= 0 && expectedObj.oppositeThirdPc >= 0) {
