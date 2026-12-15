@@ -996,144 +996,87 @@ window.App = {
 
     const isOlympUnlocked = isGod || completed.length >= 48;
 
-    const pinStyle = (id) => {
-      if (id === 7) {
-        return {
-          fill: isOlympUnlocked ? '#E5A932' : '#544436',
-          ring: selectedStageId === 7 ? '#C94722' : '#241A14',
-          label: isOlympUnlocked ? '★' : '7'
-        };
+    const completedTotalCount = isGod ? 48 : completed.length;
+
+    const atlasStages = [
+      { id: 1, label: '1. Garáž',          x: 12.0, y: 65.0, w: 14.5, h: 19.5, plaqueX: 12.0, plaqueY: 79.5 },
+      { id: 2, label: '2. Otevřená scéna', x: 26.0, y: 40.5, w: 13.5, h: 21.0, plaqueX: 26.0, plaqueY: 23.5 },
+      { id: 3, label: '3. Hospoda',        x: 38.5, y: 67.5, w: 15.0, h: 19.5, plaqueX: 38.5, plaqueY: 83.5 },
+      { id: 4, label: '4. Klub',           x: 51.5, y: 38.5, w: 14.5, h: 20.5, plaqueX: 51.5, plaqueY: 22.5 },
+      { id: 5, label: '5. Koncertní sál',  x: 64.0, y: 65.5, w: 16.0, h: 26.5, plaqueX: 64.0, plaqueY: 85.0 },
+      { id: 6, label: '6. Stadion',        x: 78.2, y: 45.5, w: 18.5, h: 21.0, plaqueX: 78.2, plaqueY: 61.5 },
+      { id: 7, label: '7. Olymp',          x: 84.5, y: 15.5, w: 14.5, h: 16.5, plaqueX: 84.5, plaqueY: 27.0 }
+    ];
+
+    const atlasNodesHtml = atlasStages.map(node => {
+      const isSelected = selectedStageId === node.id;
+      let statusClass = 'is-locked';
+      let sealText = String(node.id);
+      let progressBadge = '';
+
+      if (node.id === 7) {
+        statusClass = isOlympUnlocked ? 'is-olymp-unlocked' : 'is-locked';
+        sealText = isOlympUnlocked ? '★' : '7';
+        progressBadge = isOlympUnlocked ? 'Síň slávy' : `${completedTotalCount}/48`;
+      } else {
+        const m = stageMeta[node.id - 1];
+        progressBadge = `${m.done}/${m.total}`;
+        if (m.completed) {
+          statusClass = 'is-completed';
+          sealText = '✓';
+        } else if (m.unlocked) {
+          statusClass = (!isGod && activeStageFromLesson === node.id) ? 'is-current' : 'is-unlocked';
+          sealText = String(node.id);
+        }
       }
-      const m = stageMeta[id - 1];
-      if (m.completed) return { fill: '#2E8B57', ring: selectedStageId === id ? '#C94722' : '#184A2E', label: '✓' };
-      if (m.unlocked) return { fill: '#C94722', ring: selectedStageId === id ? '#E5A932' : '#6E220D', label: String(id) };
-      return { fill: '#544436', ring: selectedStageId === id ? '#E5A932' : '#241A14', label: String(id) };
-    };
 
-    const p1 = pinStyle(1), p2 = pinStyle(2), p3 = pinStyle(3), p4 = pinStyle(4), p5 = pinStyle(5), p6 = pinStyle(6), p7 = pinStyle(7);
+      const subtitle = stagePlaces[node.id] || '';
 
-    // Illustrated 7-Stage Adventure World Map SVG (warm sunlit parchment & meadow storybook style)
+      return `
+        <button
+          type="button"
+          class="atlas-landmark-btn ${statusClass} ${isSelected ? 'is-selected' : ''}"
+          style="left:${node.x}%; top:${node.y}%; width:${node.w}%; height:${node.h}%;"
+          onclick="App.selectAdventureStage(${node.id})"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+          aria-label="${node.label} — ${subtitle}"
+          title="${node.label} · ${subtitle}"
+        >
+          <span class="atlas-landmark-aura" aria-hidden="true"></span>
+        </button>
+        <button
+          type="button"
+          class="atlas-plaque-btn ${statusClass} ${isSelected ? 'is-selected' : ''}"
+          style="left:${node.plaqueX}%; top:${node.plaqueY}%;"
+          onclick="App.selectAdventureStage(${node.id})"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+          title="${node.label} · ${subtitle}"
+        >
+          <span class="atlas-seal" aria-hidden="true">${sealText}</span>
+          <span class="atlas-plaque-label">${node.label}</span>
+          <span class="atlas-plaque-meta">${progressBadge}</span>
+        </button>
+      `;
+    }).join('');
+
+    // Hand-inked vintage cartographic parchment atlas with interactive landmark hotspots
     const mapSvg = `
-      <svg viewBox="0 0 880 330" class="adventure-world-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustrovaná kytarová mapa etap od Garáže po Olymp">
-        <!-- Sky & distant mountain backdrop -->
-        <rect x="0" y="0" width="880" height="330" fill="#D5E4DF"/>
-        <!-- Sun -->
-        <circle cx="805" cy="48" r="24" fill="#F4C762"/>
-        <!-- Distant mountains -->
-        <polygon points="500,150 615,62 720,150" fill="#A6BFA9"/>
-        <polygon points="650,150 785,36 880,140 880,150" fill="#8FA995"/>
-        <polygon points="758,59 785,36 812,62 795,58 785,66 772,57" fill="#FAF4E6"/>
-        <!-- Rolling meadow hills -->
-        <path d="M0,145 Q170,105 340,148 T690,136 T880,122 L880,330 L0,330 Z" fill="#B8C98F"/>
-        <path d="M0,210 Q230,170 460,218 T880,192 L880,330 L0,330 Z" fill="#A2B877"/>
-        <!-- Winding blue creek & wooden plank bridge -->
-        <path d="M168,142 C188,185 135,230 164,282 C178,305 198,318 212,330" fill="none" stroke="#75ACC0" stroke-width="20" stroke-linecap="round"/>
-        <path d="M168,142 C188,185 135,230 164,282 C178,305 198,318 212,330" fill="none" stroke="#99C7D6" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 14"/>
-        <!-- Pine trees (clusters) -->
-        <g fill="#4D784F" stroke="#2D4A30" stroke-width="1.2">
-          <polygon points="28,170 40,140 52,170"/><polygon points="50,180 61,152 72,180"/>
-          <polygon points="274,170 286,142 298,170"/><polygon points="294,180 305,155 316,180"/>
-          <polygon points="402,162 414,132 426,162"/><polygon points="528,166 540,138 552,166"/>
-          <polygon points="656,196 668,168 680,196"/><polygon points="755,212 768,182 781,212"/>
-        </g>
-
-        <!-- Winding Adventure Trail connecting all 7 stages -->
-        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#80694B" stroke-width="18" stroke-linecap="round"/>
-        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#EEDEB9" stroke-width="12" stroke-linecap="round"/>
-        <path d="M88,236 C140,224 156,164 214,158 C275,152 284,242 344,244 C408,246 410,148 468,146 C530,144 532,232 592,230 C650,228 656,162 712,158 C762,154 785,112 812,86" fill="none" stroke="#C7AE7E" stroke-width="2" stroke-dasharray="6 8" stroke-linecap="round"/>
-
-        <!-- Bridge over creek -->
-        <rect x="148" y="182" width="28" height="14" rx="2" fill="#9E6E42" stroke="#3B2514" stroke-width="1.6" transform="rotate(-30 162 189)"/>
-
-        <!-- STAGE 1: GARÁŽ -->
-        <g class="map-stage-node" onclick="App.selectAdventureStage(1)" role="button" tabindex="0">
-          <rect x="56" y="206" width="54" height="36" rx="2" fill="#C99862" stroke="#241A14" stroke-width="2"/>
-          <polygon points="50,208 83,186 116,208" fill="#B5492B" stroke="#241A14" stroke-width="2"/>
-          <rect x="68" y="218" width="28" height="24" fill="#3B2D24" stroke="#241A14" stroke-width="1.5"/>
-          <circle class="node-ring" cx="108" cy="196" r="13" fill="${p1.fill}" stroke="${p1.ring}" stroke-width="${selectedStageId === 1 ? 3.5 : 2}"/>
-          <text x="108" y="200" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p1.label}</text>
-          <rect x="46" y="250" width="76" height="22" rx="4" fill="${selectedStageId === 1 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
-          <text x="84" y="265" fill="${selectedStageId === 1 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">1. Garáž</text>
-        </g>
-
-        <!-- STAGE 2: OTEVŘENÁ SCÉNA -->
-        <g class="map-stage-node" onclick="App.selectAdventureStage(2)" role="button" tabindex="0">
-          <rect x="186" y="138" width="56" height="22" fill="#7D5836" stroke="#241A14" stroke-width="2"/>
-          <line x1="192" y1="138" x2="192" y2="112" stroke="#241A14" stroke-width="2.5"/>
-          <line x1="236" y1="138" x2="236" y2="112" stroke="#241A14" stroke-width="2.5"/>
-          <polygon points="182,114 214,98 246,114" fill="#C94722" stroke="#241A14" stroke-width="2"/>
-          <rect x="198" y="124" width="32" height="14" fill="#2A211B"/>
-          <circle class="node-ring" cx="242" cy="106" r="13" fill="${p2.fill}" stroke="${p2.ring}" stroke-width="${selectedStageId === 2 ? 3.5 : 2}"/>
-          <text x="242" y="110" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p2.label}</text>
-          <rect x="158" y="168" width="114" height="22" rx="4" fill="${selectedStageId === 2 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
-          <text x="215" y="183" fill="${selectedStageId === 2 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">2. Otevřená scéna</text>
-        </g>
-
-        <!-- STAGE 3: HOSPODA -->
-        <g class="map-stage-node" onclick="App.selectAdventureStage(3)" role="button" tabindex="0">
-          <rect x="314" y="208" width="58" height="38" fill="#EFE2C6" stroke="#241A14" stroke-width="2"/>
-          <polygon points="308,210 343,184 378,210" fill="#7D4C2D" stroke="#241A14" stroke-width="2"/>
-          <rect x="324" y="220" width="12" height="14" fill="#F4C762" stroke="#241A14" stroke-width="1.4"/>
-          <rect x="346" y="220" width="16" height="26" fill="#6D4428" stroke="#241A14" stroke-width="1.5"/>
-          <circle class="node-ring" cx="372" cy="196" r="13" fill="${p3.fill}" stroke="${p3.ring}" stroke-width="${selectedStageId === 3 ? 3.5 : 2}"/>
-          <text x="372" y="200" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p3.label}</text>
-          <rect x="302" y="254" width="84" height="22" rx="4" fill="${selectedStageId === 3 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
-          <text x="344" y="269" fill="${selectedStageId === 3 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">3. Hospoda</text>
-        </g>
-
-        <!-- STAGE 4: KLUB -->
-        <g class="map-stage-node" onclick="App.selectAdventureStage(4)" role="button" tabindex="0">
-          <rect x="440" y="110" width="56" height="42" fill="#8C3E2B" stroke="#241A14" stroke-width="2"/>
-          <rect x="446" y="102" width="44" height="10" fill="#241A14"/>
-          <rect x="454" y="128" width="28" height="24" fill="#E5A932" stroke="#241A14" stroke-width="1.5"/>
-          <circle class="node-ring" cx="494" cy="110" r="13" fill="${p4.fill}" stroke="${p4.ring}" stroke-width="${selectedStageId === 4 ? 3.5 : 2}"/>
-          <text x="494" y="114" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p4.label}</text>
-          <rect x="434" y="160" width="68" height="22" rx="4" fill="${selectedStageId === 4 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
-          <text x="468" y="175" fill="${selectedStageId === 4 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">4. Klub</text>
-        </g>
-
-        <!-- STAGE 5: KONCERTNÍ SÁL -->
-        <g class="map-stage-node" onclick="App.selectAdventureStage(5)" role="button" tabindex="0">
-          <rect x="560" y="198" width="64" height="38" fill="#E5D5B5" stroke="#241A14" stroke-width="2"/>
-          <path d="M566,198 Q592,174 618,198 Z" fill="#3B6E5C" stroke="#241A14" stroke-width="2"/>
-          <rect x="572" y="212" width="10" height="24" fill="#4B2E1E"/>
-          <rect x="587" y="212" width="10" height="24" fill="#4B2E1E"/>
-          <rect x="602" y="212" width="10" height="24" fill="#4B2E1E"/>
-          <circle class="node-ring" cx="622" cy="192" r="13" fill="${p5.fill}" stroke="${p5.ring}" stroke-width="${selectedStageId === 5 ? 3.5 : 2}"/>
-          <text x="622" y="196" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p5.label}</text>
-          <rect x="536" y="244" width="112" height="22" rx="4" fill="${selectedStageId === 5 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
-          <text x="592" y="259" fill="${selectedStageId === 5 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">5. Koncertní sál</text>
-        </g>
-
-        <!-- STAGE 6: STADION -->
-        <g class="map-stage-node" onclick="App.selectAdventureStage(6)" role="button" tabindex="0">
-          <ellipse cx="712" cy="148" rx="34" ry="18" fill="#D4C29E" stroke="#241A14" stroke-width="2"/>
-          <ellipse cx="712" cy="146" rx="22" ry="10" fill="#5D8C56" stroke="#241A14" stroke-width="1.5"/>
-          <line x1="686" y1="138" x2="682" y2="114" stroke="#241A14" stroke-width="2.5"/>
-          <line x1="738" y1="138" x2="742" y2="114" stroke="#241A14" stroke-width="2.5"/>
-          <rect x="676" y="109" width="12" height="6" fill="#F4C762" stroke="#241A14" stroke-width="1.2"/>
-          <rect x="736" y="109" width="12" height="6" fill="#F4C762" stroke="#241A14" stroke-width="1.2"/>
-          <circle class="node-ring" cx="744" cy="134" r="13" fill="${p6.fill}" stroke="${p6.ring}" stroke-width="${selectedStageId === 6 ? 3.5 : 2}"/>
-          <text x="744" y="138" fill="#FFFBF4" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p6.label}</text>
-          <rect x="672" y="174" width="80" height="22" rx="4" fill="${selectedStageId === 6 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
-          <text x="712" y="189" fill="${selectedStageId === 6 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">6. Stadion</text>
-        </g>
-
-        <!-- STAGE 7: OLYMP -->
-        <g class="map-stage-node" onclick="App.selectAdventureStage(7)" role="button" tabindex="0">
-          <!-- Cloud base -->
-          <ellipse cx="812" cy="88" rx="40" ry="12" fill="#FAF4E6" stroke="#B8AE9A" stroke-width="1.4"/>
-          <rect x="788" y="60" width="48" height="24" fill="#F6ECD8" stroke="#241A14" stroke-width="1.8"/>
-          <polygon points="782,61 812,42 842,61" fill="#E5A932" stroke="#241A14" stroke-width="1.8"/>
-          <line x1="798" y1="62" x2="798" y2="83" stroke="#241A14" stroke-width="2"/>
-          <line x1="812" y1="62" x2="812" y2="83" stroke="#241A14" stroke-width="2"/>
-          <line x1="826" y1="62" x2="826" y2="83" stroke="#241A14" stroke-width="2"/>
-          <circle class="node-ring" cx="844" cy="52" r="12" fill="${p7.fill}" stroke="${p7.ring}" stroke-width="${selectedStageId === 7 ? 3.5 : 2}"/>
-          <text x="844" y="56" fill="#241A14" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${p7.label}</text>
-          <rect x="774" y="96" width="76" height="22" rx="4" fill="${selectedStageId === 7 ? '#C94722' : '#FAF2E1'}" stroke="#241A14" stroke-width="1.6"/>
-          <text x="812" y="111" fill="${selectedStageId === 7 ? '#FFFBF4' : '#241A14'}" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">7. Olymp</text>
-        </g>
-      </svg>
+      <div class="adventure-atlas-stage" role="region" aria-label="Ilustrovaná kytarová mapa etap od Garáže po Olymp">
+        <img
+          src="assets/stage_map_atlas.jpg"
+          alt="Ilustrovaný vintage kytarový atlas od Garáže po Kytarový Olymp"
+          class="adventure-atlas-img"
+          draggable="false"
+        />
+        <div class="adventure-atlas-frame" aria-hidden="true"></div>
+        <div class="adventure-atlas-cartouche" aria-hidden="true">
+          <div class="atlas-cartouche-kicker">Atlas kytarové cesty</div>
+          <div class="atlas-cartouche-meta">Etapy I–VII · ${completedTotalCount} / 48 lekcí</div>
+        </div>
+        <div class="adventure-atlas-overlay">
+          ${atlasNodesHtml}
+        </div>
+      </div>
     `;
 
     let selectedPanelHtml = '';

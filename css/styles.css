@@ -1327,32 +1327,293 @@ img, svg {
 
 .adventure-map-canvas-wrap {
   width: 100%;
-  background-color: #DFD2B5;
+  background-color: #E5D4B3;
   border-bottom: 2px solid #544436;
   overflow-x: auto;
+  scrollbar-color: #544436 #1B1612;
 }
 
-.adventure-world-svg {
+.adventure-atlas-stage {
+  position: relative;
   width: 100%;
-  min-width: 640px;
-  height: auto;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  overflow: hidden;
+  user-select: none;
+  background-color: #E8DAC0;
+}
+
+@media (max-width: 540px) {
+  .adventure-atlas-stage {
+    min-width: 520px;
+  }
+}
+
+.adventure-atlas-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
+  pointer-events: none;
 }
 
-.map-stage-node {
+/* Engraved cartographer's double-rule inner frame + warm antique edge vignette */
+.adventure-atlas-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 42px rgba(36, 26, 20, 0.34),
+    inset 0 0 0 10px rgba(246, 236, 216, 0.14);
+}
+
+.adventure-atlas-frame::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border: 1.5px solid rgba(58, 41, 27, 0.38);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 3px rgba(246, 236, 216, 0.32), inset 0 0 0 4px rgba(58, 41, 27, 0.22);
+}
+
+/* Quiet top-left collector's atlas title cartouche */
+.adventure-atlas-cartouche {
+  position: absolute;
+  left: 2.6%;
+  top: 4.2%;
+  padding: clamp(4px, 0.85cqi, 8px) clamp(8px, 1.45cqi, 14px) clamp(4px, 0.75cqi, 7px);
+  background: rgba(248, 240, 222, 0.88);
+  border: 1.5px solid rgba(58, 41, 27, 0.55);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px rgba(246, 236, 216, 0.7),
+    inset 0 0 0 3px rgba(58, 41, 27, 0.22),
+    0 2px 6px rgba(36, 26, 20, 0.16);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.atlas-cartouche-kicker {
+  font-family: var(--font-display);
+  font-size: clamp(0.58rem, 1.45cqi, 0.88rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #2B1E15;
+  line-height: 1.15;
+}
+
+.atlas-cartouche-meta {
+  font-family: var(--font-mono);
+  font-size: clamp(0.5rem, 1.05cqi, 0.7rem);
+  font-weight: 600;
+  color: #6B4D35;
+  margin-top: 2px;
+}
+
+.adventure-atlas-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+/* Clickable landmark hotspot centered over each illustrated building */
+.atlas-landmark-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
   cursor: pointer;
+  padding: 0;
+  z-index: 3;
 }
 
-.map-stage-node:focus-visible {
-  outline: 2px solid #C94722;
+.atlas-landmark-btn:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.map-stage-node .node-ring {
-  transition: stroke-width 140ms ease;
+.atlas-landmark-aura {
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(229, 169, 50, 0.32) 0%, rgba(201, 71, 34, 0.14) 48%, transparent 72%);
+  transition: opacity 180ms var(--ease-pluck), transform 220ms var(--ease-pluck);
+  pointer-events: none;
 }
 
-.map-stage-node:hover .node-ring {
-  stroke-width: 4;
+.atlas-landmark-btn:hover .atlas-landmark-aura,
+.atlas-landmark-btn.is-selected .atlas-landmark-aura {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.atlas-landmark-btn.is-selected .atlas-landmark-aura {
+  background: radial-gradient(circle, rgba(201, 71, 34, 0.28) 0%, rgba(229, 169, 50, 0.22) 48%, transparent 74%);
+}
+
+.atlas-landmark-btn.is-olymp-unlocked.is-selected .atlas-landmark-aura,
+.atlas-landmark-btn.is-olymp-unlocked:hover .atlas-landmark-aura {
+  background: radial-gradient(circle, rgba(229, 169, 50, 0.45) 0%, rgba(229, 169, 50, 0.16) 52%, transparent 76%);
+}
+
+/* Vintage cartographic plaque anchored beside each landmark */
+.atlas-plaque-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(3px, 0.65cqi, 6px);
+  padding: clamp(2px, 0.45cqi, 4px) clamp(6px, 1cqi, 9px) clamp(2px, 0.45cqi, 4px) clamp(3px, 0.45cqi, 4px);
+  background: rgba(250, 243, 227, 0.95);
+  color: #241A14;
+  border: 1.5px solid #3B2B1E;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 251, 244, 0.75),
+    0 2px 0 #241A14,
+    0 4px 10px rgba(36, 26, 20, 0.24);
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 4;
+  transition: transform 150ms var(--ease-pluck), background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.atlas-plaque-btn:hover,
+.atlas-landmark-btn:hover + .atlas-plaque-btn {
+  transform: translate(-50%, calc(-50% - 2px));
+  background: #FFFBF1;
+  border-color: #C94722;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 251, 244, 0.85),
+    0 3px 0 #241A14,
+    0 6px 14px rgba(36, 26, 20, 0.3);
+  z-index: 6;
+}
+
+.atlas-plaque-btn.is-selected:hover,
+.atlas-landmark-btn.is-selected:hover + .atlas-plaque-btn.is-selected {
+  background: #DC542C;
+  border-color: #5E1B09;
+}
+
+.atlas-plaque-btn.is-olymp-unlocked.is-selected:hover,
+.atlas-landmark-btn.is-olymp-unlocked.is-selected:hover + .atlas-plaque-btn.is-olymp-unlocked.is-selected {
+  background: #C98A1A;
+  border-color: #4D3106;
+}
+
+.atlas-plaque-btn:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+  z-index: 7;
+}
+
+.atlas-plaque-btn.is-selected {
+  background: #C94722;
+  color: #FFFBF4;
+  border-color: #5E1B09;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 198, 0.35),
+    0 2px 0 #3B1206,
+    0 6px 14px rgba(201, 71, 34, 0.38);
+  z-index: 5;
+}
+
+.atlas-plaque-btn.is-olymp-unlocked.is-selected {
+  background: #B87B14;
+  border-color: #4D3106;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 192, 0.45),
+    0 2px 0 #362204,
+    0 6px 16px rgba(229, 169, 50, 0.42);
+}
+
+.atlas-plaque-btn.is-locked {
+  opacity: 0.88;
+  background: rgba(235, 223, 198, 0.92);
+  border-color: #6B5846;
+}
+
+/* Embossed wax-seal status medallion inside each plaque */
+.atlas-seal {
+  width: clamp(15px, 2.4cqi, 22px);
+  height: clamp(15px, 2.4cqi, 22px);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: clamp(0.54rem, 1.1cqi, 0.72rem);
+  font-weight: 800;
+  color: #FFFBF4;
+  background: #6B5846;
+  border: 1.5px solid #241A14;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.atlas-plaque-btn.is-completed .atlas-seal {
+  background: #2E8B57;
+  border-color: #16482C;
+}
+
+.atlas-plaque-btn.is-unlocked .atlas-seal,
+.atlas-plaque-btn.is-current .atlas-seal {
+  background: #C94722;
+  border-color: #6E220D;
+}
+
+.atlas-plaque-btn.is-current .atlas-seal {
+  animation: atlasSealPulse 2.1s ease-in-out infinite;
+}
+
+.atlas-plaque-btn.is-olymp-unlocked .atlas-seal {
+  background: #E5A932;
+  color: #241A14;
+  border-color: #6E4B0C;
+}
+
+.atlas-plaque-btn.is-selected .atlas-seal {
+  border-color: #FFFBF4;
+}
+
+.atlas-plaque-label {
+  font-family: var(--font-body);
+  font-size: clamp(0.58rem, 1.3cqi, 0.82rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.atlas-plaque-meta {
+  font-family: var(--font-mono);
+  font-size: clamp(0.5rem, 1.02cqi, 0.66rem);
+  font-weight: 700;
+  padding: 2px clamp(3px, 0.55cqi, 5px);
+  border-radius: 4px;
+  background: rgba(36, 26, 20, 0.09);
+  color: #5C432E;
+  line-height: 1;
+}
+
+.atlas-plaque-btn.is-selected .atlas-plaque-meta {
+  background: rgba(255, 251, 244, 0.2);
+  color: #FFFBF4;
+}
+
+@keyframes atlasSealPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(201, 71, 34, 0.55);
+  }
+  60% {
+    box-shadow: 0 0 0 6px rgba(201, 71, 34, 0);
+  }
 }
 
 .adventure-stage-tabs {
