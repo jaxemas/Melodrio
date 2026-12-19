@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#06060e">
+  <title>Melodrio Písně — vybrnkávání, noty a tabulatury</title>
+  <meta name="description" content="Samostatný modul Melodrio Písně: knihovna písní, vybrnkávání s ladičkou, noty, tabulatury, editor not i slov a AI přepis hudebních podkladů z obrázku nebo textu.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar" aria-label="Hlavní navigace">
+      <a class="brand" href="#/library" aria-label="Melodrio Písně — úvod">
+        <span class="brand-icon">🎼</span>
+        <span class="brand-text">
+          <strong>Melodrio</strong>
+          <span>Písně</span>
+        </span>
+      </a>
+
+      <div class="sidebar-section-label">Knihovna</div>
+      <nav class="sidebar-nav">
+        <a class="nav-item" href="#/library" data-nav="library">
+          <span class="nav-icon">🎵</span>
+          <span class="nav-text">Písně</span>
+        </a>
+        <a class="nav-item" href="#/new" data-nav="editor">
+          <span class="nav-icon">✍️</span>
+          <span class="nav-text">Nová píseň</span>
+        </a>
+        <a class="nav-item" href="#/ai" data-nav="ai">
+          <span class="nav-icon">✨</span>
+          <span class="nav-text">AI přepis</span>
+        </a>
+        <a class="nav-item" href="#/help" data-nav="help">
+          <span class="nav-icon">💡</span>
+          <span class="nav-text">Nápověda</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="sidebar-module-card">
+        <div class="module-badge">MODUL</div>
+        <div class="module-title">Připraveno pro Melodrio</div>
+        <p>Později půjde otevřít z levého sloupečku jako ostatní části aplikace.</p>
+        <a href="#/help" class="module-link">Jak na připojení →</a>
+      </div>
+
+      <div class="sidebar-footer">
+        <span>🎸 Bez účtu &amp; lokální data</span>
+        <span class="sidebar-version">v1.0</span>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <!-- MAIN -->
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu" id="mobile-menu" type="button" aria-label="Otevřít menu">☰</button>
+          <div class="breadcrumb" id="breadcrumb">
+            <span class="breadcrumb-home">Melodrio Písně</span>
+          </div>
+        </div>
+        <div class="topbar-actions" id="topbar-actions"></div>
+      </header>
+
+      <main id="view-root" class="view-root" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+  <input type="file" id="import-file" accept="application/json,.json" hidden>
+  <div id="modal-root"></div>
+
+  <script src="js/core.js"></script>
+  <script src="js/score.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/tuner.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/ai-config.js"></script>
+  <script src="js/aiService.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

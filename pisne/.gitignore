@@ -1,0 +1,6 @@
+# Lokální konfigurace s tajným AI klíčem – nikdy necommitovat.
+js/ai-config.js
+
+# Lokální proměnné prostředí a závislosti (server je bez závislostí).
+.env
+node_modules/
